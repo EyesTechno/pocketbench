@@ -86,8 +86,8 @@ function extensions(node, at) {
 }
 
 const TEXT = {
-  en: { none: "(empty)", valid: (d) => `Valid: ${d} days left`, last: "Valid: less than a day left", expired: "Expired", early: "Not valid yet", from: "From", to: "Until", yes: (n) => `Yes${n === undefined ? "" : `, with at most ${n} below it`}`, self: "The subject is also the issuer, as in a self-signed certificate.", ordered: "Each certificate names the next one as its issuer.", broken: (n) => `Certificate ${n} is not issued by the one after it: check the order or whether one is missing.`, note: "Signatures are not checked.", request: "Certificate request" },
-  es: { none: "(vacío)", valid: (d) => `Válido: quedan ${d} días`, last: "Válido: queda menos de un día", expired: "Caducado", early: "Aún no es válido", from: "Desde", to: "Hasta", yes: (n) => `Sí${n === undefined ? "" : `, con ${n} como mucho por debajo`}`, self: "El titular es también el emisor, como en un certificado autofirmado.", ordered: "Cada certificado indica el siguiente como su emisor.", broken: (n) => `El certificado ${n} no lo emitió el siguiente: revisa el orden o si falta alguno.`, note: "Las firmas no se comprueban.", request: "Solicitud de certificado" },
+  en: { none: "(empty)", valid: (d) => `Valid: ${d} days left`, last: "Valid: less than a day left", expired: "Expired", early: "Not valid yet", from: "From", to: "Until", yes: (n) => `Yes${n === undefined ? "" : `, with at most ${n} below it`}`, self: "The subject is also the issuer, as in a self-signed certificate.", ordered: "Each certificate names the next one as its issuer.", broken: (n) => `Certificate ${n} is not issued by the one after it: check the order or whether one is missing.`, note: "This reads what the certificate says. It does not check its signature or whether anyone trusts it.", request: "Certificate request" },
+  es: { none: "(vacío)", valid: (d) => `Válido: quedan ${d} días`, last: "Válido: queda menos de un día", expired: "Caducado", early: "Aún no es válido", from: "Desde", to: "Hasta", yes: (n) => `Sí${n === undefined ? "" : `, con ${n} como mucho por debajo`}`, self: "El titular es también el emisor, como en un certificado autofirmado.", ordered: "Cada certificado indica el siguiente como su emisor.", broken: (n) => `El certificado ${n} no lo emitió el siguiente: revisa el orden o si falta alguno.`, note: "Esto lee lo que dice el certificado. No comprueba su firma ni si alguien confía en él.", request: "Solicitud de certificado" },
 };
 
 async function fingerprint(bytes, hash) { return colons(new Uint8Array(await crypto.subtle.digest(hash, bytes))); }
@@ -151,10 +151,12 @@ export default {
       // A missing piece shows up as undefined deep inside, which means the same: it is damaged.
       try { read.push(await describe(bytes, type.includes("REQUEST"), lang)); } catch (e) { throw e.text ? e : broken(); }
     }
-    if (read.length === 1) return read[0].results;
+    const note = { en: "Keep in mind", es: "Ten en cuenta" };
+    if (read.length === 1) return [...read[0].results, { label: note, value: t.note }];
     const gap = read.findIndex((item, i) => i < read.length - 1 && item.issuer !== read[i + 1].subject);
     return [
-      { label: { en: "Chain", es: "Cadena" }, value: `${gap < 0 ? t.ordered : t.broken(gap + 1)}\n${t.note}` },
+      { label: { en: "Chain", es: "Cadena" }, value: `${gap < 0 ? t.ordered : t.broken(gap + 1)}` },
+      { label: note, value: t.note },
       ...read.flatMap(({ results }, i) => results.map(({ label, value }) => ({ label: { en: `${i + 1}. ${label.en}`, es: `${i + 1}. ${label.es}` }, value }))),
     ];
   },
