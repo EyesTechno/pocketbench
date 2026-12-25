@@ -97,6 +97,10 @@ test("checks the order of a chain", async () => {
   assert.equal((await run(`${LEAF}\n${ROOT}`))["2. Public key"], "ECDSA, P-256");
 });
 
+test("always says that signatures are not checked", async () => {
+  for (const text of [LEAF, REQUEST, `${LEAF}\n${ROOT}`]) assert.match((await run(text))["Keep in mind"], /does not check its signature/);
+});
+
 test("accepts Base64 alone, other line breaks and text around it", async () => {
   const body = LEAF.split("\n").slice(1, -1).join("");
   for (const text of [body, LEAF.replaceAll("\n", "\r\n"), `subject: x\n${LEAF}\nmore`]) assert.equal((await run(text)).Subject, "CN=example.com");
