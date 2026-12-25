@@ -6,6 +6,7 @@ export { default as byteUnits } from "./byte-units.js";
 export { default as cacheControl } from "./cache-control.js";
 export { default as cases } from "./cases.js";
 export { default as certificate } from "./certificate.js";
+export { default as checksum } from "./checksum.js";
 export { default as chmod } from "./chmod.js";
 export { default as cidr } from "./cidr.js";
 export { default as clamp } from "./clamp.js";
