@@ -12,9 +12,10 @@ select { max-width: 100%; }
 textarea, pre { font: 15px/1.5 ui-monospace, monospace; }
 textarea { resize: vertical; }
 input[type=checkbox] { width: 24px; min-height: 24px; height: 24px; margin: 0; accent-color: var(--accent); }
+::placeholder { color: var(--soft); opacity: 1; }
 button { cursor: pointer; }
 form > button { margin: 0 8px 8px 0; }
-h1:focus { outline: none; }
+h1:focus, h2:focus { outline: none; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 #count { min-height: 1.5em; margin: 8px 0; }
 ul { list-style: none; margin: 8px 0 20px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 12px; }
@@ -39,6 +40,9 @@ pre { margin: 8px 0 0; padding: 14px; background: var(--panel); border: 1px soli
 ins, del { text-decoration: none; }
 ins { background: light-dark(#d3f0db, #17452c); }
 del { background: light-dark(#fbdcd3, #5a2618); }
+.jumps { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 28px; }
+.jumps button { padding: 8px 12px; font-size: 15px; }
+#view h2 { scroll-margin-top: 12px; }
 .related { display: flex; flex-wrap: wrap; gap: 0 20px; margin-top: 40px; }
 .related h2 { width: 100%; }
 .related a { padding: 10px 0; }
