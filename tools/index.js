@@ -51,6 +51,7 @@ export { default as specificity } from "./specificity.js";
 export { default as timestamp } from "./timestamp.js";
 export { default as timezones } from "./timezones.js";
 export { default as toml } from "./toml.js";
+export { default as totp } from "./totp.js";
 export { default as unicode } from "./unicode.js";
 export { default as url } from "./url.js";
 export { default as urlEncode } from "./url-encode.js";

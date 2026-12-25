@@ -13,6 +13,7 @@ textarea, pre { font: 15px/1.5 ui-monospace, monospace; }
 textarea { resize: vertical; }
 input[type=checkbox] { width: 24px; min-height: 24px; height: 24px; margin: 0; accent-color: var(--accent); }
 button { cursor: pointer; }
+form > button { margin: 0 8px 8px 0; }
 h1:focus { outline: none; }
 :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 #count { min-height: 1.5em; margin: 8px 0; }
