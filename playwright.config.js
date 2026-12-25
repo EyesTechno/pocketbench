@@ -10,5 +10,5 @@ export default defineConfig({
     { name: "desktop", use: { ...devices["Desktop Chrome"] } },
     { name: "narrow", use: { ...devices["Desktop Chrome"], viewport: { width: 360, height: 740 } } },
   ],
-  webServer: { command: `python3 -m http.server ${port}`, url: `http://localhost:${port}`, stderr: "ignore" },
+  webServer: { command: `node e2e/server.js ${port}`, url: `http://localhost:${port}` },
 });
