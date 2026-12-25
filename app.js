@@ -1,8 +1,8 @@
 import * as tools from "./tools/index.js";
 
 const TEXT = {
-  en: { lead: "Small developer tools. Everything runs in this page: nothing you type leaves your browser.", search: "Find a tool (press /)", none: "No tool matches.", back: "All tools", copy: "Copy", copied: "Copied", blocked: "Select the text and copy it", save: "Download", example: "Use an example", result: "Result", language: "Language", missing: "That tool does not exist." },
-  es: { lead: "Pequeñas herramientas para programar. Todo funciona en esta página: lo que escribes no sale de tu navegador.", search: "Buscar una herramienta (pulsa /)", none: "Ninguna herramienta coincide.", back: "Todas las herramientas", copy: "Copiar", copied: "Copiado", blocked: "Selecciona el texto y cópialo", save: "Descargar", example: "Usar un ejemplo", result: "Resultado", language: "Idioma", missing: "Esa herramienta no existe." },
+  en: { lead: "Small developer tools. Everything runs in this page: nothing you type leaves your browser.", search: "Find a tool (press /)", none: "No tool matches.", back: "All tools", copy: "Copy", copied: "Copied", blocked: "Select the text and copy it", save: "Download", file: "Open a file", large: "That file is too large: the limit is 20 MB.", binary: "That file is not text.", example: "Use an example", result: "Result", language: "Language", missing: "That tool does not exist." },
+  es: { lead: "Pequeñas herramientas para programar. Todo funciona en esta página: lo que escribes no sale de tu navegador.", search: "Buscar una herramienta (pulsa /)", none: "Ninguna herramienta coincide.", back: "Todas las herramientas", copy: "Copiar", copied: "Copiado", blocked: "Selecciona el texto y cópialo", save: "Descargar", file: "Abrir un archivo", large: "El archivo es demasiado grande: el límite son 20 MB.", binary: "Ese archivo no es de texto.", example: "Usar un ejemplo", result: "Resultado", language: "Idioma", missing: "Esa herramienta no existe." },
 };
 const stored = () => { try { return localStorage.getItem("pocketbench-lang"); } catch { return null; } };
 let lang = [stored(), ...navigator.languages.map((l) => l.slice(0, 2))].find((l) => l in TEXT) || "en";
@@ -75,7 +75,24 @@ function open(id, kept = {}) {
   }
   const form = el("form", { onsubmit: (e) => e.preventDefault() }, ...tool.fields.map((f) => {
     inputs[f.id] = control(f.id in kept ? { ...f, value: kept[f.id] } : f, update);
-    return el("p", { className: f.type }, el("label", { htmlFor: `field-${f.id}`, textContent: f.label[lang] }), inputs[f.id]);
+    const label = el("label", { htmlFor: `field-${f.id}`, textContent: f.label[lang] });
+    if (f.type !== "textarea") return el("p", { className: f.type }, label, inputs[f.id]);
+    const load = async (file) => {
+      if (!file) return;
+      const turn = ++last;
+      try {
+        if (file.size > 2e7) throw t.large;
+        const bytes = await file.arrayBuffer();
+        if (turn !== last) return;
+        let text;
+        try { text = new TextDecoder("utf-8", { fatal: true }).decode(bytes); } catch { throw t.binary; }
+        if (text.includes("\0")) throw t.binary;
+        inputs[f.id].value = text; update();
+      } catch (e) { status.textContent = typeof e === "string" ? e : e.message; }
+    };
+    const picker = el("input", { type: "file", hidden: true, onchange: () => { load(picker.files[0]); picker.value = ""; } });
+    inputs[f.id].ondrop = (e) => { if (e.dataTransfer.files.length) { e.preventDefault(); load(e.dataTransfer.files[0]); } };
+    return el("p", { className: f.type }, el("span", {}, label, el("button", { type: "button", textContent: t.file, ariaLabel: `${t.file}: ${f.label[lang]}`, onclick: () => picker.click() })), picker, inputs[f.id]);
   }));
   if (texts.length) form.append(el("button", { type: "button", textContent: t.example, onclick: () => { for (const f of texts) inputs[f.id].value = f.example; update(); } }));
   document.title = `${tool.name[lang]} | Pocketbench`;
@@ -95,6 +112,8 @@ function route(kept) {
 $("lang").value = lang;
 $("lang").onchange = () => { lang = $("lang").value; try { localStorage.setItem("pocketbench-lang", lang); } catch { /* blocked storage */ } route(read?.()); };
 addEventListener("hashchange", () => { route(); scrollTo(0, 0); });
+// A file dropped outside a text field must not replace the page.
+for (const type of ["dragover", "drop"]) addEventListener(type, (e) => { if (e.dataTransfer?.types.includes("Files")) e.preventDefault(); });
 // "/" or Ctrl+K (Command+K on a Mac) goes to the search, from any tool.
 addEventListener("keydown", (e) => {
   const slash = e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.closest("input:not([type=checkbox]), textarea, select");
