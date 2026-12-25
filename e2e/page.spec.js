@@ -53,6 +53,22 @@ test("downloads a result", async ({ page }) => {
   expect(await readFile(await file.path(), "utf8")).toBe('[\n  "ñ 🎉"\n]');
 });
 
+test("opens a text file, chosen or dropped", async ({ page }) => {
+  await page.goto("/#json");
+  const field = page.getByLabel("JSON", { exact: true });
+  const open = async (buffer) => { const [picker] = await Promise.all([page.waitForEvent("filechooser"), page.getByRole("button", { name: "Open a file: JSON" }).click()]); await picker.setFiles({ name: "a.json", mimeType: "application/json", buffer }); };
+  await open(Buffer.from('["ñ"]'));
+  await expect(page.locator("pre")).toHaveText('[\n  "ñ"\n]');
+  await open(Buffer.from([0x89, 0x50, 0xff, 0]));
+  await expect(page.getByRole("status")).toHaveText("That file is not text.");
+  await open(Buffer.alloc(20_000_001, 32));
+  await expect(page.getByRole("status")).toContainText("too large");
+  await expect(field).toHaveValue('["ñ"]');
+  const data = await page.evaluateHandle(() => { const d = new DataTransfer(); d.items.add(new File(["[2]"], "b.json")); return d; });
+  await field.dispatchEvent("drop", { dataTransfer: data });
+  await expect(field).toHaveValue("[2]");
+});
+
 for (const [id, tool] of Object.entries(tools)) test(`${id} works and fits the screen`, async ({ page }) => {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));

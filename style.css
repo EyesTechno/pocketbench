@@ -21,6 +21,7 @@ li span { color: var(--soft); font-size: 15px; }
 .back { display: inline-block; padding: 10px 0; }
 form label { display: block; font-weight: 600; margin-bottom: 4px; }
 form p { margin: 16px 0; }
+form .textarea span { display: flex; justify-content: space-between; align-items: end; gap: 12px; margin-bottom: 6px; }
 form .checkbox { display: flex; flex-direction: row-reverse; justify-content: flex-end; align-items: center; gap: 10px; }
 form .checkbox label { margin: 0; }
 #status { min-height: 1.5em; color: var(--accent); overflow-wrap: anywhere; }
