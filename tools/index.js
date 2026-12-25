@@ -43,6 +43,7 @@ export { default as regex } from "./regex.js";
 export { default as rem } from "./rem.js";
 export { default as semver } from "./semver.js";
 export { default as slug } from "./slug.js";
+export { default as specificity } from "./specificity.js";
 export { default as timestamp } from "./timestamp.js";
 export { default as timezones } from "./timezones.js";
 export { default as unicode } from "./unicode.js";
