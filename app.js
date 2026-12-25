@@ -2,8 +2,8 @@ import * as tools from "./tools/index.js";
 import categories from "./tools/categories.js";
 
 const TEXT = {
-  en: { lead: "Small developer tools. Everything runs in this page: nothing you type leaves your browser.", search: "Find a tool (press /)", none: "No tool matches.", one: "1 tool", many: "tools", back: "All tools", copy: "Copy", copied: "Copied", blocked: "Select the text and copy it", save: "Download", file: "Open a file", large: "That file is too large: the limit is 20 MB.", binary: "That file is not text.", example: "Use an example", result: "Result", language: "Language", favourite: "Favourite", favourites: "Favourites", missing: "That tool does not exist." },
-  es: { lead: "Pequeñas herramientas para programar. Todo funciona en esta página: lo que escribes no sale de tu navegador.", search: "Buscar una herramienta (pulsa /)", none: "Ninguna herramienta coincide.", one: "1 herramienta", many: "herramientas", back: "Todas las herramientas", copy: "Copiar", copied: "Copiado", blocked: "Selecciona el texto y cópialo", save: "Descargar", file: "Abrir un archivo", large: "El archivo es demasiado grande: el límite son 20 MB.", binary: "Ese archivo no es de texto.", example: "Usar un ejemplo", result: "Resultado", language: "Idioma", favourite: "Favorita", favourites: "Favoritas", missing: "Esa herramienta no existe." },
+  en: { lead: "Small developer tools. Everything runs in this page: nothing you type leaves your browser.", search: "Find a tool (press /)", none: "No tool matches.", one: "1 tool", many: "tools", back: "All tools", copy: "Copy", copied: "Copied", blocked: "Select the text and copy it", save: "Download", file: "Open a file", large: "That file is too large: the limit is 20 MB.", binary: "That file is not text.", example: "Use an example", again: "Generate again", result: "Result", language: "Language", favourite: "Favourite", favourites: "Favourites", missing: "That tool does not exist." },
+  es: { lead: "Pequeñas herramientas para programar. Todo funciona en esta página: lo que escribes no sale de tu navegador.", search: "Buscar una herramienta (pulsa /)", none: "Ninguna herramienta coincide.", one: "1 herramienta", many: "herramientas", back: "Todas las herramientas", copy: "Copiar", copied: "Copiado", blocked: "Selecciona el texto y cópialo", save: "Descargar", file: "Abrir un archivo", large: "El archivo es demasiado grande: el límite son 20 MB.", binary: "Ese archivo no es de texto.", example: "Usar un ejemplo", again: "Generar otra vez", result: "Resultado", language: "Idioma", favourite: "Favorita", favourites: "Favoritas", missing: "Esa herramienta no existe." },
 };
 const stored = () => { try { return localStorage.getItem("pocketbench-lang"); } catch { return null; } };
 let lang = [stored(), ...navigator.languages.map((l) => l.slice(0, 2))].find((l) => l in TEXT) || "en";
@@ -113,6 +113,7 @@ function open(id, kept = {}) {
     star.ariaPressed = String(on);
     try { localStorage.setItem("pocketbench-favourites", JSON.stringify(favourites)); } catch { /* blocked storage */ }
   };
+  if (tool.again) form.append(el("button", { type: "button", textContent: t.again, onclick: update }));
   document.title = `${tool.name[lang]} | Pocketbench`;
   $("view").replaceChildren(el("div", { className: "top" }, el("a", { href: "#", className: "back", textContent: t.back }), star), el("h1", { textContent: tool.name[lang] }), el("p", { textContent: tool.about[lang] }), form, status, out);
   update();
