@@ -14,6 +14,7 @@ Each tool is one file in `tools/`: its texts, its fields and a `run` function th
 
 1. Copy `tools/json.js`, change it and add it to `tools/index.js`.
 2. Add its tests in `test/`.
+   If it goes with others, add it to a group in `tools/related.js`.
 3. Run `npm test` with Node.js 22 or later.
 
 To see it, run `python3 -m http.server` and open http://localhost:8000. To test it in a browser, run `npm install`, `npx playwright install chromium` and `npm run test:page`.

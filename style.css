@@ -39,6 +39,9 @@ pre { margin: 8px 0 0; padding: 14px; background: var(--panel); border: 1px soli
 ins, del { text-decoration: none; }
 ins { background: light-dark(#d3f0db, #17452c); }
 del { background: light-dark(#fbdcd3, #5a2618); }
+.related { display: flex; flex-wrap: wrap; gap: 0 20px; margin-top: 40px; }
+.related h2 { width: 100%; }
+.related a { padding: 10px 0; }
 footer { display: flex; justify-content: space-between; align-items: center; }
 .swatch { height: 96px; margin-top: 8px; border: 1px solid var(--line); border-radius: 6px; background: linear-gradient(var(--color), var(--color)), repeating-conic-gradient(#ccc 0 25%, #fff 0 50%) 0 0 / 20px 20px; }
 .sample { margin-top: 8px; padding: 20px 14px; border: 1px solid var(--line); border-radius: 6px; font-size: 20px; }
