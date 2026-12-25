@@ -13,6 +13,7 @@ export { default as jsonDiff } from "./json-diff.js";
 export { default as json } from "./json.js";
 export { default as jwt } from "./jwt.js";
 export { default as lines } from "./lines.js";
+export { default as password } from "./password.js";
 export { default as regex } from "./regex.js";
 export { default as timestamp } from "./timestamp.js";
 export { default as unicode } from "./unicode.js";
