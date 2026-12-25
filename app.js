@@ -1,8 +1,8 @@
 import * as tools from "./tools/index.js";
 
 const TEXT = {
-  en: { lead: "Small developer tools. Everything runs in this page: nothing you type leaves your browser.", search: "Find a tool", none: "No tool matches.", back: "All tools", copy: "Copy", copied: "Copied", blocked: "Select the text and copy it", example: "Use an example", result: "Result", language: "Language", missing: "That tool does not exist." },
-  es: { lead: "Pequeñas herramientas para programar. Todo funciona en esta página: lo que escribes no sale de tu navegador.", search: "Buscar una herramienta", none: "Ninguna herramienta coincide.", back: "Todas las herramientas", copy: "Copiar", copied: "Copiado", blocked: "Selecciona el texto y cópialo", example: "Usar un ejemplo", result: "Resultado", language: "Idioma", missing: "Esa herramienta no existe." },
+  en: { lead: "Small developer tools. Everything runs in this page: nothing you type leaves your browser.", search: "Find a tool (press /)", none: "No tool matches.", back: "All tools", copy: "Copy", copied: "Copied", blocked: "Select the text and copy it", example: "Use an example", result: "Result", language: "Language", missing: "That tool does not exist." },
+  es: { lead: "Pequeñas herramientas para programar. Todo funciona en esta página: lo que escribes no sale de tu navegador.", search: "Buscar una herramienta (pulsa /)", none: "Ninguna herramienta coincide.", back: "Todas las herramientas", copy: "Copiar", copied: "Copiado", blocked: "Selecciona el texto y cópialo", example: "Usar un ejemplo", result: "Resultado", language: "Idioma", missing: "Esa herramienta no existe." },
 };
 const stored = () => { try { return localStorage.getItem("pocketbench-lang"); } catch { return null; } };
 let lang = [stored(), ...navigator.languages.map((l) => l.slice(0, 2))].find((l) => l in TEXT) || "en";
@@ -22,6 +22,7 @@ function home() {
   };
   search.oninput = draw; draw();
   document.title = "Pocketbench";
+  search.setAttribute("aria-keyshortcuts", "/ Control+K Meta+K");
   $("view").replaceChildren(el("h1", { textContent: "Pocketbench" }), el("p", { textContent: t.lead }), search, none, list);
 }
 
@@ -47,7 +48,7 @@ function open(tool, kept = {}) {
     const values = read();
     if (texts.length && texts.every((f) => values[f.id] === "")) { out.replaceChildren(); status.textContent = ""; return; }
     try {
-      const result = await tool.run(values);
+      const result = await tool.run(values, lang);
       if (id !== turn) return;
       const parts = typeof result === "string" ? [{ label: { en: TEXT.en.result, es: TEXT.es.result }, value: result }] : result;
       status.textContent = "";
@@ -84,4 +85,12 @@ function route(kept) {
 $("lang").value = lang;
 $("lang").onchange = () => { lang = $("lang").value; try { localStorage.setItem("pocketbench-lang", lang); } catch { /* blocked storage */ } route(read?.()); };
 addEventListener("hashchange", () => { route(); scrollTo(0, 0); });
+// "/" or Ctrl+K (Command+K on a Mac) goes to the search, from any tool.
+addEventListener("keydown", (e) => {
+  const slash = e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.closest("input:not([type=checkbox]), textarea, select");
+  if (!slash && !(e.key.toLowerCase() === "k" && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey)) return;
+  e.preventDefault();
+  if (location.hash) { history.pushState(null, "", location.pathname); route(); scrollTo(0, 0); }
+  document.querySelector("input[type=search]").select();
+});
 route();
