@@ -1,8 +1,8 @@
 import * as tools from "./tools/index.js";
 
 const TEXT = {
-  en: { lead: "Small developer tools. Everything runs in this page: nothing you type leaves your browser.", search: "Find a tool (press /)", none: "No tool matches.", back: "All tools", copy: "Copy", copied: "Copied", blocked: "Select the text and copy it", save: "Download", file: "Open a file", large: "That file is too large: the limit is 20 MB.", binary: "That file is not text.", example: "Use an example", result: "Result", language: "Language", missing: "That tool does not exist." },
-  es: { lead: "Pequeñas herramientas para programar. Todo funciona en esta página: lo que escribes no sale de tu navegador.", search: "Buscar una herramienta (pulsa /)", none: "Ninguna herramienta coincide.", back: "Todas las herramientas", copy: "Copiar", copied: "Copiado", blocked: "Selecciona el texto y cópialo", save: "Descargar", file: "Abrir un archivo", large: "El archivo es demasiado grande: el límite son 20 MB.", binary: "Ese archivo no es de texto.", example: "Usar un ejemplo", result: "Resultado", language: "Idioma", missing: "Esa herramienta no existe." },
+  en: { lead: "Small developer tools. Everything runs in this page: nothing you type leaves your browser.", search: "Find a tool (press /)", none: "No tool matches.", one: "1 tool", many: "tools", back: "All tools", copy: "Copy", copied: "Copied", blocked: "Select the text and copy it", save: "Download", file: "Open a file", large: "That file is too large: the limit is 20 MB.", binary: "That file is not text.", example: "Use an example", result: "Result", language: "Language", missing: "That tool does not exist." },
+  es: { lead: "Pequeñas herramientas para programar. Todo funciona en esta página: lo que escribes no sale de tu navegador.", search: "Buscar una herramienta (pulsa /)", none: "Ninguna herramienta coincide.", one: "1 herramienta", many: "herramientas", back: "Todas las herramientas", copy: "Copiar", copied: "Copiado", blocked: "Selecciona el texto y cópialo", save: "Descargar", file: "Abrir un archivo", large: "El archivo es demasiado grande: el límite son 20 MB.", binary: "Ese archivo no es de texto.", example: "Usar un ejemplo", result: "Resultado", language: "Idioma", missing: "Esa herramienta no existe." },
 };
 const stored = () => { try { return localStorage.getItem("pocketbench-lang"); } catch { return null; } };
 let lang = [stored(), ...navigator.languages.map((l) => l.slice(0, 2))].find((l) => l in TEXT) || "en";
@@ -11,19 +11,19 @@ const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.crea
 const plain = (s) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 function home() {
-  const t = TEXT[lang], list = el("ul"), none = el("p", { textContent: t.none, hidden: true });
+  const t = TEXT[lang], list = el("ul"), count = el("p", { id: "count", role: "status" });
   const search = el("input", { type: "search", placeholder: t.search, ariaLabel: t.search });
   const draw = () => {
     const words = plain(search.value).split(/\s+/);
     const found = Object.entries(tools).filter(([id, tool]) => words.every((w) => plain(`${id} ${Object.values(tool.name).join(" ")} ${Object.values(tool.about).join(" ")}`).includes(w)))
       .sort(([, a], [, b]) => a.name[lang].localeCompare(b.name[lang], lang));
-    none.hidden = found.length > 0;
+    count.textContent = !found.length ? t.none : !search.value.trim() ? "" : found.length === 1 ? t.one : `${found.length} ${t.many}`;
     list.replaceChildren(...found.map(([id, tool]) => el("li", {}, el("a", { href: `#${id}` }, el("strong", { textContent: tool.name[lang] }), el("span", { textContent: tool.about[lang] })))));
   };
   search.oninput = draw; draw();
   document.title = "Pocketbench";
   search.setAttribute("aria-keyshortcuts", "/ Control+K Meta+K");
-  $("view").replaceChildren(el("h1", { textContent: "Pocketbench" }), el("p", { textContent: t.lead }), search, none, list);
+  $("view").replaceChildren(el("h1", { textContent: "Pocketbench" }), el("p", { textContent: t.lead }), search, count, list);
 }
 
 function download(name, text) {
@@ -38,6 +38,7 @@ function control(field, update) {
   else if (field.type === "select") for (const [value, label] of Object.entries(field.options)) input.append(el("option", { value, textContent: label[lang] }));
   else { input.type = field.type; input.autocomplete = "off"; for (const k of ["min", "max", "step"]) if (k in field) input[k] = field[k]; }
   if (field.type === "checkbox") input.checked = !!field.value; else if (field.value !== undefined) input.value = field.value;
+  input.setAttribute("aria-describedby", "status");
   input.oninput = update;
   return input;
 }
@@ -65,7 +66,7 @@ function open(id, kept = {}) {
         const buttons = [copy];
         // A short result is quicker to copy.
         if (file || value.length > 200 || value.includes("\n")) buttons.unshift(el("button", { type: "button", textContent: t.save, ariaLabel: `${t.save}: ${label[lang]}`, onclick: () => download(file || `${id}.txt`, value) }));
-        return el("section", {}, el("header", {}, el("h2", { textContent: label[lang] }), ...buttons), el("pre", { textContent: value, tabIndex: 0 }));
+        return el("section", {}, el("header", {}, el("h2", { textContent: label[lang] }), ...buttons), el("pre", { textContent: value, tabIndex: 0, role: "group", ariaLabel: label[lang] }));
       }));
     } catch (e) {
       if (turn !== last) return;
@@ -111,7 +112,12 @@ function route(kept) {
 }
 $("lang").value = lang;
 $("lang").onchange = () => { lang = $("lang").value; try { localStorage.setItem("pocketbench-lang", lang); } catch { /* blocked storage */ } route(read?.()); };
-addEventListener("hashchange", () => { route(); scrollTo(0, 0); });
+addEventListener("hashchange", () => {
+  route(); scrollTo(0, 0);
+  // Screen readers announce the new page, and Tab continues from its top.
+  const title = document.querySelector("h1");
+  title.tabIndex = -1; title.focus({ preventScroll: true });
+});
 // A file dropped outside a text field must not replace the page.
 for (const type of ["dragover", "drop"]) addEventListener(type, (e) => { if (e.dataTransfer?.types.includes("Files")) e.preventDefault(); });
 // "/" or Ctrl+K (Command+K on a Mac) goes to the search, from any tool.

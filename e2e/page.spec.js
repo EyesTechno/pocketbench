@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { test, expect } from "@playwright/test";
+import { AxeBuilder } from "@axe-core/playwright";
 import * as tools from "../tools/index.js";
 
 test("finds a tool and uses it", async ({ page }) => {
@@ -69,6 +70,26 @@ test("opens a text file, chosen or dropped", async ({ page }) => {
   await expect(field).toHaveValue("[2]");
 });
 
+test("moves the focus to the new page", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Base64" }).press("Enter");
+  await expect(page.getByRole("heading", { level: 1, name: "Base64" })).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByLabel("Text", { exact: true }).or(page.getByRole("button", { name: "Open a file: Text" })).and(page.locator(":focus"))).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("heading", { level: 1, name: "Pocketbench" })).toBeFocused();
+  await page.getByRole("searchbox").fill("json");
+  await expect(page.getByRole("status")).toContainText("tool");
+  await page.getByRole("searchbox").fill("zzzz");
+  await expect(page.getByRole("status")).toHaveText("No tool matches.");
+});
+
+for (const colorScheme of ["light", "dark"]) test(`has no accessibility problems on the list, ${colorScheme}`, async ({ page }) => {
+  await page.emulateMedia({ colorScheme });
+  await page.goto("/");
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
+
 for (const [id, tool] of Object.entries(tools)) test(`${id} works and fits the screen`, async ({ page }) => {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -78,5 +99,6 @@ for (const [id, tool] of Object.entries(tools)) test(`${id} works and fits the s
   if (tool.fields.some((f) => "example" in f)) await page.getByRole("button", { name: "Use an example" }).click();
   await expect(page.locator("pre").first()).not.toBeEmpty();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
   expect(errors).toEqual([]);
 });
