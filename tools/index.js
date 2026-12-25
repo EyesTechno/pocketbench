@@ -8,3 +8,4 @@ export { default as jsonDiff } from "./json-diff.js";
 export { default as jwt } from "./jwt.js";
 export { default as timestamp } from "./timestamp.js";
 export { default as url } from "./url.js";
+export { default as urlEncode } from "./url-encode.js";
