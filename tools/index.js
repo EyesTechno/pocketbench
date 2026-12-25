@@ -54,6 +54,7 @@ export { default as randomBytes } from "./random-bytes.js";
 export { default as ratio } from "./ratio.js";
 export { default as regex } from "./regex.js";
 export { default as rem } from "./rem.js";
+export { default as scale } from "./scale.js";
 export { default as semver } from "./semver.js";
 export { default as slug } from "./slug.js";
 export { default as specificity } from "./specificity.js";
