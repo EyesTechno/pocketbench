@@ -3,5 +3,6 @@ export { default as base64 } from "./base64.js";
 export { default as csv } from "./csv.js";
 export { default as diff } from "./diff.js";
 export { default as json } from "./json.js";
+export { default as jsonDiff } from "./json-diff.js";
 export { default as jwt } from "./jwt.js";
 export { default as timestamp } from "./timestamp.js";
