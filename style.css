@@ -39,3 +39,9 @@ pre { margin: 8px 0 0; padding: 14px; background: var(--panel); border: 1px soli
 footer { display: flex; justify-content: space-between; align-items: center; }
 .swatch { height: 96px; margin-top: 8px; border: 1px solid var(--line); border-radius: 6px; background: linear-gradient(var(--color), var(--color)), repeating-conic-gradient(#ccc 0 25%, #fff 0 50%) 0 0 / 20px 20px; }
 .sample { margin-top: 8px; padding: 20px 14px; border: 1px solid var(--line); border-radius: 6px; font-size: 20px; }
+.bezier { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 24px; align-items: center; margin-top: 8px; padding: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
+.bezier svg { width: 100%; max-height: 320px; fill: none; stroke: var(--line); stroke-width: 1; }
+.bezier .curve { stroke: var(--accent); stroke-width: 2.5; }
+.bezier .handle { stroke-dasharray: 3 2; }
+.bezier div { position: relative; height: 20px; margin: 8px 15%; }
+.bezier i { position: absolute; width: 20px; height: 20px; margin-left: -10px; border-radius: 50%; background: var(--accent); }
