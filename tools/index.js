@@ -29,6 +29,7 @@ export { default as hash } from "./hash.js";
 export { default as hex } from "./hex.js";
 export { default as hmac } from "./hmac.js";
 export { default as httpStatus } from "./http-status.js";
+export { default as ipRanges } from "./ip-ranges.js";
 export { default as ipv6 } from "./ipv6.js";
 export { default as json } from "./json.js";
 export { default as jsonDiff } from "./json-diff.js";
