@@ -15,4 +15,5 @@ export { default as lines } from "./lines.js";
 export { default as timestamp } from "./timestamp.js";
 export { default as url } from "./url.js";
 export { default as urlEncode } from "./url-encode.js";
+export { default as uuid } from "./uuid.js";
 export { default as uuidInspect } from "./uuid-inspect.js";

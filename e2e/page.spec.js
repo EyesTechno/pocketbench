@@ -113,6 +113,13 @@ test("keeps favourites at the top", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Favourites" })).toHaveCount(0);
 });
 
+test("generates another result", async ({ page }) => {
+  await page.goto("/#uuid");
+  const before = await page.locator("pre").textContent();
+  await page.getByRole("button", { name: "Generate again" }).click();
+  await expect(page.locator("pre")).not.toHaveText(before);
+});
+
 for (const [id, tool] of Object.entries(tools)) test(`${id} works and fits the screen`, async ({ page }) => {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
