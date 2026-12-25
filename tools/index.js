@@ -5,6 +5,7 @@ export { default as byteUnits } from "./byte-units.js";
 export { default as cases } from "./cases.js";
 export { default as chmod } from "./chmod.js";
 export { default as cidr } from "./cidr.js";
+export { default as color } from "./color.js";
 export { default as count } from "./count.js";
 export { default as cron } from "./cron.js";
 export { default as csv } from "./csv.js";
