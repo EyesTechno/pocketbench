@@ -20,6 +20,7 @@ export { default as dates } from "./dates.js";
 export { default as diff } from "./diff.js";
 export { default as duration } from "./duration.js";
 export { default as entities } from "./entities.js";
+export { default as env } from "./env.js";
 export { default as escapes } from "./escapes.js";
 export { default as gitignore } from "./gitignore.js";
 export { default as hash } from "./hash.js";
