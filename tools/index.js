@@ -13,6 +13,7 @@ export { default as count } from "./count.js";
 export { default as cron } from "./cron.js";
 export { default as csp } from "./csp.js";
 export { default as csv } from "./csv.js";
+export { default as dataUrl } from "./data-url.js";
 export { default as dates } from "./dates.js";
 export { default as diff } from "./diff.js";
 export { default as duration } from "./duration.js";
