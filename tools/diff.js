@@ -75,7 +75,7 @@ export default {
     const added = steps.filter(([kind]) => kind === "+").length, removed = steps.filter(([kind]) => kind === "-").length;
     if (!added && !removed) throw fail("Both texts are the same.", "Los dos textos son iguales.");
     return [
-      { label: { en: `${added} added, ${removed} removed`, es: `${added} añadidas, ${removed} quitadas` }, value: `--- before\n+++ after\n${unified(steps, context === "all" ? steps.length : Number(context))}` },
+      { label: { en: `${added} added, ${removed} removed`, es: `${added} añadidas, ${removed} quitadas` }, value: `--- before\n+++ after\n${unified(steps, context === "all" ? steps.length : Number(context))}`, mark: (line, i) => (i < 2 ? "" : { "+": "ins", "-": "del" }[line[0]]) },
     ];
   },
 };
