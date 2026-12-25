@@ -17,7 +17,7 @@ Each tool is one file in `tools/`: its texts, its fields and a `run` function th
 3. If people would search for it with other words, add them to `tools/keywords.js`. If it goes with other tools, add it to a group in `tools/related.js`.
 4. Run `npm test` with Node.js 22 or later.
 
-To see it, run `python3 -m http.server` and open http://localhost:8000. To test it in a browser, run `npm install`, `npx playwright install chromium` and `npm run test:page`.
+To see it, run `python3 -m http.server` and open http://localhost:8000. To test it in a browser, run `npm install`, `npx playwright install` and `npm run test:page`.
 
 A tool can also have:
 
