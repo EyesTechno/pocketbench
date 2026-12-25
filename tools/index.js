@@ -2,6 +2,7 @@
 export { default as base64 } from "./base64.js";
 export { default as csv } from "./csv.js";
 export { default as diff } from "./diff.js";
+export { default as entities } from "./entities.js";
 export { default as hash } from "./hash.js";
 export { default as hmac } from "./hmac.js";
 export { default as json } from "./json.js";
