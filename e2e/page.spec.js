@@ -153,6 +153,28 @@ test("hashes a binary file as it is, and keeps it when the language changes", as
   await expect(page.locator("pre").first()).toHaveText("a0768490dadf888828db23dd7d19e193");
 });
 
+test("keeps a two-step code up to date without moving the focus", async ({ page }) => {
+  await page.clock.install({ time: 1_000 });
+  await page.goto("/#totp");
+  await page.locator("#field-text").fill("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ");
+  const [code, left, next] = [0, 1, 2].map((n) => page.locator("pre").nth(n));
+  await expect(code).toHaveText("755224"); // The first codes in RFC 4226.
+  await expect(next).toHaveText("287082");
+  const copy = page.getByRole("button", { name: "Copy: Code", exact: true });
+  await copy.focus();
+  await page.clock.runFor(5_000);
+  await expect(left).toHaveText(/^2[2-4]$/);
+  await page.clock.runFor(26_000);
+  await expect(code).toHaveText("287082");
+  await expect(copy).toBeFocused();
+  await expect(page.getByRole("status")).toBeEmpty();
+  // A fixed moment stays still.
+  await page.locator("#field-time").fill("59");
+  await expect(left).toHaveText("1");
+  await page.clock.runFor(5_000);
+  await expect(left).toHaveText("1");
+});
+
 for (const [id, tool] of Object.entries(tools)) test(`${id} works and fits the screen`, async ({ page }) => {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
