@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { regex } from "../tools/index.js";
+import { gaveUp } from "../tools/regex.js";
 
 const run = async (pattern, text, more) => (await regex.run({ pattern, flags: "g", text, mode: "find", replacement: "", ...more })).map((r) => [r.label.en, r.value]);
 
@@ -27,4 +28,11 @@ test("explains problems", async () => {
   await assert.rejects(run("a", "a", { flags: "gg" }), /flags/i);
   await assert.rejects(run("z", "a"), /No matches/);
   await assert.rejects(run("", "a"), /Type an expression/);
+});
+
+test("does not trust a slow answer from an engine that gives up in silence", () => {
+  assert.ok(gaveUp(420, 50, "Apple Computer, Inc."));
+  assert.ok(!gaveUp(20, 50, "Apple Computer, Inc."));
+  assert.ok(!gaveUp(420, 5_000_000, "Apple Computer, Inc."));
+  for (const vendor of ["Google Inc.", "", undefined]) assert.ok(!gaveUp(420, 50, vendor));
 });

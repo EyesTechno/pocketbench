@@ -6,6 +6,10 @@ export const WORKER = "./regex-worker.js";
 const TIMEOUT = 2000;
 let stop = () => {};
 
+// Safari's engine quits a slow search after about 0.4 seconds and answers that there is no match, even when there is one.
+// Long texts take longer for good reasons.
+export const gaveUp = (slowest, length, vendor) => /^Apple/.test(vendor) && slowest > 200 + length / 5000;
+
 function inWorker(values) {
   stop();
   return new Promise((resolve, reject) => {
@@ -38,7 +42,8 @@ export default {
   async run(values) {
     if (!values.pattern) throw fail("Type an expression.", "Escribe una expresión.");
     try { new RegExp(values.pattern, values.flags); } catch (e) { throw fail(e.message, `La expresión no es válida: ${e.message}`); }
-    const { count, list, replaced } = await (typeof Worker === "undefined" ? matchRegex(values) : inWorker(values));
+    const { count, slowest, list, replaced } = await (typeof Worker === "undefined" ? matchRegex(values) : inWorker(values));
+    if (gaveUp(slowest, values.text.length, globalThis.navigator?.vendor)) throw fail("This browser gives up on slow expressions without saying so, and there may be matches it did not find. This expression is too slow for this text: look for repetitions inside repetitions, such as (a+)+.", "Este navegador abandona las expresiones lentas sin avisar, y puede haber coincidencias que no encontró. Esta expresión es demasiado lenta para este texto: busca repeticiones dentro de repeticiones, como (a+)+.");
     if (!count) throw fail("No matches.", "No hay coincidencias.");
     const parts = [{ label: { en: `Matches: ${count}`, es: `Coincidencias: ${count}` }, value: list }];
     if (replaced !== undefined) parts.unshift({ label: { en: "Replaced text", es: "Texto reemplazado" }, value: replaced });
