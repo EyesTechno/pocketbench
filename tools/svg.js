@@ -1,0 +1,23 @@
+import { fail } from "./fail.js";
+
+export default {
+  name: { en: "SVG to CSS", es: "SVG a CSS" },
+  about: { en: "Put an SVG image inside a style sheet or an address, without Base64", es: "Mete una imagen SVG en una hoja de estilos o una dirección, sin Base64" },
+  category: "css",
+  fields: [{ id: "text", type: "textarea", label: { en: "SVG", es: "SVG" }, example: '<svg viewBox="0 0 24 24" width="48" height="48" fill="none" stroke="#b3401f" stroke-width="3">\n  <circle cx="12" cy="12" r="9"/>\n  <path d="m8 12 3 3 5-6"/>\n</svg>' }],
+  run({ text }) {
+    let svg = text.trim().replace(/^\uFEFF?(?:<\?xml[^]*?\?>|<!--[^]*?-->|<!DOCTYPE[^>[]*>|\s+)+/i, "");
+    if (!/^<svg(?=[\s>/])[^]*(<\/svg|\/)\s*>$/.test(svg)) throw fail("Paste a whole image, from <svg to </svg>.", "Pega la imagen entera, desde <svg hasta </svg>.");
+    // Without its namespace a browser does not show it as an image.
+    if (!/^<svg\b[^>]*\sxmlns\s*=/.test(svg)) svg = svg.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"');
+    if (typeof DOMParser !== "undefined" && new DOMParser().parseFromString(svg, "image/svg+xml").querySelector("parsererror")) throw fail("This SVG has a mistake: check that every tag and quote is closed.", "Este SVG tiene un error: comprueba que se cierran todas las etiquetas y comillas.");
+    svg = svg.replace(/\s*[\r\n]\s*/g, " ");
+    if (!svg.includes("'")) svg = svg.replace(/"/g, "'");
+    const uri = `data:image/svg+xml,${svg.toWellFormed().replace(/[^\w\s.,:;=/'!$&*+~@-]|[^\x20-\x7e]/gu, encodeURIComponent).replace(/ {2,}/g, " ")}`;
+    const preview = () => Object.assign(document.createElement("img"), { src: uri, alt: "", className: "picture" });
+    return [
+      { label: { en: "CSS", es: "CSS" }, value: `background-image: url("${uri}");`, preview },
+      { label: { en: "Data address", es: "Dirección de datos" }, value: uri },
+    ];
+  },
+};

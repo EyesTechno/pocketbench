@@ -59,6 +59,7 @@ export { default as semver } from "./semver.js";
 export { default as slug } from "./slug.js";
 export { default as specificity } from "./specificity.js";
 export { default as sshKey } from "./ssh-key.js";
+export { default as svg } from "./svg.js";
 export { default as timestamp } from "./timestamp.js";
 export { default as timezones } from "./timezones.js";
 export { default as toml } from "./toml.js";
