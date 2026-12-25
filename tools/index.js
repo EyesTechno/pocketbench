@@ -43,6 +43,7 @@ export { default as looseJson } from "./loose-json.js";
 export { default as markdownTable } from "./markdown-table.js";
 export { default as numberBases } from "./number-bases.js";
 export { default as password } from "./password.js";
+export { default as pkce } from "./pkce.js";
 export { default as ratio } from "./ratio.js";
 export { default as regex } from "./regex.js";
 export { default as rem } from "./rem.js";
