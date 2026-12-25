@@ -12,6 +12,7 @@ export { default as hex } from "./hex.js";
 export { default as hmac } from "./hmac.js";
 export { default as json } from "./json.js";
 export { default as jsonDiff } from "./json-diff.js";
+export { default as jsonPath } from "./json-path.js";
 export { default as jwt } from "./jwt.js";
 export { default as lines } from "./lines.js";
 export { default as numberBases } from "./number-bases.js";
