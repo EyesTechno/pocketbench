@@ -7,6 +7,7 @@ const both = (text, where) => { for (const lang of ["en", "es"]) assert.ok(text?
 
 for (const [id, tool] of Object.entries(tools)) test(`${id} is complete and its example works`, async () => {
   both(tool.name, "name"); both(tool.about, "about");
+  // Without one it still works, under Other.
   if (tool.category) assert.ok(Object.hasOwn(categories, tool.category), `"${tool.category}" is not in tools/categories.js`);
   const values = {};
   for (const f of tool.fields) {

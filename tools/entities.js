@@ -26,6 +26,7 @@ const character = (code) => (code >= 128 && code < 160 ? WINDOWS[code - 128] : !
 export default {
   name: { en: "HTML entities", es: "Entidades HTML" },
   about: { en: "Escape text for HTML, or turn &amp; and the like back into text", es: "Escapa texto para HTML, o convierte &amp; y similares en texto" },
+  category: "encode",
   fields: [
     { id: "text", type: "textarea", label: { en: "Text", es: "Texto" }, example: '<a title="Café">Fish & chips</a>' },
     { id: "mode", type: "select", label: { en: "Action", es: "Acción" }, options: { encode: { en: "Escape", es: "Escapar" }, decode: { en: "Unescape", es: "Quitar el escape" } } },

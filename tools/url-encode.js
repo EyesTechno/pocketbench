@@ -11,6 +11,7 @@ const decode = { value: decodeURIComponent, address: decodeURI, form: (text) => 
 export default {
   name: { en: "URL encoder", es: "Codificar URL" },
   about: { en: "Encode text for a web address with %20 and the like, or decode it", es: "Codifica texto para una dirección web con %20 y similares, o descodifícalo" },
+  category: "encode",
   fields: [
     { id: "text", type: "textarea", label: { en: "Text", es: "Texto" }, example: "coffee & cake: 50% off" },
     { id: "mode", type: "select", label: { en: "Action", es: "Acción" }, options: { encode: { en: "Encode", es: "Codificar" }, decode: { en: "Decode", es: "Descodificar" } } },

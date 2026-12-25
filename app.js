@@ -66,9 +66,10 @@ function open(id, kept = {}) {
     try {
       const result = await tool.run(values, lang);
       if (turn !== last) return;
+      const name = typeof tool.file === "function" ? tool.file(values) : tool.file;
       const parts = typeof result === "string" ? [{ label: { en: TEXT.en.result, es: TEXT.es.result }, value: result }] : result;
       status.textContent = "";
-      out.replaceChildren(...parts.map(({ label, value, preview, file = tool.file }) => {
+      out.replaceChildren(...parts.map(({ label, value, preview, file = name }) => {
         const copy = el("button", { type: "button", textContent: t.copy, ariaLabel: `${t.copy}: ${label[lang]}` });
         copy.onclick = async () => { try { await navigator.clipboard.writeText(value); status.textContent = t.copied; } catch { status.textContent = t.blocked; } };
         const buttons = [copy];
