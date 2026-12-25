@@ -13,6 +13,7 @@ export { default as entities } from "./entities.js";
 export { default as hash } from "./hash.js";
 export { default as hex } from "./hex.js";
 export { default as hmac } from "./hmac.js";
+export { default as ipv6 } from "./ipv6.js";
 export { default as json } from "./json.js";
 export { default as jsonDiff } from "./json-diff.js";
 export { default as jsonPath } from "./json-path.js";
