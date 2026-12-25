@@ -22,6 +22,7 @@ export { default as hmac } from "./hmac.js";
 export { default as httpStatus } from "./http-status.js";
 export { default as ipv6 } from "./ipv6.js";
 export { default as jsonDiff } from "./json-diff.js";
+export { default as jsonLines } from "./json-lines.js";
 export { default as jsonPath } from "./json-path.js";
 export { default as jsonSchema } from "./json-schema.js";
 export { default as jsonTypes } from "./json-types.js";
