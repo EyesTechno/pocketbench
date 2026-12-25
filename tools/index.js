@@ -30,6 +30,7 @@ export { default as jsonSchema } from "./json-schema.js";
 export { default as jsonTypes } from "./json-types.js";
 export { default as jwt } from "./jwt.js";
 export { default as lines } from "./lines.js";
+export { default as looseJson } from "./loose-json.js";
 export { default as markdownTable } from "./markdown-table.js";
 export { default as numberBases } from "./number-bases.js";
 export { default as password } from "./password.js";
