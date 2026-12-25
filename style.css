@@ -25,6 +25,7 @@ form .checkbox { display: flex; flex-direction: row-reverse; justify-content: fl
 form .checkbox label { margin: 0; }
 #status { min-height: 1.5em; color: var(--accent); overflow-wrap: anywhere; }
 section { margin-bottom: 20px; }
-section header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+section header { display: flex; align-items: center; gap: 8px; }
+section h2 { flex: 1; }
 pre { margin: 8px 0 0; padding: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
 footer { display: flex; justify-content: space-between; align-items: center; }

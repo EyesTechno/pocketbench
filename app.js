@@ -1,8 +1,8 @@
 import * as tools from "./tools/index.js";
 
 const TEXT = {
-  en: { lead: "Small developer tools. Everything runs in this page: nothing you type leaves your browser.", search: "Find a tool (press /)", none: "No tool matches.", back: "All tools", copy: "Copy", copied: "Copied", blocked: "Select the text and copy it", example: "Use an example", result: "Result", language: "Language", missing: "That tool does not exist." },
-  es: { lead: "Pequeñas herramientas para programar. Todo funciona en esta página: lo que escribes no sale de tu navegador.", search: "Buscar una herramienta (pulsa /)", none: "Ninguna herramienta coincide.", back: "Todas las herramientas", copy: "Copiar", copied: "Copiado", blocked: "Selecciona el texto y cópialo", example: "Usar un ejemplo", result: "Resultado", language: "Idioma", missing: "Esa herramienta no existe." },
+  en: { lead: "Small developer tools. Everything runs in this page: nothing you type leaves your browser.", search: "Find a tool (press /)", none: "No tool matches.", back: "All tools", copy: "Copy", copied: "Copied", blocked: "Select the text and copy it", save: "Download", example: "Use an example", result: "Result", language: "Language", missing: "That tool does not exist." },
+  es: { lead: "Pequeñas herramientas para programar. Todo funciona en esta página: lo que escribes no sale de tu navegador.", search: "Buscar una herramienta (pulsa /)", none: "Ninguna herramienta coincide.", back: "Todas las herramientas", copy: "Copiar", copied: "Copiado", blocked: "Selecciona el texto y cópialo", save: "Descargar", example: "Usar un ejemplo", result: "Resultado", language: "Idioma", missing: "Esa herramienta no existe." },
 };
 const stored = () => { try { return localStorage.getItem("pocketbench-lang"); } catch { return null; } };
 let lang = [stored(), ...navigator.languages.map((l) => l.slice(0, 2))].find((l) => l in TEXT) || "en";
@@ -26,6 +26,12 @@ function home() {
   $("view").replaceChildren(el("h1", { textContent: "Pocketbench" }), el("p", { textContent: t.lead }), search, none, list);
 }
 
+function download(name, text) {
+  const link = el("a", { href: URL.createObjectURL(new Blob([text])), download: name });
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+}
+
 function control(field, update) {
   const input = el(field.type === "textarea" ? "textarea" : field.type === "select" ? "select" : "input", { id: `field-${field.id}` });
   if (field.type === "textarea") { input.rows = 7; input.spellcheck = false; }
@@ -36,29 +42,33 @@ function control(field, update) {
   return input;
 }
 
-function open(tool, kept = {}) {
+function open(id, kept = {}) {
+  const tool = tools[id];
   const t = TEXT[lang], out = el("div", { id: "result" }), status = el("p", { id: "status" });
   status.setAttribute("role", "status");
   const inputs = {};
   const read = () => Object.fromEntries(tool.fields.map((f) => [f.id, f.type === "checkbox" ? inputs[f.id].checked : inputs[f.id].value]));
   const texts = tool.fields.filter((f) => "example" in f);
-  let turn = 0;
+  let last = 0;
   async function update() {
-    const id = ++turn;
+    const turn = ++last;
     const values = read();
     if (texts.length && texts.every((f) => values[f.id] === "")) { out.replaceChildren(); status.textContent = ""; return; }
     try {
       const result = await tool.run(values, lang);
-      if (id !== turn) return;
+      if (turn !== last) return;
       const parts = typeof result === "string" ? [{ label: { en: TEXT.en.result, es: TEXT.es.result }, value: result }] : result;
       status.textContent = "";
-      out.replaceChildren(...parts.map(({ label, value }) => {
+      out.replaceChildren(...parts.map(({ label, value, file = tool.file }) => {
         const copy = el("button", { type: "button", textContent: t.copy, ariaLabel: `${t.copy}: ${label[lang]}` });
         copy.onclick = async () => { try { await navigator.clipboard.writeText(value); status.textContent = t.copied; } catch { status.textContent = t.blocked; } };
-        return el("section", {}, el("header", {}, el("h2", { textContent: label[lang] }), copy), el("pre", { textContent: value, tabIndex: 0 }));
+        const buttons = [copy];
+        // A short result is quicker to copy.
+        if (file || value.length > 200 || value.includes("\n")) buttons.unshift(el("button", { type: "button", textContent: t.save, ariaLabel: `${t.save}: ${label[lang]}`, onclick: () => download(file || `${id}.txt`, value) }));
+        return el("section", {}, el("header", {}, el("h2", { textContent: label[lang] }), ...buttons), el("pre", { textContent: value, tabIndex: 0 }));
       }));
     } catch (e) {
-      if (id !== turn) return;
+      if (turn !== last) return;
       if (!e.text) console.error(e);
       out.replaceChildren(); status.textContent = e.text?.[lang] || e.message;
     }
@@ -79,7 +89,7 @@ function route(kept) {
   document.documentElement.lang = lang;
   $("lang").setAttribute("aria-label", TEXT[lang].language);
   const id = location.hash.slice(1);
-  if (Object.hasOwn(tools, id)) read = open(tools[id], kept);
+  if (Object.hasOwn(tools, id)) read = open(id, kept);
   else { read = null; home(); if (id) $("view").prepend(el("p", { textContent: TEXT[lang].missing })); }
 }
 $("lang").value = lang;
