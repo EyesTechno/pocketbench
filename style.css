@@ -1,0 +1,30 @@
+:root { color-scheme: light dark; --bg: light-dark(#f4f7f5, #101a1c); --ink: light-dark(#12302f, #e3efe9); --soft: light-dark(#4b6663, #9db5ae); --panel: light-dark(#ffffff, #18272a); --line: light-dark(#7d9691, #56706c); --accent: light-dark(#b3401f, #ff9d73); }
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.5 system-ui, sans-serif; }
+main, footer { max-width: 860px; margin: auto; padding: 32px 20px; }
+h1 { font-size: clamp(32px, 7vw, 48px); line-height: 1.1; margin: 0 0 8px; }
+h2 { font-size: 16px; margin: 0; }
+a { color: inherit; }
+input, textarea, select, button { font: inherit; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; min-height: 44px; }
+input:not([type=checkbox]), textarea { width: 100%; }
+textarea, pre { font: 15px/1.5 ui-monospace, monospace; }
+textarea { resize: vertical; }
+input[type=checkbox] { width: 24px; min-height: 24px; height: 24px; margin: 0; accent-color: var(--accent); }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+ul { list-style: none; margin: 20px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 12px; }
+li a { display: block; height: 100%; padding: 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; text-decoration: none; }
+li a:hover { border-color: var(--accent); }
+li strong, li span { display: block; }
+li span { color: var(--soft); font-size: 15px; }
+.back { display: inline-block; padding: 10px 0; }
+form label { display: block; font-weight: 600; margin-bottom: 4px; }
+form p { margin: 16px 0; }
+form .checkbox { display: flex; flex-direction: row-reverse; justify-content: flex-end; align-items: center; gap: 10px; }
+form .checkbox label { margin: 0; }
+#status { min-height: 1.5em; color: var(--accent); overflow-wrap: anywhere; }
+section { margin-bottom: 20px; }
+section header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+pre { margin: 8px 0 0; padding: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
+footer { display: flex; justify-content: space-between; align-items: center; }

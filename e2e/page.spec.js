@@ -1,0 +1,33 @@
+import { test, expect } from "@playwright/test";
+import * as tools from "../tools/index.js";
+
+test("finds a tool and uses it", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("searchbox").fill("json");
+  await page.getByRole("link", { name: "JSON formatter" }).click();
+  await page.getByLabel("JSON", { exact: true }).fill("[1]");
+  await expect(page.locator("pre")).toHaveText("[\n  1\n]");
+  await page.getByLabel("JSON", { exact: true }).fill("[1");
+  await expect(page.getByRole("status")).toContainText("Not valid JSON");
+  await expect(page.locator("pre")).toHaveCount(0);
+});
+
+test("remembers the language", async ({ page }) => {
+  await page.goto("/#json");
+  await page.getByLabel("Language").selectOption("es");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Formatear JSON");
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("lang", "es");
+});
+
+for (const [id, tool] of Object.entries(tools)) test(`${id} works and fits the screen`, async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  await page.goto(`/#${id}`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(tool.name.en);
+  if (tool.fields.some((f) => "example" in f)) await page.getByRole("button", { name: "Use an example" }).click();
+  await expect(page.locator("pre").first()).not.toBeEmpty();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  expect(errors).toEqual([]);
+});

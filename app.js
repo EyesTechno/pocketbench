@@ -1,0 +1,84 @@
+import * as tools from "./tools/index.js";
+
+const TEXT = {
+  en: { lead: "Small developer tools. Everything runs in this page: nothing you type leaves your browser.", search: "Find a tool", none: "No tool matches.", back: "All tools", copy: "Copy", copied: "Copied", blocked: "Select the text and copy it", example: "Use an example", result: "Result", language: "Language", missing: "That tool does not exist." },
+  es: { lead: "Pequeñas herramientas para programar. Todo funciona en esta página: lo que escribes no sale de tu navegador.", search: "Buscar una herramienta", none: "Ninguna herramienta coincide.", back: "Todas las herramientas", copy: "Copiar", copied: "Copiado", blocked: "Selecciona el texto y cópialo", example: "Usar un ejemplo", result: "Resultado", language: "Idioma", missing: "Esa herramienta no existe." },
+};
+const stored = () => { try { return localStorage.getItem("pocketbench-lang"); } catch { return null; } };
+let lang = [stored(), ...navigator.languages.map((l) => l.slice(0, 2))].find((l) => l in TEXT) || "en";
+const $ = (id) => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const plain = (s) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+function home() {
+  const t = TEXT[lang], list = el("ul"), none = el("p", { textContent: t.none, hidden: true });
+  const search = el("input", { type: "search", placeholder: t.search, ariaLabel: t.search });
+  const draw = () => {
+    const words = plain(search.value).split(/\s+/);
+    const found = Object.entries(tools).filter(([id, tool]) => words.every((w) => plain(`${id} ${Object.values(tool.name).join(" ")} ${Object.values(tool.about).join(" ")}`).includes(w)))
+      .sort(([, a], [, b]) => a.name[lang].localeCompare(b.name[lang], lang));
+    none.hidden = found.length > 0;
+    list.replaceChildren(...found.map(([id, tool]) => el("li", {}, el("a", { href: `#${id}` }, el("strong", { textContent: tool.name[lang] }), el("span", { textContent: tool.about[lang] })))));
+  };
+  search.oninput = draw; draw();
+  document.title = "Pocketbench";
+  $("view").replaceChildren(el("h1", { textContent: "Pocketbench" }), el("p", { textContent: t.lead }), search, none, list);
+}
+
+function control(field, update) {
+  const input = el(field.type === "textarea" ? "textarea" : field.type === "select" ? "select" : "input", { id: `field-${field.id}` });
+  if (field.type === "textarea") { input.rows = 7; input.spellcheck = false; }
+  else if (field.type === "select") for (const [value, label] of Object.entries(field.options)) input.append(el("option", { value, textContent: label[lang] }));
+  else { input.type = field.type; input.autocomplete = "off"; for (const k of ["min", "max", "step"]) if (k in field) input[k] = field[k]; }
+  if (field.type === "checkbox") input.checked = !!field.value; else if (field.value !== undefined) input.value = field.value;
+  input.oninput = update;
+  return input;
+}
+
+function open(tool) {
+  const t = TEXT[lang], out = el("div", { id: "result" }), status = el("p", { id: "status" });
+  status.setAttribute("role", "status");
+  const inputs = {};
+  const texts = tool.fields.filter((f) => "example" in f);
+  let turn = 0;
+  async function update() {
+    const id = ++turn;
+    const values = Object.fromEntries(tool.fields.map((f) => [f.id, f.type === "checkbox" ? inputs[f.id].checked : inputs[f.id].value]));
+    if (texts.length && texts.every((f) => values[f.id] === "")) { out.replaceChildren(); status.textContent = ""; return; }
+    try {
+      const result = await tool.run(values);
+      if (id !== turn) return;
+      const parts = typeof result === "string" ? [{ label: { en: TEXT.en.result, es: TEXT.es.result }, value: result }] : result;
+      status.textContent = "";
+      out.replaceChildren(...parts.map(({ label, value }) => {
+        const copy = el("button", { type: "button", textContent: t.copy, ariaLabel: `${t.copy}: ${label[lang]}` });
+        copy.onclick = async () => { try { await navigator.clipboard.writeText(value); status.textContent = t.copied; } catch { status.textContent = t.blocked; } };
+        return el("section", {}, el("header", {}, el("h2", { textContent: label[lang] }), copy), el("pre", { textContent: value, tabIndex: 0 }));
+      }));
+    } catch (e) {
+      if (id !== turn) return;
+      if (!e.text) console.error(e);
+      out.replaceChildren(); status.textContent = e.text?.[lang] || e.message;
+    }
+  }
+  const form = el("form", { onsubmit: (e) => e.preventDefault() }, ...tool.fields.map((f) => {
+    inputs[f.id] = control(f, update);
+    return el("p", { className: f.type }, el("label", { htmlFor: `field-${f.id}`, textContent: f.label[lang] }), inputs[f.id]);
+  }));
+  if (texts.length) form.append(el("button", { type: "button", textContent: t.example, onclick: () => { for (const f of texts) inputs[f.id].value = f.example; update(); } }));
+  document.title = `${tool.name[lang]} | Pocketbench`;
+  $("view").replaceChildren(el("a", { href: "#", className: "back", textContent: t.back }), el("h1", { textContent: tool.name[lang] }), el("p", { textContent: tool.about[lang] }), form, status, out);
+  update();
+}
+
+function route() {
+  document.documentElement.lang = lang;
+  $("lang").setAttribute("aria-label", TEXT[lang].language);
+  const id = location.hash.slice(1);
+  if (Object.hasOwn(tools, id)) open(tools[id]);
+  else { home(); if (id) $("view").prepend(el("p", { textContent: TEXT[lang].missing })); }
+}
+$("lang").value = lang;
+$("lang").onchange = () => { lang = $("lang").value; try { localStorage.setItem("pocketbench-lang", lang); } catch { /* blocked storage */ } route(); };
+addEventListener("hashchange", () => { route(); scrollTo(0, 0); });
+route();

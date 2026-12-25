@@ -1,0 +1,20 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import * as tools from "../tools/index.js";
+
+const both = (text, where) => { for (const lang of ["en", "es"]) assert.ok(text?.[lang], `${where} needs a text in "${lang}"`); };
+
+for (const [id, tool] of Object.entries(tools)) test(`${id} is complete and its example works`, async () => {
+  both(tool.name, "name"); both(tool.about, "about");
+  const values = {};
+  for (const f of tool.fields) {
+    assert.ok(["text", "textarea", "number", "select", "checkbox"].includes(f.type), f.type);
+    both(f.label, f.id);
+    for (const [value, label] of Object.entries(f.options || {})) both(label, `${f.id}.${value}`);
+    values[f.id] = f.example ?? f.value ?? (f.type === "checkbox" ? false : f.options ? Object.keys(f.options)[0] : "");
+  }
+  const result = await tool.run(values);
+  if (typeof result === "string") return assert.ok(result);
+  assert.ok(result.length);
+  for (const { label, value } of result) { both(label, "result"); assert.equal(typeof value, "string"); }
+});

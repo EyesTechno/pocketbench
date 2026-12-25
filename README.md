@@ -1,0 +1,21 @@
+# Pocketbench
+
+Small developer tools that run entirely in your browser.
+
+**Try it:** https://eyestechno.github.io/pocketbench/
+
+Nothing you type leaves the page. Its security policy blocks every network request a tool could make, so it is safe for tokens and private data. No accounts, no tracking.
+
+In English and Spanish.
+
+## Add a tool
+
+Each tool is one file in `tools/`: its texts, its fields and a `run` function that takes the values and returns the result. The page draws the rest.
+
+1. Copy `tools/json.js`, change it and add it to `tools/index.js`.
+2. Add its tests in `test/`.
+3. Run `npm test` with Node.js 22 or later.
+
+To see it, run `python3 -m http.server` and open http://localhost:8000. To test it in a browser, run `npm install`, `npx playwright install chromium` and `npm run test:page`.
+
+Released under the MIT License.

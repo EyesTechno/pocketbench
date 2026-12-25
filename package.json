@@ -1,0 +1,15 @@
+{
+  "name": "pocketbench",
+  "version": "0.1.0",
+  "description": "Small developer tools that run entirely in your browser",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "test:page": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1"
+  }
+}
