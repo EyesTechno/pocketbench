@@ -43,6 +43,7 @@ export { default as jwt } from "./jwt.js";
 export { default as lines } from "./lines.js";
 export { default as list } from "./list.js";
 export { default as looseJson } from "./loose-json.js";
+export { default as lorem } from "./lorem.js";
 export { default as markdownTable } from "./markdown-table.js";
 export { default as numberBases } from "./number-bases.js";
 export { default as password } from "./password.js";
