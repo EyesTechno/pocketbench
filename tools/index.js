@@ -33,6 +33,7 @@ export { default as markdownTable } from "./markdown-table.js";
 export { default as numberBases } from "./number-bases.js";
 export { default as password } from "./password.js";
 export { default as regex } from "./regex.js";
+export { default as rem } from "./rem.js";
 export { default as semver } from "./semver.js";
 export { default as slug } from "./slug.js";
 export { default as timestamp } from "./timestamp.js";
