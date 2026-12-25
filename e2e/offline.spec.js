@@ -27,6 +27,10 @@ test("opens without a connection and picks up a new version", async ({ page }) =
     await page.reload();
     await page.getByRole("button", { name: "Use an example" }).click();
     await expect(page.locator("pre")).toContainText("Ada");
+    // This one runs in a worker, which nothing imports.
+    await page.goto(`${url}#regex`);
+    await page.getByRole("button", { name: "Use an example" }).click();
+    await expect(page.locator("pre").first()).not.toBeEmpty();
     up = true; name = "New version";
     await page.goto(url);
     await expect(title).toHaveText("New version");

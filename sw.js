@@ -9,7 +9,7 @@ const fresh = (response) => {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 };
 
-// Saves the page and every module it imports, however many tools there are.
+// Saves the page and every module it names, workers included, however many tools there are.
 async function save() {
   const cache = await caches.open(NAME), seen = new Set();
   const add = async (url) => {
@@ -19,7 +19,7 @@ async function save() {
     if (!response.ok) return;
     const code = url.endsWith(".js") ? await response.clone().text() : "";
     await cache.put(url, response);
-    await Promise.all(Array.from(code.matchAll(/^(?:import|export)\b[^;]*?["'](\.{1,2}\/[^"']+)["'];/gm), ([, path]) => add(new URL(path, url).href)));
+    await Promise.all(Array.from(code.matchAll(/["'](\.{1,2}\/[\w./-]+\.js)["']/g), ([, path]) => add(new URL(path, url).href)));
   };
   await Promise.all(["./", "style.css", "app.js"].map((path) => add(new URL(path, START).href)));
 }
