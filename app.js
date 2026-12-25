@@ -4,8 +4,8 @@ import { search as find } from "./tools/search.js";
 import related from "./tools/related.js";
 
 const TEXT = {
-  en: { lead: "Small developer tools. Everything runs in this page: nothing you type leaves your browser.", search: "Find a tool (press /)", none: "No tool matches.", one: "1 tool", many: "tools", back: "All tools", copy: "Copy", copied: "Copied", blocked: "Select the text and copy it", save: "Download", file: "Open a file", working: "Working…", large: "That file is too large: the limit is 20 MB.", binary: "That file is not text.", example: "Use an example", again: "Generate again", result: "Result", language: "Language", related: "Related tools", favourite: "Favourite", favourites: "Favourites", missing: "That tool does not exist." },
-  es: { lead: "Pequeñas herramientas para programar. Todo funciona en esta página: lo que escribes no sale de tu navegador.", search: "Buscar una herramienta (pulsa /)", none: "Ninguna herramienta coincide.", one: "1 herramienta", many: "herramientas", back: "Todas las herramientas", copy: "Copiar", copied: "Copiado", blocked: "Selecciona el texto y cópialo", save: "Descargar", file: "Abrir un archivo", working: "Calculando…", large: "El archivo es demasiado grande: el límite son 20 MB.", binary: "Ese archivo no es de texto.", example: "Usar un ejemplo", again: "Generar otra vez", result: "Resultado", language: "Idioma", related: "Herramientas relacionadas", favourite: "Favorita", favourites: "Favoritas", missing: "Esa herramienta no existe." },
+  en: { lead: "Small developer tools. Everything runs in this page: nothing you type leaves your browser.", search: "Find a tool", press: "(press /)", none: "No tool matches.", one: "1 tool", many: "tools", back: "All tools", copy: "Copy", copied: "Copied", blocked: "Select the text and copy it", save: "Download", file: "Open a file", working: "Working…", large: "That file is too large: the limit is 20 MB.", binary: "That file is not text.", example: "Use an example", again: "Generate again", result: "Result", language: "Language", categories: "Categories", related: "Related tools", favourite: "Favourite", favourites: "Favourites", missing: "That tool does not exist." },
+  es: { lead: "Pequeñas herramientas para programar. Todo funciona en esta página: lo que escribes no sale de tu navegador.", search: "Buscar una herramienta", press: "(pulsa /)", none: "Ninguna herramienta coincide.", one: "1 herramienta", many: "herramientas", back: "Todas las herramientas", copy: "Copiar", copied: "Copiado", blocked: "Selecciona el texto y cópialo", save: "Descargar", file: "Abrir un archivo", working: "Calculando…", large: "El archivo es demasiado grande: el límite son 20 MB.", binary: "Ese archivo no es de texto.", example: "Usar un ejemplo", again: "Generar otra vez", result: "Resultado", language: "Idioma", categories: "Categorías", related: "Herramientas relacionadas", favourite: "Favorita", favourites: "Favoritas", missing: "Esa herramienta no existe." },
 };
 const stored = () => { try { return localStorage.getItem("pocketbench-lang"); } catch { return null; } };
 let lang = [stored(), ...navigator.languages.map((l) => l.slice(0, 2))].find((l) => l in TEXT) || "en";
@@ -16,7 +16,7 @@ const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.crea
 
 function home() {
   const t = TEXT[lang], list = el("div"), count = el("p", { id: "count", role: "status" });
-  const search = el("input", { type: "search", placeholder: t.search, ariaLabel: t.search });
+  const search = el("input", { type: "search", placeholder: matchMedia("(any-hover: hover)").matches ? `${t.search} ${t.press}` : t.search, ariaLabel: t.search });
   const draw = () => {
     const found = find(tools, search.value, lang).map((id) => [id, tools[id]]);
     count.textContent = !found.length ? t.none : !search.value.trim() ? "" : found.length === 1 ? t.one : `${found.length} ${t.many}`;
@@ -25,7 +25,10 @@ function home() {
     const groups = search.value.trim() ? [] : Object.entries(categories).map(([key, name]) => [name[lang], found.filter(([, tool]) => (tool.category || "other") === key)]).filter(([, group]) => group.length);
     const starred = found.filter(([id]) => favourites.includes(id));
     if (groups.length && starred.length) groups.unshift([t.favourites, starred]);
-    list.replaceChildren(...(groups.length ? groups.flatMap(([name, group]) => [el("h2", { textContent: name }), links(group)]) : [links(found)]));
+    const titles = groups.map(([name]) => el("h2", { textContent: name, tabIndex: -1 }));
+    // The list is several screens long on a phone.
+    const jumps = titles.map((title) => el("button", { type: "button", textContent: title.textContent, onclick: () => { title.focus({ preventScroll: true }); title.scrollIntoView(); } }));
+    list.replaceChildren(...(groups.length ? [el("nav", { className: "jumps", ariaLabel: t.categories }, ...jumps), ...groups.flatMap(([, group], i) => [titles[i], links(group)])] : [links(found)]));
   };
   search.oninput = draw; draw();
   // Enter opens the first result.

@@ -189,6 +189,16 @@ test("opens the first result with Enter", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1 })).toContainText("UUID");
 });
 
+test("jumps to a category", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("navigation", { name: "Categories" }).getByRole("button", { name: "CSS and color" }).click();
+  const title = page.getByRole("heading", { level: 2, name: "CSS and color" });
+  await expect(title).toBeInViewport();
+  await expect(title).toBeFocused();
+  await page.getByRole("searchbox").fill("json");
+  await expect(page.getByRole("navigation")).toHaveCount(0);
+});
+
 for (const [id, tool] of Object.entries(tools)) test(`${id} works and fits the screen`, async ({ page }) => {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
