@@ -141,6 +141,18 @@ test("colors the added and removed lines of a diff", async ({ page }) => {
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
 
+test("hashes a binary file as it is, and keeps it when the language changes", async ({ page }) => {
+  await page.goto("/#fileHash");
+  await expect(page.getByRole("status")).toBeEmpty();
+  await page.locator("#field-file").setInputFiles({ name: "a.bin", mimeType: "application/octet-stream", buffer: Buffer.from([0, 255, 13, 10]) });
+  const sha = "e9489f37fb3051e9efa1dc916004d7274e7b63975e3209708947267f2393a9be";
+  await expect(page.locator("pre").first()).toHaveText(sha);
+  await page.getByLabel("Language").selectOption("es");
+  await expect(page.locator("pre").first()).toHaveText(sha);
+  await page.locator("#field-algorithm").selectOption("MD5"); // In a worker.
+  await expect(page.locator("pre").first()).toHaveText("a0768490dadf888828db23dd7d19e193");
+});
+
 for (const [id, tool] of Object.entries(tools)) test(`${id} works and fits the screen`, async ({ page }) => {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -148,6 +160,7 @@ for (const [id, tool] of Object.entries(tools)) test(`${id} works and fits the s
   await page.goto(`/#${id}`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(tool.name.en);
   if (tool.fields.some((f) => "example" in f)) await page.getByRole("button", { name: "Use an example" }).click();
+  for (const f of tool.fields) if (f.type === "file") await page.locator(`#field-${f.id}`).setInputFiles({ name: "a.txt", mimeType: "text/plain", buffer: Buffer.from("Hello") });
   await expect(page.locator("pre").first()).not.toBeEmpty();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);

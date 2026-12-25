@@ -11,10 +11,10 @@ for (const [id, tool] of Object.entries(tools)) test(`${id} is complete and its 
   if (tool.category) assert.ok(Object.hasOwn(categories, tool.category), `"${tool.category}" is not in tools/categories.js`);
   const values = {};
   for (const f of tool.fields) {
-    assert.ok(["text", "textarea", "number", "select", "checkbox", "date", "datetime-local"].includes(f.type), f.type);
+    assert.ok(["text", "textarea", "number", "select", "checkbox", "date", "datetime-local", "file"].includes(f.type), f.type);
     both(f.label, f.id);
     for (const [value, label] of Object.entries(f.options || {})) both(label, `${f.id}.${value}`);
-    values[f.id] = f.example ?? f.value ?? (f.type === "checkbox" ? false : f.options ? Object.keys(f.options)[0] : "");
+    values[f.id] = f.example ?? f.value ?? (f.type === "file" ? new File(["Hello"], "hello.txt") : f.type === "checkbox" ? false : f.options ? Object.keys(f.options)[0] : "");
   }
   for (const lang of ["en", "es"]) {
     const result = await tool.run(values, lang);
