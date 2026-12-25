@@ -98,6 +98,21 @@ test("groups the tools by category until you search", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 2 })).toHaveCount(0);
 });
 
+test("keeps favourites at the top", async ({ page }) => {
+  await page.goto("/#json");
+  const star = page.getByRole("button", { name: "Favourite" });
+  await star.click();
+  await expect(star).toHaveAttribute("aria-pressed", "true");
+  await page.goto("/");
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 2 }).first()).toHaveText("Favourites");
+  await expect(page.getByRole("list").first().getByRole("link")).toHaveText([/^JSON formatter/]);
+  await page.getByRole("list").first().getByRole("link").click();
+  await star.click();
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "Favourites" })).toHaveCount(0);
+});
+
 for (const [id, tool] of Object.entries(tools)) test(`${id} works and fits the screen`, async ({ page }) => {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
