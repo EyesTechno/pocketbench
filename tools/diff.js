@@ -60,6 +60,7 @@ function unified(steps, context) {
 export default {
   name: { en: "Text diff", es: "Comparar textos" },
   about: { en: "Compare two texts line by line and get a patch", es: "Compara dos textos línea a línea y obtén un parche" },
+  category: "text",
   fields: [
     { id: "before", type: "textarea", label: { en: "Before", es: "Antes" }, example: "milk\nbread\neggs\napples" },
     { id: "after", type: "textarea", label: { en: "After", es: "Después" }, example: "milk\nrye bread\neggs\napples\ncoffee" },
