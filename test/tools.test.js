@@ -13,8 +13,10 @@ for (const [id, tool] of Object.entries(tools)) test(`${id} is complete and its 
     for (const [value, label] of Object.entries(f.options || {})) both(label, `${f.id}.${value}`);
     values[f.id] = f.example ?? f.value ?? (f.type === "checkbox" ? false : f.options ? Object.keys(f.options)[0] : "");
   }
-  const result = await tool.run(values);
-  if (typeof result === "string") return assert.ok(result);
-  assert.ok(result.length);
-  for (const { label, value } of result) { both(label, "result"); assert.equal(typeof value, "string"); }
+  for (const lang of ["en", "es"]) {
+    const result = await tool.run(values, lang);
+    if (typeof result === "string") { assert.ok(result); continue; }
+    assert.ok(result.length);
+    for (const { label, value } of result) { both(label, "result"); assert.equal(typeof value, "string"); }
+  }
 });
