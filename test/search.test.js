@@ -1,0 +1,24 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import * as tools from "../tools/index.js";
+import keywords from "../tools/keywords.js";
+import { search } from "../tools/search.js";
+
+test("finds tools by the words people use", () => {
+  const known = { epoch: "timestamp", guid: "uuid", sha256: "hash", "pretty print": "json", minify: "json", yml: "yaml", tsv: "csv", dotenv: "env", "2fa": "totp", ssl: "certificate", subnet: "cidr", palette: "scale", colour: "color", emoji: "unicode", "data uri": "dataUrl", megabytes: "byteUnits", crontab: "cron", dedupe: "lines", snowflake: "idDate", "query string": "url", a11y: "contrast", placeholder: "lorem", camelcase: "cases", "contraseña": "password", contrasena: "password" };
+  for (const [text, id] of Object.entries(known)) assert.ok(search(tools, text, "en").slice(0, 4).includes(id), `${text}: ${search(tools, text, "en")}`);
+});
+
+test("puts the best match first", () => {
+  assert.equal(search(tools, "regex", "en")[0], "regex");
+  assert.equal(search(tools, "diff", "en").slice(0, 2).sort().join(), "diff,jsonDiff");
+  assert.equal(search(tools, "yaml", "es")[0], "yaml");
+  assert.ok(!search(tools, "ip", "en").includes("escapes"));
+  assert.match(search(tools, "json", "en")[0], /^json/);
+  assert.equal(search(tools, "", "en").length, Object.keys(tools).length);
+  assert.deepEqual(search(tools, "zzzz", "en"), []);
+});
+
+test("keywords belong to a tool", () => {
+  for (const id of Object.keys(keywords)) assert.ok(Object.hasOwn(tools, id), id);
+});

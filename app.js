@@ -1,5 +1,6 @@
 import * as tools from "./tools/index.js";
 import categories from "./tools/categories.js";
+import { search as find } from "./tools/search.js";
 import related from "./tools/related.js";
 
 const TEXT = {
@@ -12,15 +13,12 @@ const readFavourites = () => { try { const list = JSON.parse(localStorage.getIte
 let favourites = readFavourites() || [];
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
-const plain = (s) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 function home() {
   const t = TEXT[lang], list = el("div"), count = el("p", { id: "count", role: "status" });
   const search = el("input", { type: "search", placeholder: t.search, ariaLabel: t.search });
   const draw = () => {
-    const words = plain(search.value).split(/\s+/);
-    const found = Object.entries(tools).filter(([id, tool]) => words.every((w) => plain(`${id} ${Object.values(tool.name).join(" ")} ${Object.values(tool.about).join(" ")}`).includes(w)))
-      .sort(([, a], [, b]) => a.name[lang].localeCompare(b.name[lang], lang));
+    const found = find(tools, search.value, lang).map((id) => [id, tools[id]]);
     count.textContent = !found.length ? t.none : !search.value.trim() ? "" : found.length === 1 ? t.one : `${found.length} ${t.many}`;
     const links = (group) => el("ul", {}, ...group.map(([id, tool]) => el("li", {}, el("a", { href: `#${id}` }, el("strong", { textContent: tool.name[lang] }), el("span", { textContent: tool.about[lang] })))));
     // Search results come in one list; without a search, by category.
@@ -30,6 +28,8 @@ function home() {
     list.replaceChildren(...(groups.length ? groups.flatMap(([name, group]) => [el("h2", { textContent: name }), links(group)]) : [links(found)]));
   };
   search.oninput = draw; draw();
+  // Enter opens the first result.
+  search.onkeydown = (e) => { if (e.key === "Enter" && !e.isComposing && search.value.trim()) list.querySelector("a")?.click(); };
   document.title = "Pocketbench";
   search.setAttribute("aria-keyshortcuts", "/ Control+K Meta+K");
   $("view").replaceChildren(el("h1", { textContent: "Pocketbench" }), el("p", { textContent: t.lead }), search, count, list);

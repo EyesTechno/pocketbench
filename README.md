@@ -14,6 +14,7 @@ Each tool is one file in `tools/`: its texts, its fields and a `run` function th
 
 1. Copy `tools/json.js`, change it and add it to `tools/index.js`.
 2. Add its tests in `test/`.
+   Words people would search for that are not in its texts go in `tools/keywords.js`.
    If it goes with others, add it to a group in `tools/related.js`.
 3. Run `npm test` with Node.js 22 or later.
 
