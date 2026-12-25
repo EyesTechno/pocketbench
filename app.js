@@ -146,3 +146,5 @@ addEventListener("keydown", (e) => {
   document.querySelector("input[type=search]").select();
 });
 route();
+// Without it the page still works, but only online.
+navigator.serviceWorker?.register("sw.js").catch(() => {});

@@ -1,0 +1,37 @@
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { extname } from "node:path";
+import { test, expect } from "@playwright/test";
+
+test.use({ serviceWorkers: "allow" });
+
+const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css" };
+
+test("opens without a connection and picks up a new version", async ({ page }) => {
+  let name = "Pocketbench", up = true;
+  const server = createServer(async (req, res) => {
+    if (!up) return req.socket.destroy();
+    const path = new URL(req.url, "http://x").pathname.slice(1) || "index.html";
+    try {
+      const text = await readFile(new URL(`../${path}`, import.meta.url), "utf8");
+      res.writeHead(200, { "content-type": TYPES[extname(path)], "cache-control": "max-age=600" }).end(path === "app.js" ? text.replace('el("h1", { textContent: "Pocketbench" })', `el("h1", { textContent: "${name}" })`) : text);
+    } catch { res.writeHead(404).end(); }
+  });
+  await new Promise((done) => server.listen(0, "localhost", done));
+  const url = `http://localhost:${server.address().port}/`, title = page.getByRole("heading", { level: 1 });
+  try {
+    await page.goto(url);
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    up = false;
+    await page.goto(`${url}?from=link#json`);
+    await page.reload();
+    await page.getByRole("button", { name: "Use an example" }).click();
+    await expect(page.locator("pre")).toContainText("Ada");
+    up = true; name = "New version";
+    await page.goto(url);
+    await expect(title).toHaveText("New version");
+    up = false;
+    await page.reload();
+    await expect(title).toHaveText("New version");
+  } finally { server.closeAllConnections(); server.close(); }
+});

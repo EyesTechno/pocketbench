@@ -5,7 +5,7 @@ const port = process.env.PORT || 8417;
 export default defineConfig({
   testDir: "e2e",
   forbidOnly: !!process.env.CI,
-  use: { baseURL: `http://localhost:${port}`, locale: "en-US" },
+  use: { baseURL: `http://localhost:${port}`, locale: "en-US", serviceWorkers: "block" },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"] } },
     { name: "narrow", use: { ...devices["Desktop Chrome"], viewport: { width: 360, height: 740 } } },
