@@ -68,13 +68,13 @@ function open(id, kept = {}) {
       if (turn !== last) return;
       const parts = typeof result === "string" ? [{ label: { en: TEXT.en.result, es: TEXT.es.result }, value: result }] : result;
       status.textContent = "";
-      out.replaceChildren(...parts.map(({ label, value, file = tool.file }) => {
+      out.replaceChildren(...parts.map(({ label, value, preview, file = tool.file }) => {
         const copy = el("button", { type: "button", textContent: t.copy, ariaLabel: `${t.copy}: ${label[lang]}` });
         copy.onclick = async () => { try { await navigator.clipboard.writeText(value); status.textContent = t.copied; } catch { status.textContent = t.blocked; } };
         const buttons = [copy];
         // A short result is quicker to copy.
         if (file || value.length > 200 || value.includes("\n")) buttons.unshift(el("button", { type: "button", textContent: t.save, ariaLabel: `${t.save}: ${label[lang]}`, onclick: () => download(file || `${id}.txt`, value) }));
-        return el("section", {}, el("header", {}, el("h2", { textContent: label[lang] }), ...buttons), el("pre", { textContent: value, tabIndex: 0, role: "group", ariaLabel: label[lang] }));
+        return el("section", {}, el("header", {}, el("h2", { textContent: label[lang] }), ...buttons), ...(preview ? [preview()] : []), el("pre", { textContent: value, tabIndex: 0, role: "group", ariaLabel: label[lang] }));
       }));
     } catch (e) {
       if (turn !== last) return;

@@ -36,3 +36,4 @@ section header { display: flex; align-items: center; gap: 8px; }
 section h2 { flex: 1; }
 pre { margin: 8px 0 0; padding: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; white-space: pre-wrap; overflow-wrap: anywhere; }
 footer { display: flex; justify-content: space-between; align-items: center; }
+.swatch { height: 96px; margin-top: 8px; border: 1px solid var(--line); border-radius: 6px; background: linear-gradient(var(--color), var(--color)), repeating-conic-gradient(#ccc 0 25%, #fff 0 50%) 0 0 / 20px 20px; }
