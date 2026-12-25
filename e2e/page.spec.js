@@ -175,6 +175,13 @@ test("keeps a two-step code up to date without moving the focus", async ({ page 
   await expect(left).toHaveText("1");
 });
 
+test("links to related tools", async ({ page }) => {
+  await page.goto("/#color");
+  await page.getByRole("navigation", { name: "Related tools" }).getByRole("link", { name: "Contrast checker" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Contrast checker");
+  await expect(page.getByRole("navigation").getByRole("link")).toHaveText(["Color converter", "Color scale"]);
+});
+
 for (const [id, tool] of Object.entries(tools)) test(`${id} works and fits the screen`, async ({ page }) => {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
