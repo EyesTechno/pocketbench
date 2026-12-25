@@ -7,6 +7,18 @@ test.use({ serviceWorkers: "allow" });
 
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css" };
 
+test("can be installed", async ({ page }) => {
+  await page.goto("/");
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  const client = await page.context().newCDPSession(page);
+  const { errors, data } = await client.send("Page.getAppManifest");
+  expect(errors).toEqual([]);
+  expect(JSON.parse(data).name).toBe("Pocketbench");
+  const { installabilityErrors } = await client.send("Page.getInstallabilityErrors");
+  // Test browsers run in private mode, which never offers to install.
+  expect(installabilityErrors.filter((e) => e.errorId !== "in-incognito")).toEqual([]);
+});
+
 test("opens without a connection and picks up a new version", async ({ page }) => {
   let name = "Pocketbench", up = true;
   const server = createServer(async (req, res) => {
