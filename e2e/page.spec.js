@@ -182,6 +182,13 @@ test("links to related tools", async ({ page }) => {
   await expect(page.getByRole("navigation").getByRole("link")).toHaveText(["Color converter", "Color scale"]);
 });
 
+test("opens the first result with Enter", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("searchbox").fill("guid");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("UUID");
+});
+
 for (const [id, tool] of Object.entries(tools)) test(`${id} works and fits the screen`, async ({ page }) => {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
