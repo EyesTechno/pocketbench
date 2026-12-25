@@ -2,11 +2,13 @@ import * as tools from "./tools/index.js";
 import categories from "./tools/categories.js";
 
 const TEXT = {
-  en: { lead: "Small developer tools. Everything runs in this page: nothing you type leaves your browser.", search: "Find a tool (press /)", none: "No tool matches.", one: "1 tool", many: "tools", back: "All tools", copy: "Copy", copied: "Copied", blocked: "Select the text and copy it", save: "Download", file: "Open a file", large: "That file is too large: the limit is 20 MB.", binary: "That file is not text.", example: "Use an example", result: "Result", language: "Language", missing: "That tool does not exist." },
-  es: { lead: "Pequeñas herramientas para programar. Todo funciona en esta página: lo que escribes no sale de tu navegador.", search: "Buscar una herramienta (pulsa /)", none: "Ninguna herramienta coincide.", one: "1 herramienta", many: "herramientas", back: "Todas las herramientas", copy: "Copiar", copied: "Copiado", blocked: "Selecciona el texto y cópialo", save: "Descargar", file: "Abrir un archivo", large: "El archivo es demasiado grande: el límite son 20 MB.", binary: "Ese archivo no es de texto.", example: "Usar un ejemplo", result: "Resultado", language: "Idioma", missing: "Esa herramienta no existe." },
+  en: { lead: "Small developer tools. Everything runs in this page: nothing you type leaves your browser.", search: "Find a tool (press /)", none: "No tool matches.", one: "1 tool", many: "tools", back: "All tools", copy: "Copy", copied: "Copied", blocked: "Select the text and copy it", save: "Download", file: "Open a file", large: "That file is too large: the limit is 20 MB.", binary: "That file is not text.", example: "Use an example", result: "Result", language: "Language", favourite: "Favourite", favourites: "Favourites", missing: "That tool does not exist." },
+  es: { lead: "Pequeñas herramientas para programar. Todo funciona en esta página: lo que escribes no sale de tu navegador.", search: "Buscar una herramienta (pulsa /)", none: "Ninguna herramienta coincide.", one: "1 herramienta", many: "herramientas", back: "Todas las herramientas", copy: "Copiar", copied: "Copiado", blocked: "Selecciona el texto y cópialo", save: "Descargar", file: "Abrir un archivo", large: "El archivo es demasiado grande: el límite son 20 MB.", binary: "Ese archivo no es de texto.", example: "Usar un ejemplo", result: "Resultado", language: "Idioma", favourite: "Favorita", favourites: "Favoritas", missing: "Esa herramienta no existe." },
 };
 const stored = () => { try { return localStorage.getItem("pocketbench-lang"); } catch { return null; } };
 let lang = [stored(), ...navigator.languages.map((l) => l.slice(0, 2))].find((l) => l in TEXT) || "en";
+const readFavourites = () => { try { const list = JSON.parse(localStorage.getItem("pocketbench-favourites")); return Array.isArray(list) ? list : []; } catch { return null; } };
+let favourites = readFavourites() || [];
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const plain = (s) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
@@ -22,6 +24,8 @@ function home() {
     const links = (group) => el("ul", {}, ...group.map(([id, tool]) => el("li", {}, el("a", { href: `#${id}` }, el("strong", { textContent: tool.name[lang] }), el("span", { textContent: tool.about[lang] })))));
     // Search results come in one list; without a search, by category.
     const groups = search.value.trim() ? [] : Object.entries(categories).map(([key, name]) => [name[lang], found.filter(([, tool]) => (tool.category || "other") === key)]).filter(([, group]) => group.length);
+    const starred = found.filter(([id]) => favourites.includes(id));
+    if (groups.length && starred.length) groups.unshift([t.favourites, starred]);
     list.replaceChildren(...(groups.length ? groups.flatMap(([name, group]) => [el("h2", { textContent: name }), links(group)]) : [links(found)]));
   };
   search.oninput = draw; draw();
@@ -100,8 +104,17 @@ function open(id, kept = {}) {
     return el("p", { className: f.type }, el("span", {}, label, el("button", { type: "button", textContent: t.file, ariaLabel: `${t.file}: ${f.label[lang]}`, onclick: () => picker.click() })), picker, inputs[f.id]);
   }));
   if (texts.length) form.append(el("button", { type: "button", textContent: t.example, onclick: () => { for (const f of texts) inputs[f.id].value = f.example; update(); } }));
+  const star = el("button", { type: "button", className: "star", textContent: t.favourite, ariaPressed: String(favourites.includes(id)) });
+  star.onclick = () => {
+    // Read again, in case another tab has changed them. With blocked storage they last until the page closes.
+    const on = star.ariaPressed !== "true";
+    favourites = (readFavourites() || favourites).filter((f) => f !== id);
+    if (on) favourites.push(id);
+    star.ariaPressed = String(on);
+    try { localStorage.setItem("pocketbench-favourites", JSON.stringify(favourites)); } catch { /* blocked storage */ }
+  };
   document.title = `${tool.name[lang]} | Pocketbench`;
-  $("view").replaceChildren(el("a", { href: "#", className: "back", textContent: t.back }), el("h1", { textContent: tool.name[lang] }), el("p", { textContent: tool.about[lang] }), form, status, out);
+  $("view").replaceChildren(el("div", { className: "top" }, el("a", { href: "#", className: "back", textContent: t.back }), star), el("h1", { textContent: tool.name[lang] }), el("p", { textContent: tool.about[lang] }), form, status, out);
   update();
   return read;
 }
