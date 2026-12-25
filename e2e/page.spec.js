@@ -120,6 +120,17 @@ test("generates another result", async ({ page }) => {
   await expect(page.locator("pre")).not.toHaveText(before);
 });
 
+test("names the download after the format chosen", async ({ page }) => {
+  await page.goto("/#csv");
+  await page.getByRole("button", { name: "Use an example" }).click();
+  for (const [mode, text, name] of [["json", "a\n1", "data.json"], ["csv", '[{"a":1}]', "data.csv"]]) {
+    await page.locator("#field-mode").selectOption(mode);
+    await page.locator("#field-text").fill(text);
+    const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download: Result" }).click()]);
+    expect(file.suggestedFilename()).toBe(name);
+  }
+});
+
 for (const [id, tool] of Object.entries(tools)) test(`${id} works and fits the screen`, async ({ page }) => {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));

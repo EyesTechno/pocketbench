@@ -41,6 +41,7 @@ export default {
   name: { en: "CSV and JSON", es: "CSV y JSON" },
   about: { en: "Convert CSV to JSON, or JSON to CSV", es: "Convierte CSV en JSON, o JSON en CSV" },
   category: "data",
+  file: ({ mode }) => (mode === "csv" ? "data.csv" : "data.json"),
   fields: [
     { id: "text", type: "textarea", label: { en: "CSV or JSON", es: "CSV o JSON" }, example: 'name,born,note\nAda,1815,"math, code"\nGrace,1906,' },
     { id: "mode", type: "select", label: { en: "Convert", es: "Convertir" }, options: { json: { en: "CSV to JSON", es: "CSV a JSON" }, csv: { en: "JSON to CSV", es: "JSON a CSV" } } },

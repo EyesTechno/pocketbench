@@ -6,6 +6,7 @@ const decoded = (text) => { try { return decodeURIComponent(text); } catch { ret
 export default {
   name: { en: "URL parts", es: "Partes de una URL" },
   about: { en: "Split a web address into host, path and query parameters", es: "Separa una dirección web en servidor, ruta y parámetros" },
+  category: "web",
   fields: [{ id: "text", type: "textarea", label: { en: "Web address", es: "Dirección web" }, example: "https://shop.example.com:8443/caf%C3%A9/menu?size=large&tag=new&tag=hot%20drink#prices" }],
   run({ text }) {
     const input = text.trim();
