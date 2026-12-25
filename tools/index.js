@@ -34,6 +34,7 @@ export { default as jsonLines } from "./json-lines.js";
 export { default as jsonPath } from "./json-path.js";
 export { default as jsonSchema } from "./json-schema.js";
 export { default as jsonTypes } from "./json-types.js";
+export { default as jwk } from "./jwk.js";
 export { default as jwt } from "./jwt.js";
 export { default as lines } from "./lines.js";
 export { default as list } from "./list.js";
