@@ -70,7 +70,18 @@ function open(id, kept = {}) {
   const texts = tool.fields.filter((f) => "example" in f);
   // With none of these there is nothing to work on yet.
   const needed = tool.fields.filter((f) => f.type === "file" || "example" in f);
-  let last = 0;
+  let last = 0, shown = [];
+  // A live tool runs again each second and only its texts change: the buttons keep the focus and nothing is announced.
+  async function tick(turn) {
+    if (turn !== last || !out.isConnected) return;
+    try {
+      const parts = await tool.run(read(), lang);
+      if (turn !== last) return;
+      if (typeof parts === "string" || parts.length !== shown.length) return update();
+      parts.forEach(({ value }, i) => { if (shown[i].value !== value) { shown[i].value = value; shown[i].pre.textContent = value; } });
+      setTimeout(tick, 1000 - (Date.now() % 1000), turn);
+    } catch { if (turn === last) update(); }
+  }
   async function update() {
     const turn = ++last;
     const values = read();
@@ -82,14 +93,18 @@ function open(id, kept = {}) {
       const name = typeof tool.file === "function" ? tool.file(values) : tool.file;
       const parts = typeof result === "string" ? [{ label: { en: TEXT.en.result, es: TEXT.es.result }, value: result }] : result;
       status.textContent = "";
+      shown = [];
       out.replaceChildren(...parts.map(({ label, value, preview, mark, file = name }) => {
+        const pre = el("pre", { tabIndex: 0, role: "group", ariaLabel: label[lang] }, ...(mark ? marked(value, mark) : [value])), now = { value, pre };
+        shown.push(now);
         const copy = el("button", { type: "button", textContent: t.copy, ariaLabel: `${t.copy}: ${label[lang]}` });
-        copy.onclick = async () => { try { await navigator.clipboard.writeText(value); status.textContent = t.copied; } catch { status.textContent = t.blocked; } };
+        copy.onclick = async () => { try { await navigator.clipboard.writeText(now.value); status.textContent = t.copied; } catch { status.textContent = t.blocked; } };
         const buttons = [copy];
         // A short result is quicker to copy.
-        if (file || value.length > 200 || value.includes("\n")) buttons.unshift(el("button", { type: "button", textContent: t.save, ariaLabel: `${t.save}: ${label[lang]}`, onclick: () => download(file || `${id}.txt`, value) }));
-        return el("section", {}, el("header", {}, el("h2", { textContent: label[lang] }), ...buttons), ...(preview ? [preview()] : []), el("pre", { tabIndex: 0, role: "group", ariaLabel: label[lang] }, ...(mark ? marked(value, mark) : [value])));
+        if (file || value.length > 200 || value.includes("\n")) buttons.unshift(el("button", { type: "button", textContent: t.save, ariaLabel: `${t.save}: ${label[lang]}`, onclick: () => download(file || `${id}.txt`, now.value) }));
+        return el("section", {}, el("header", {}, el("h2", { textContent: label[lang] }), ...buttons), ...(preview ? [preview()] : []), pre);
       }));
+      if (tool.live?.(values)) setTimeout(tick, 1000 - (Date.now() % 1000), turn);
     } catch (e) {
       if (turn !== last) return;
       if (!e.text) console.error(e);

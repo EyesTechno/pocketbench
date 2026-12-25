@@ -29,7 +29,8 @@ export default {
   name: { en: "Two-step codes (TOTP)", es: "Códigos de dos pasos (TOTP)" },
   about: { en: "The code an authenticator app shows for a secret, to test your sign-in", es: "El código que muestra una aplicación de autenticación, para probar tu inicio de sesión" },
   category: "security",
-  again: true,
+  // The code of a fixed moment does not change.
+  live: ({ time }) => !time.trim(),
   fields: [
     { id: "text", type: "text", label: { en: "Secret in Base32, or otpauth:// address", es: "Secreto en Base32, o dirección otpauth://" }, example: "JBSWY3DPEHPK3PXP" },
     { id: "digits", type: "select", label: { en: "Digits", es: "Cifras" }, options: { 6: same("6"), 7: same("7"), 8: same("8") }, value: "6" },
