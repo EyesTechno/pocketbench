@@ -1,0 +1,51 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { curl } from "../tools/index.js";
+
+// Runs the generated code and returns what it asks for.
+async function sent(text) {
+  let seen;
+  const code = curl.run({ text });
+  await new Function("fetch", "console", `return (async () => {${code}\n})()`)(async (url, o = {}) => { seen = { url, ...o }; return { status: 200, headers: [], text: async () => "" }; }, { log() {} });
+  return seen;
+}
+
+test("converts simple requests", async () => {
+  assert.deepEqual(await sent("curl https://a.b/c"), { url: "https://a.b/c" });
+  assert.deepEqual(await sent("$ curl -sSL a.b"), { url: "http://a.b" });
+  assert.equal((await sent("curl -I https://a.b")).method, "HEAD");
+  assert.equal((await sent("curl -XDELETE 'https://a.b/1?x=1&y=2'")).url, "https://a.b/1?x=1&y=2");
+});
+
+test("sends data as curl does", async () => {
+  const form = { "Content-Type": "application/x-www-form-urlencoded" };
+  assert.deepEqual(await sent("curl https://a.b -d x=1 -d y=2"), { url: "https://a.b", method: "POST", headers: form, body: "x=1&y=2" });
+  assert.equal((await sent("curl -G a.b/?q=1#top -d x=1 --data-urlencode 'n=a b&c'")).url, "http://a.b/?q=1&x=1&n=a%20b%26c#top");
+  assert.equal((await sent("curl a.b --data-raw @x")).body, "@x");
+  const json = await sent(`curl a.b --json '{"a": [1, "b c"]}'`);
+  assert.equal(json.body, '{"a":[1,"b c"]}');
+  assert.deepEqual(json.headers, { "Content-Type": "application/json", Accept: "application/json" });
+  // Rewriting this number would change it.
+  assert.equal((await sent(`curl a.b --json '{"id": 12345678901234567890}'`)).body, '{"id": 12345678901234567890}');
+  assert.deepEqual([...(await sent("curl a.b -F a=1 -F 'b=x y'")).body], [["a", "1"], ["b", "x y"]]);
+});
+
+test("reads headers and passwords", async () => {
+  assert.equal((await sent("curl a.b -u ada:pässword")).headers.Authorization, `Basic ${Buffer.from("ada:pässword").toString("base64")}`);
+  assert.deepEqual((await sent("curl a.b -H 'X: 1' -H 'Accept:' -H 'Y;' -A me")).headers, { X: "1", Y: "", "User-Agent": "me" });
+  assert.deepEqual((await sent("curl a.b -H 'X: 1' -H 'x: 2'")).headers, [["X", "1"], ["x", "2"]]);
+  assert.match(curl.run({ text: "curl a.b -b a=1" }), /^\/\/ Browsers ignore/);
+});
+
+test("splits the command as a shell does", async () => {
+  assert.equal((await sent(`curl a.b \\\n  -d "it's \\"\\$5\\" \\n"`)).body, `it's "$5" \\n`);
+  assert.equal((await sent("curl a.b -d $'it\\'s\\n\\u00f1'")).body, "it's\nñ");
+  assert.equal((await sent("curl a.b -d 'a'\"b\"c\\ d")).body, "abc d");
+  // Text cannot leave its string in the code.
+  assert.equal((await sent(`curl a.b -d '");alert(1)//\`\${x}\n'`)).body, '");alert(1)//`${x}\n');
+});
+
+test("explains what it cannot convert", () => {
+  const bad = { "wget a.b": /start with curl/, curl: /address is missing/, "curl a.b c.d": /more than one/, "curl 'a.b": /never closes/, "curl a.b -d @file": /cannot read a file/, "curl a.b --nope": /does not know/, "curl a.b -H": /needs a value/, "curl a.b | jq": /outside quotes/, "curl a.b -x p": /no equivalent/, "curl a.b -X GET -d a": /cannot send data/, "curl a.b -H nope": /not a header/ };
+  for (const [text, error] of Object.entries(bad)) assert.throws(() => curl.run({ text }), error, text);
+});
