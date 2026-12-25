@@ -1,6 +1,7 @@
 // One line per tool, in alphabetical order. The page and the tests read this list.
 export { default as base64 } from "./base64.js";
 export { default as cases } from "./cases.js";
+export { default as count } from "./count.js";
 export { default as csv } from "./csv.js";
 export { default as diff } from "./diff.js";
 export { default as entities } from "./entities.js";
