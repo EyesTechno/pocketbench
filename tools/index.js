@@ -21,6 +21,7 @@ export { default as diff } from "./diff.js";
 export { default as duration } from "./duration.js";
 export { default as entities } from "./entities.js";
 export { default as escapes } from "./escapes.js";
+export { default as gitignore } from "./gitignore.js";
 export { default as hash } from "./hash.js";
 export { default as hex } from "./hex.js";
 export { default as hmac } from "./hmac.js";
