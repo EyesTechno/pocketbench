@@ -35,15 +35,16 @@ function control(field, update) {
   return input;
 }
 
-function open(tool) {
+function open(tool, kept = {}) {
   const t = TEXT[lang], out = el("div", { id: "result" }), status = el("p", { id: "status" });
   status.setAttribute("role", "status");
   const inputs = {};
+  const read = () => Object.fromEntries(tool.fields.map((f) => [f.id, f.type === "checkbox" ? inputs[f.id].checked : inputs[f.id].value]));
   const texts = tool.fields.filter((f) => "example" in f);
   let turn = 0;
   async function update() {
     const id = ++turn;
-    const values = Object.fromEntries(tool.fields.map((f) => [f.id, f.type === "checkbox" ? inputs[f.id].checked : inputs[f.id].value]));
+    const values = read();
     if (texts.length && texts.every((f) => values[f.id] === "")) { out.replaceChildren(); status.textContent = ""; return; }
     try {
       const result = await tool.run(values);
@@ -62,23 +63,25 @@ function open(tool) {
     }
   }
   const form = el("form", { onsubmit: (e) => e.preventDefault() }, ...tool.fields.map((f) => {
-    inputs[f.id] = control(f, update);
+    inputs[f.id] = control(f.id in kept ? { ...f, value: kept[f.id] } : f, update);
     return el("p", { className: f.type }, el("label", { htmlFor: `field-${f.id}`, textContent: f.label[lang] }), inputs[f.id]);
   }));
   if (texts.length) form.append(el("button", { type: "button", textContent: t.example, onclick: () => { for (const f of texts) inputs[f.id].value = f.example; update(); } }));
   document.title = `${tool.name[lang]} | Pocketbench`;
   $("view").replaceChildren(el("a", { href: "#", className: "back", textContent: t.back }), el("h1", { textContent: tool.name[lang] }), el("p", { textContent: tool.about[lang] }), form, status, out);
   update();
+  return read;
 }
 
-function route() {
+let read = null; // The values of the tool on screen.
+function route(kept) {
   document.documentElement.lang = lang;
   $("lang").setAttribute("aria-label", TEXT[lang].language);
   const id = location.hash.slice(1);
-  if (Object.hasOwn(tools, id)) open(tools[id]);
-  else { home(); if (id) $("view").prepend(el("p", { textContent: TEXT[lang].missing })); }
+  if (Object.hasOwn(tools, id)) read = open(tools[id], kept);
+  else { read = null; home(); if (id) $("view").prepend(el("p", { textContent: TEXT[lang].missing })); }
 }
 $("lang").value = lang;
-$("lang").onchange = () => { lang = $("lang").value; try { localStorage.setItem("pocketbench-lang", lang); } catch { /* blocked storage */ } route(); };
+$("lang").onchange = () => { lang = $("lang").value; try { localStorage.setItem("pocketbench-lang", lang); } catch { /* blocked storage */ } route(read?.()); };
 addEventListener("hashchange", () => { route(); scrollTo(0, 0); });
 route();

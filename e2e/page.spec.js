@@ -20,6 +20,16 @@ test("remembers the language", async ({ page }) => {
   await expect(page.locator("html")).toHaveAttribute("lang", "es");
 });
 
+test("keeps what was typed when the language changes", async ({ page }) => {
+  await page.goto("/#base64");
+  await page.getByLabel("Text", { exact: true }).fill("a?>");
+  await page.getByLabel("Safe for URLs").check();
+  await page.getByLabel("Language").selectOption("es");
+  await expect(page.getByLabel("Texto", { exact: true })).toHaveValue("a?>");
+  await expect(page.getByLabel("Apto para URL")).toBeChecked();
+  await expect(page.locator("pre")).toHaveText("YT8-");
+});
+
 for (const [id, tool] of Object.entries(tools)) test(`${id} works and fits the screen`, async ({ page }) => {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
