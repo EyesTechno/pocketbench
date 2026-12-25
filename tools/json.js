@@ -3,6 +3,7 @@ import { parseJson } from "./parse-json.js";
 export default {
   name: { en: "JSON formatter", es: "Formatear JSON" },
   about: { en: "Check JSON and make it readable or compact", es: "Comprueba un JSON y hazlo legible o compacto" },
+  category: "data",
   file: "data.json",
   fields: [
     { id: "text", type: "textarea", label: { en: "JSON", es: "JSON" }, example: '{"name":"Ada","tags":["math","code"]}' },

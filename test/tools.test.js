@@ -1,11 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import * as tools from "../tools/index.js";
+import categories from "../tools/categories.js";
 
 const both = (text, where) => { for (const lang of ["en", "es"]) assert.ok(text?.[lang], `${where} needs a text in "${lang}"`); };
 
 for (const [id, tool] of Object.entries(tools)) test(`${id} is complete and its example works`, async () => {
   both(tool.name, "name"); both(tool.about, "about");
+  if (tool.category) assert.ok(Object.hasOwn(categories, tool.category), `"${tool.category}" is not in tools/categories.js`);
   const values = {};
   for (const f of tool.fields) {
     assert.ok(["text", "textarea", "number", "select", "checkbox"].includes(f.type), f.type);

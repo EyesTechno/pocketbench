@@ -90,6 +90,14 @@ for (const colorScheme of ["light", "dark"]) test(`has no accessibility problems
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
 
+test("groups the tools by category until you search", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 2, name: "Dates and time" })).toBeVisible();
+  await expect(page.getByRole("listitem")).toHaveCount(Object.keys(tools).length);
+  await page.getByRole("searchbox").fill("json");
+  await expect(page.getByRole("heading", { level: 2 })).toHaveCount(0);
+});
+
 for (const [id, tool] of Object.entries(tools)) test(`${id} works and fits the screen`, async ({ page }) => {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));

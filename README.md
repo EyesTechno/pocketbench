@@ -10,7 +10,7 @@ In English and Spanish.
 
 ## Add a tool
 
-Each tool is one file in `tools/`: its texts, its fields and a `run` function that takes the values and the language (`en` or `es`) and returns the result. The page draws the rest. `file` is optional: the name of the file when the result is downloaded.
+Each tool is one file in `tools/`: its texts, its fields and a `run` function that takes the values and the language (`en` or `es`) and returns the result. The page draws the rest. `category` is one of those in `tools/categories.js`. `file` is optional: the name of the file when the result is downloaded.
 
 1. Copy `tools/json.js`, change it and add it to `tools/index.js`.
 2. Add its tests in `test/`.

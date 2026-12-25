@@ -3,6 +3,7 @@ import { fail } from "./fail.js";
 export default {
   name: { en: "Unix timestamp", es: "Fecha Unix" },
   about: { en: "Turn a timestamp into a date, or a date into a timestamp", es: "Pasa una marca de tiempo a fecha, o al revés" },
+  category: "time",
   fields: [{ id: "text", type: "text", label: { en: "Timestamp or ISO date", es: "Marca de tiempo o fecha ISO" }, example: "1700000000" }],
   run({ text }) {
     const input = text.trim(), n = Number(input);

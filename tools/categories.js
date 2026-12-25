@@ -1,0 +1,12 @@
+// The groups of the list, in the order they appear. A tool names one in `category`.
+export default {
+  data: { en: "Data and formats", es: "Datos y formatos" },
+  encode: { en: "Encoding", es: "Codificación" },
+  security: { en: "Security", es: "Seguridad" },
+  text: { en: "Text", es: "Texto" },
+  web: { en: "Web and networks", es: "Web y redes" },
+  css: { en: "CSS and color", es: "CSS y color" },
+  time: { en: "Dates and time", es: "Fechas y horas" },
+  numbers: { en: "Numbers", es: "Números" },
+  other: { en: "Other", es: "Otras" },
+};

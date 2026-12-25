@@ -1,4 +1,5 @@
 import * as tools from "./tools/index.js";
+import categories from "./tools/categories.js";
 
 const TEXT = {
   en: { lead: "Small developer tools. Everything runs in this page: nothing you type leaves your browser.", search: "Find a tool (press /)", none: "No tool matches.", one: "1 tool", many: "tools", back: "All tools", copy: "Copy", copied: "Copied", blocked: "Select the text and copy it", save: "Download", file: "Open a file", large: "That file is too large: the limit is 20 MB.", binary: "That file is not text.", example: "Use an example", result: "Result", language: "Language", missing: "That tool does not exist." },
@@ -11,14 +12,17 @@ const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.crea
 const plain = (s) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 function home() {
-  const t = TEXT[lang], list = el("ul"), count = el("p", { id: "count", role: "status" });
+  const t = TEXT[lang], list = el("div"), count = el("p", { id: "count", role: "status" });
   const search = el("input", { type: "search", placeholder: t.search, ariaLabel: t.search });
   const draw = () => {
     const words = plain(search.value).split(/\s+/);
     const found = Object.entries(tools).filter(([id, tool]) => words.every((w) => plain(`${id} ${Object.values(tool.name).join(" ")} ${Object.values(tool.about).join(" ")}`).includes(w)))
       .sort(([, a], [, b]) => a.name[lang].localeCompare(b.name[lang], lang));
     count.textContent = !found.length ? t.none : !search.value.trim() ? "" : found.length === 1 ? t.one : `${found.length} ${t.many}`;
-    list.replaceChildren(...found.map(([id, tool]) => el("li", {}, el("a", { href: `#${id}` }, el("strong", { textContent: tool.name[lang] }), el("span", { textContent: tool.about[lang] })))));
+    const links = (group) => el("ul", {}, ...group.map(([id, tool]) => el("li", {}, el("a", { href: `#${id}` }, el("strong", { textContent: tool.name[lang] }), el("span", { textContent: tool.about[lang] })))));
+    // Search results come in one list; without a search, by category.
+    const groups = search.value.trim() ? [] : Object.entries(categories).map(([key, name]) => [name[lang], found.filter(([, tool]) => (tool.category || "other") === key)]).filter(([, group]) => group.length);
+    list.replaceChildren(...(groups.length ? groups.flatMap(([name, group]) => [el("h2", { textContent: name }), links(group)]) : [links(found)]));
   };
   search.oninput = draw; draw();
   document.title = "Pocketbench";

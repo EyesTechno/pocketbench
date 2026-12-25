@@ -15,6 +15,7 @@ const TEXT = {
 export default {
   name: { en: "JWT decoder", es: "Descodificar JWT" },
   about: { en: "Read the header, claims and dates of a JSON Web Token", es: "Lee la cabecera, los datos y las fechas de un JSON Web Token" },
+  category: "security",
   fields: [{ id: "text", type: "textarea", label: { en: "Token", es: "Token" }, example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c" }],
   run({ text }, lang) {
     const parts = text.trim().replace(/^Bearer\s+/i, "").replace(/\s/g, "").split(".");
