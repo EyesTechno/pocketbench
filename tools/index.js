@@ -5,6 +5,7 @@ export { default as count } from "./count.js";
 export { default as cron } from "./cron.js";
 export { default as csv } from "./csv.js";
 export { default as diff } from "./diff.js";
+export { default as duration } from "./duration.js";
 export { default as entities } from "./entities.js";
 export { default as hash } from "./hash.js";
 export { default as hex } from "./hex.js";
