@@ -30,6 +30,20 @@ test("keeps what was typed when the language changes", async ({ page }) => {
   await expect(page.locator("pre")).toHaveText("YT8-");
 });
 
+test("goes to the search with the keyboard", async ({ page }) => {
+  await page.goto("/#base64");
+  const text = page.getByLabel("Text", { exact: true });
+  await text.pressSequentially("a/b");
+  await expect(text).toHaveValue("a/b");
+  await page.keyboard.press("Control+k");
+  await expect(page.getByRole("searchbox")).toBeFocused();
+  await page.goBack();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Base64");
+  await page.keyboard.press("/");
+  await expect(page.getByRole("searchbox")).toBeFocused();
+  await expect(page.getByRole("searchbox")).toHaveValue("");
+});
+
 for (const [id, tool] of Object.entries(tools)) test(`${id} works and fits the screen`, async ({ page }) => {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
