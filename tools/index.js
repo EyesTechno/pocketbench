@@ -26,6 +26,7 @@ export { default as lines } from "./lines.js";
 export { default as numberBases } from "./number-bases.js";
 export { default as password } from "./password.js";
 export { default as regex } from "./regex.js";
+export { default as slug } from "./slug.js";
 export { default as timestamp } from "./timestamp.js";
 export { default as timezones } from "./timezones.js";
 export { default as unicode } from "./unicode.js";
