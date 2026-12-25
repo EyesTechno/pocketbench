@@ -10,7 +10,7 @@ In English and Spanish.
 
 ## Add a tool
 
-Each tool is one file in `tools/`: its texts, its fields and a `run` function that takes the values and the language (`en` or `es`) and returns the result. A tool with random results can set `again: true` to get a button that runs it once more. The page draws the rest. `category` is one of those in `tools/categories.js`. A result can have a `preview` function that returns an element to show above it. `file` is optional: the name of the file when the result is downloaded, or a function that gets the values and returns it.
+Each tool is one file in `tools/`: its texts, its fields and a `run` function that takes the values and the language (`en` or `es`) and returns the result. A tool with random results can set `again: true` to get a button that runs it once more. The page draws the rest. `category` is one of those in `tools/categories.js`. A result can have a `preview` function that returns an element to show above it. A `mark` function gets each line and its number, and returns `ins` or `del` to color it. `file` is optional: the name of the file when the result is downloaded, or a function that gets the values and returns it.
 
 1. Copy `tools/json.js`, change it and add it to `tools/index.js`.
 2. Add its tests in `test/`.

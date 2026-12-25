@@ -131,6 +131,16 @@ test("names the download after the format chosen", async ({ page }) => {
   }
 });
 
+test("colors the added and removed lines of a diff", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
+  await page.goto("/#diff");
+  await page.getByRole("button", { name: "Use an example" }).click();
+  await expect(page.locator("pre del")).toHaveText(["-bread\n"]);
+  await expect(page.locator("pre ins")).toHaveText(["+rye bread\n", "+coffee\n"]);
+  expect(await page.locator("pre").textContent()).toMatch(/^--- before\n\+\+\+ after\n@@/);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
+
 for (const [id, tool] of Object.entries(tools)) test(`${id} works and fits the screen`, async ({ page }) => {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));

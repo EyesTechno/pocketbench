@@ -40,6 +40,14 @@ function download(name, text) {
   setTimeout(() => URL.revokeObjectURL(link.href), 60000);
 }
 
+// Splits a text where `mark` changes its answer: "ins", "del" or nothing for each line.
+function marked(text, mark) {
+  const lines = text.split(/(?<=\n)/), parts = [];
+  if (lines.length > 20000) return [text];
+  lines.forEach((line, i) => { const tag = mark(line, i) || ""; if (parts.at(-1)?.tag === tag) parts.at(-1).text += line; else parts.push({ tag, text: line }); });
+  return parts.map(({ tag, text: s }) => (tag ? el(tag, { textContent: s }) : s));
+}
+
 function control(field, update) {
   const input = el(field.type === "textarea" ? "textarea" : field.type === "select" ? "select" : "input", { id: `field-${field.id}` });
   if (field.type === "textarea") { input.rows = 7; input.spellcheck = false; }
@@ -69,13 +77,13 @@ function open(id, kept = {}) {
       const name = typeof tool.file === "function" ? tool.file(values) : tool.file;
       const parts = typeof result === "string" ? [{ label: { en: TEXT.en.result, es: TEXT.es.result }, value: result }] : result;
       status.textContent = "";
-      out.replaceChildren(...parts.map(({ label, value, preview, file = name }) => {
+      out.replaceChildren(...parts.map(({ label, value, preview, mark, file = name }) => {
         const copy = el("button", { type: "button", textContent: t.copy, ariaLabel: `${t.copy}: ${label[lang]}` });
         copy.onclick = async () => { try { await navigator.clipboard.writeText(value); status.textContent = t.copied; } catch { status.textContent = t.blocked; } };
         const buttons = [copy];
         // A short result is quicker to copy.
         if (file || value.length > 200 || value.includes("\n")) buttons.unshift(el("button", { type: "button", textContent: t.save, ariaLabel: `${t.save}: ${label[lang]}`, onclick: () => download(file || `${id}.txt`, value) }));
-        return el("section", {}, el("header", {}, el("h2", { textContent: label[lang] }), ...buttons), ...(preview ? [preview()] : []), el("pre", { textContent: value, tabIndex: 0, role: "group", ariaLabel: label[lang] }));
+        return el("section", {}, el("header", {}, el("h2", { textContent: label[lang] }), ...buttons), ...(preview ? [preview()] : []), el("pre", { tabIndex: 0, role: "group", ariaLabel: label[lang] }, ...(mark ? marked(value, mark) : [value])));
       }));
     } catch (e) {
       if (turn !== last) return;
