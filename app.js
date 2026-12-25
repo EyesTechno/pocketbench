@@ -2,8 +2,8 @@ import * as tools from "./tools/index.js";
 import categories from "./tools/categories.js";
 
 const TEXT = {
-  en: { lead: "Small developer tools. Everything runs in this page: nothing you type leaves your browser.", search: "Find a tool (press /)", none: "No tool matches.", one: "1 tool", many: "tools", back: "All tools", copy: "Copy", copied: "Copied", blocked: "Select the text and copy it", save: "Download", file: "Open a file", large: "That file is too large: the limit is 20 MB.", binary: "That file is not text.", example: "Use an example", again: "Generate again", result: "Result", language: "Language", favourite: "Favourite", favourites: "Favourites", missing: "That tool does not exist." },
-  es: { lead: "Pequeñas herramientas para programar. Todo funciona en esta página: lo que escribes no sale de tu navegador.", search: "Buscar una herramienta (pulsa /)", none: "Ninguna herramienta coincide.", one: "1 herramienta", many: "herramientas", back: "Todas las herramientas", copy: "Copiar", copied: "Copiado", blocked: "Selecciona el texto y cópialo", save: "Descargar", file: "Abrir un archivo", large: "El archivo es demasiado grande: el límite son 20 MB.", binary: "Ese archivo no es de texto.", example: "Usar un ejemplo", again: "Generar otra vez", result: "Resultado", language: "Idioma", favourite: "Favorita", favourites: "Favoritas", missing: "Esa herramienta no existe." },
+  en: { lead: "Small developer tools. Everything runs in this page: nothing you type leaves your browser.", search: "Find a tool (press /)", none: "No tool matches.", one: "1 tool", many: "tools", back: "All tools", copy: "Copy", copied: "Copied", blocked: "Select the text and copy it", save: "Download", file: "Open a file", working: "Working…", large: "That file is too large: the limit is 20 MB.", binary: "That file is not text.", example: "Use an example", again: "Generate again", result: "Result", language: "Language", favourite: "Favourite", favourites: "Favourites", missing: "That tool does not exist." },
+  es: { lead: "Pequeñas herramientas para programar. Todo funciona en esta página: lo que escribes no sale de tu navegador.", search: "Buscar una herramienta (pulsa /)", none: "Ninguna herramienta coincide.", one: "1 herramienta", many: "herramientas", back: "Todas las herramientas", copy: "Copiar", copied: "Copiado", blocked: "Selecciona el texto y cópialo", save: "Descargar", file: "Abrir un archivo", working: "Calculando…", large: "El archivo es demasiado grande: el límite son 20 MB.", binary: "Ese archivo no es de texto.", example: "Usar un ejemplo", again: "Generar otra vez", result: "Resultado", language: "Idioma", favourite: "Favorita", favourites: "Favoritas", missing: "Esa herramienta no existe." },
 };
 const stored = () => { try { return localStorage.getItem("pocketbench-lang"); } catch { return null; } };
 let lang = [stored(), ...navigator.languages.map((l) => l.slice(0, 2))].find((l) => l in TEXT) || "en";
@@ -53,7 +53,9 @@ function control(field, update) {
   if (field.type === "textarea") { input.rows = 7; input.spellcheck = false; }
   else if (field.type === "select") for (const [value, label] of Object.entries(field.options)) input.append(el("option", { value, textContent: label[lang] }));
   else { input.type = field.type; input.autocomplete = "off"; for (const k of ["min", "max", "step"]) if (k in field) input[k] = field[k]; }
-  if (field.type === "checkbox") input.checked = !!field.value; else if (field.value !== undefined) input.value = field.value;
+  if (field.type === "checkbox") input.checked = !!field.value;
+  else if (field.type === "file") { if (field.value) { const list = new DataTransfer(); list.items.add(field.value); input.files = list.files; } }
+  else if (field.value !== undefined) input.value = field.value;
   input.setAttribute("aria-describedby", "status");
   input.oninput = update;
   return input;
@@ -64,13 +66,16 @@ function open(id, kept = {}) {
   const t = TEXT[lang], out = el("div", { id: "result" }), status = el("p", { id: "status" });
   status.setAttribute("role", "status");
   const inputs = {};
-  const read = () => Object.fromEntries(tool.fields.map((f) => [f.id, f.type === "checkbox" ? inputs[f.id].checked : inputs[f.id].value]));
+  const read = () => Object.fromEntries(tool.fields.map((f) => [f.id, f.type === "checkbox" ? inputs[f.id].checked : f.type === "file" ? inputs[f.id].files[0] || null : inputs[f.id].value]));
   const texts = tool.fields.filter((f) => "example" in f);
+  // With none of these there is nothing to work on yet.
+  const needed = tool.fields.filter((f) => f.type === "file" || "example" in f);
   let last = 0;
   async function update() {
     const turn = ++last;
     const values = read();
-    if (texts.length && texts.every((f) => values[f.id] === "")) { out.replaceChildren(); status.textContent = ""; return; }
+    if (needed.length && needed.every((f) => !values[f.id])) { out.replaceChildren(); status.textContent = ""; return; }
+    const slow = setTimeout(() => { if (turn === last) { out.replaceChildren(); status.textContent = t.working; } }, 400);
     try {
       const result = await tool.run(values, lang);
       if (turn !== last) return;
@@ -89,7 +94,7 @@ function open(id, kept = {}) {
       if (turn !== last) return;
       if (!e.text) console.error(e);
       out.replaceChildren(); status.textContent = e.text?.[lang] || e.message;
-    }
+    } finally { clearTimeout(slow); }
   }
   const form = el("form", { onsubmit: (e) => e.preventDefault() }, ...tool.fields.map((f) => {
     inputs[f.id] = control(f.id in kept ? { ...f, value: kept[f.id] } : f, update);
