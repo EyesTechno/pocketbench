@@ -4,7 +4,7 @@ Small developer tools that run entirely in your browser.
 
 **Try it:** https://eyestechno.github.io/pocketbench/
 
-Nothing you type leaves the page. Its security policy blocks every network request a tool could make, so it is safe for tokens and private data. No accounts, no tracking.
+Nothing you type leaves the page. Its security policy blocks every network request a tool could make, so it is safe for tokens and private data. No accounts, no tracking. After the first visit it also works without a connection.
 
 In English and Spanish.
 
