@@ -1,5 +1,6 @@
 // One line per tool, in alphabetical order. The page and the tests read this list.
 export { default as base64 } from "./base64.js";
+export { default as basicAuth } from "./basic-auth.js";
 export { default as byteUnits } from "./byte-units.js";
 export { default as cases } from "./cases.js";
 export { default as chmod } from "./chmod.js";
