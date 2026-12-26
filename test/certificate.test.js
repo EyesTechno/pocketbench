@@ -106,6 +106,14 @@ test("accepts Base64 alone, other line breaks and text around it", async () => {
   for (const text of [body, LEAF.replaceAll("\n", "\r\n"), `subject: x\n${LEAF}\nmore`]) assert.equal((await run(text)).Subject, "CN=example.com");
 });
 
+test("reads a trusted certificate of OpenSSL", async () => {
+  // What openssl x509 -trustout -addtrust serverAuth adds after the certificate.
+  const extra = Buffer.from("300c300a06082b06010505070301", "hex"), bytes = Buffer.concat([Buffer.from(LEAF.split("\n").slice(1, -1).join(""), "base64"), extra]).toString("base64");
+  const text = (type) => `-----BEGIN ${type}-----\n${bytes}\n-----END ${type}-----`;
+  assert.deepEqual(await run(text("TRUSTED CERTIFICATE")), await run(LEAF));
+  await assert.rejects(run(text("CERTIFICATE")), /damaged/);
+});
+
 test("explains what is wrong", async () => {
   await assert.rejects(run("hello"), /BEGIN CERTIFICATE/);
   await assert.rejects(run("-----BEGIN PRIVATE KEY-----\nMC4=\n-----END PRIVATE KEY-----"), /private key/);
