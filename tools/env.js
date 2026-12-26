@@ -1,5 +1,5 @@
 import { fail } from "./fail.js";
-import { isRecord, parseJson } from "./parse-json.js";
+import { isRecord, looksLikeJson, parseJson } from "./parse-json.js";
 
 const KEY = /^[\w.-]+$/;
 
@@ -104,12 +104,17 @@ export default {
       id: "to",
       type: "select",
       label: { en: "Convert to", es: "Convertir a" },
-      options: { json: { en: "JSON", es: "JSON" }, env: { en: ".env", es: ".env" } },
+      options: {
+        auto: { en: "Automatic", es: "Automático" },
+        json: { en: "JSON", es: "JSON" },
+        env: { en: ".env", es: ".env" },
+      },
     },
   ],
 
   run({ text, to }) {
-    if (to === "env") return [{ label: { en: ".env", es: ".env" }, value: write(text), file: "variables.env" }];
+    const isToEnv = to === "auto" ? looksLikeJson(text) : to === "env";
+    if (isToEnv) return [{ label: { en: ".env", es: ".env" }, value: write(text), file: "variables.env" }];
     return [
       {
         label: { en: "JSON", es: "JSON" },

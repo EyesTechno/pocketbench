@@ -1,6 +1,9 @@
-import { parseJson } from "./parse-json.js";
+import { isJson, parseJson } from "./parse-json.js";
 import { parseYaml } from "./yaml-parse.js";
 import { writeYaml } from "./yaml-write.js";
+
+// Every JSON is also YAML, so what is JSON goes to YAML.
+const isToYaml = ({ text, mode }) => (mode === "auto" ? isJson(text) : mode === "yaml");
 
 export default {
   name: { en: "YAML and JSON", es: "YAML y JSON" },
@@ -21,13 +24,18 @@ export default {
       id: "mode",
       type: "select",
       label: { en: "Convert", es: "Convertir" },
-      options: { json: { en: "YAML to JSON", es: "YAML a JSON" }, yaml: { en: "JSON to YAML", es: "JSON a YAML" } },
+      options: {
+        auto: { en: "Automatic", es: "Automático" },
+        json: { en: "YAML to JSON", es: "YAML a JSON" },
+        yaml: { en: "JSON to YAML", es: "JSON a YAML" },
+      },
     },
   ],
 
-  run({ text, mode }) {
+  run(values) {
+    const { text } = values;
     const label = { en: "Result", es: "Resultado" };
-    if (mode === "yaml") {
+    if (isToYaml(values)) {
       return [{ label, value: `${writeYaml(parseJson(text))}\n`, file: "data.yaml" }];
     }
     const documents = parseYaml(text);

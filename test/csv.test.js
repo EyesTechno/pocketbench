@@ -69,3 +69,12 @@ test("both directions agree", () => {
   ];
   assert.deepEqual(toJson(toCsv(data)), data);
 });
+
+test("sees by itself which way to convert", () => {
+  const values = { mode: "auto", separator: "auto", header: true, types: true };
+  assert.equal(csv.run({ ...values, text: ' [{"a":1,"b":"x"}]' }), "a,b\n1,x");
+  assert.equal(csv.file({ ...values, text: '[{"a":1}]' }), "data.csv");
+  assert.deepEqual(JSON.parse(csv.run({ ...values, text: "a,b\n1,x" })), [{ a: 1, b: "x" }]);
+  assert.equal(csv.file({ ...values, text: "a,b\n1,x" }), "data.json");
+  assert.throws(() => csv.run({ ...values, text: '[{"a":1},]' }), /Not valid JSON/);
+});

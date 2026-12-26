@@ -197,3 +197,11 @@ test("reads back what it writes", () => {
   };
   assert.deepEqual(read(run(data)), data);
 });
+
+test("sees by itself which way to convert", () => {
+  const run = (text) => yaml.run({ text, mode: "auto" })[0];
+  assert.equal(run('{"a":[1]}').value, "a:\n  - 1\n");
+  assert.equal(run('{"a":[1]}').file, "data.yaml");
+  assert.deepEqual(JSON.parse(run("a:\n  - 1").value), { a: [1] });
+  assert.deepEqual(JSON.parse(run('{"a": yes, b: 1}').value), { a: "yes", b: 1 });
+});

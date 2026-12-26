@@ -50,3 +50,9 @@ test("explains what is wrong", () => {
   assert.throws(() => env.run({ text: "{", to: "env" }), /Not valid JSON/);
   assert.throws(() => dotenv({ "a b": 1 }), /variable name/);
 });
+
+test("sees by itself which way to convert", () => {
+  const run = (text) => env.run({ text, to: "auto" })[0];
+  assert.equal(run('{\n  "PORT": 80\n}').value, "PORT=80");
+  assert.deepEqual(JSON.parse(run("PORT=80").value), { PORT: "80" });
+});
