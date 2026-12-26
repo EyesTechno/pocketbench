@@ -85,7 +85,8 @@ button {
   min-height: var(--tall);
 }
 /* The arrow of the browser touches the border, so this one takes its place. */
-select {
+select,
+.country-box {
   appearance: none;
   max-width: 100%;
   padding-right: 30px;
@@ -676,6 +677,72 @@ footer {
   padding: 12px;
 }
 
+/* A field to choose a country */
+.country-box {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 260px;
+  min-height: var(--tall);
+  padding-left: 10px;
+  background-color: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: 3px;
+  cursor: pointer;
+}
+.country-box:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.country-box input {
+  flex: 1;
+  min-height: 0;
+  padding: 4px 0;
+  background: none;
+  border: 0;
+  outline: none;
+  text-overflow: ellipsis;
+}
+.country-box .code {
+  color: var(--soft);
+}
+.country-box i {
+  display: inline-block;
+  width: 24px;
+  font-style: normal;
+}
+.country-box .letters {
+  color: var(--soft);
+  font: 12px var(--mono);
+}
+.countries {
+  position: fixed;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: 3px;
+}
+.countries:popover-open {
+  display: flex;
+  flex-direction: column;
+}
+.countries [role="listbox"] {
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.countries [role="option"] {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.countries strong {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
 /* What some tools draw */
 .swatch {
   height: 88px;
@@ -1181,23 +1248,23 @@ dialog::backdrop {
   font-size: 13px;
   font-weight: 600;
 }
-#found [role="option"] {
+[role="listbox"] [role="option"] {
   padding: 6px 14px;
   cursor: pointer;
   scroll-margin: 30px 0 8px;
 }
-#found strong {
+[role="listbox"] strong {
   font-weight: 600;
   margin-right: 10px;
 }
-#found span {
+[role="listbox"] span {
   color: var(--soft);
   font-size: 13px;
 }
-#found [role="option"]:hover {
+[role="listbox"] [role="option"]:hover {
   background: var(--head);
 }
-#found [aria-selected="true"] {
+[role="listbox"] [aria-selected="true"] {
   background: var(--desk);
   box-shadow: inset 3px 0 var(--accent);
 }
@@ -1235,7 +1302,7 @@ dialog::backdrop {
   .tree .recent ul {
     height: 220px;
   }
-  #found [role="option"] {
+  [role="listbox"] [role="option"] {
     padding-block: 10px;
   }
   #found span {
@@ -1452,7 +1519,8 @@ dialog::backdrop {
     display: grid;
   }
   .form .options select,
-  .form .options input:not([type="checkbox"]) {
+  .form .options input:not([type="checkbox"]),
+  .form .options .country-box {
     width: 100%;
   }
   .form .foot > .actions {
@@ -1567,7 +1635,7 @@ dialog::backdrop {
 }
 @media (forced-colors: active) {
   .tree [aria-current],
-  #found [aria-selected="true"] {
+  [role="listbox"] [aria-selected="true"] {
     outline: 2px solid Highlight;
     outline-offset: -2px;
   }

@@ -28,7 +28,9 @@ for (const [id, tool] of Object.entries(tools)) {
     const values = startingValues(tool.fields);
     for (const field of tool.fields) {
       assert.ok(
-        ["text", "textarea", "number", "select", "checkbox", "date", "datetime-local", "file"].includes(field.type),
+        ["text", "textarea", "number", "select", "country", "checkbox", "date", "datetime-local", "file"].includes(
+          field.type,
+        ),
         field.type,
       );
       both(field.label, field.id);

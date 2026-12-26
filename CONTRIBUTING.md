@@ -10,7 +10,8 @@ The page needs no build. To see it, run `python3 -m http.server` and open http:/
 | --- | --- |
 | `tools/` | One file per tool, and what several of them share. They also run without a page |
 | `tools/index.js` | The list of tools |
-| `tools/vendor/` | Copies of other projects. Do not edit them: `npm test` compares them with their packages |
+| `tools/vendor/` | Copies of other projects, or part of their data. Do not edit them: `npm test` compares them with their source |
+| `scripts/phones/` | Makes the phone numbers of each country from the data of libphonenumber. `update.js` says how |
 | `app.js`, `page/` | The page. Its texts are in `page/text.js` |
 | `sw.js` | Keeps the page for when there is no connection. It follows the imports, so there is no list of files to update |
 | `mcp/` | The MCP server. `mcp/catalog.js` says which tools it offers |
@@ -54,6 +55,8 @@ A tool can also have:
 - `live`: a function that gets the values and says whether to run again each second.
 
 Fields use the types of HTML inputs, plus `textarea` and `select`. One of type `file` gives the file itself, or null, and also takes what is dropped or pasted on the page. `accept` and `multiple` work as in HTML. With `multiple` it gives a list. A field for a number that people write in their own way, such as `1.234,5`, is a `text` with `inputMode: "decimal"`, so that a phone shows its number keys.
+
+A field of type `country` takes the codes in `countries` and, if they matter, their `callingCodes`. People find a country by its name in English or Spanish, its code or its calling code. It starts with the country of the browser, and `value` is for when that one is not in the list.
 
 A field can have `when`: a function that gets the values and says whether to show it.
 

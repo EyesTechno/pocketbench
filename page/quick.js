@@ -1,7 +1,7 @@
 // A favourite generator works from the start page, with the options of the last time.
 import { firstValue } from "../tools/first-value.js";
 import * as tools from "../tools/index.js";
-import { button, el } from "./dom.js";
+import { button, el, showIf } from "./dom.js";
 import { language, name, t } from "./language.js";
 import { chosen, generate, messageOf, partsOf, select, turns } from "./run.js";
 
@@ -19,7 +19,9 @@ export function drawQuick(id) {
       const [{ label, value }] = partsOf(await result);
       if (!isLast()) return;
       const pre = el("pre", { tabIndex: 0, role: "group", ariaLabel: label[language()], textContent: value });
-      out.replaceChildren(pre);
+      // Some results need a warning, which goes after the name.
+      const warning = el("p", { textContent: label[language()] });
+      out.replaceChildren(...showIf(warning.textContent.includes(": "), warning), pre);
       const isCopied = await copied;
       if (!isLast()) return;
       if (!isCopied) select(pre);

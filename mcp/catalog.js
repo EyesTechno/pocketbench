@@ -59,8 +59,14 @@ function helpOf(id, field) {
   const help = HELP[id]?.[field.id];
   if (help) return help;
   const label = field.label.en;
+  if (field.type === "country") return `${label}, as its ISO code of two letters`;
   if (field.exact) return `${label.replace(/ \(.*\)$/, "")}, used exactly as it comes`;
   return field.type === "date" ? `${label}, as YYYY-MM-DD` : label;
+}
+
+function optionsOf(field) {
+  if (field.type === "country") return field.countries.toSorted();
+  return field.type === "select" && !isOpen(field) ? Object.keys(field.options) : undefined;
 }
 
 // The inputs of a tool, as a client has to know them.
@@ -68,7 +74,7 @@ export function inputs(id) {
   // A tool can take a file or a text, and this server reads no files.
   const fields = tools[id].fields.filter(({ type }) => type !== "file");
   return fields.map((field) => {
-    const options = field.type === "select" && !isOpen(field) ? Object.keys(field.options) : undefined;
+    const options = optionsOf(field);
     const mustAsk = !!ASK[id]?.includes(field.id);
     const required = mustAsk || ("example" in field && !field.when && !isOptional(id, field));
     return {
@@ -168,7 +174,9 @@ function suggestZones({ options }, text) {
 
 function readText({ options, field }, given, wrong) {
   // 1700000000 is fine for a timestamp, but a long number has already lost its last digits.
-  const text = Number.isSafeInteger(given) ? String(given) : given;
+  const written = Number.isSafeInteger(given) ? String(given) : given;
+  // Countries used to be in small letters.
+  const text = field.type === "country" && typeof written === "string" ? written.toUpperCase() : written;
   if (typeof text !== "string") throw wrong(`must be a string${explainNotText(text)}.`);
   if (options && !options.includes(text)) throw wrong(`must be one of: ${quoteAll(options)}.`);
   if (isOpen(field) && !isZone(text)) {

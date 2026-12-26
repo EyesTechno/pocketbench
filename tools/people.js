@@ -36,7 +36,7 @@ export default {
     const days = Math.floor(62 * 365.25);
     const names = distinct(total, () => Object.values(person(id)).join("|")).map((name) => name.split("|"));
     const used = new Set();
-    const numbers = distinct(total, id === "es" ? dni : () => phone("us", "e164"));
+    const numbers = distinct(total, id === "es" ? dni : () => phone("US", "e164"));
     const rows = names.map(([first, last], i) => {
       let user;
       for (let again = 0; !user || used.has(user); again++) user = username({ first, last }, again);
@@ -47,7 +47,7 @@ export default {
         username: user,
         email: `${user}@${pick(DOMAINS)}`,
         birth_date: new Date(newest - below(days) * 86400000).toISOString().slice(0, 10),
-        // Spain keeps no phone numbers for fiction, and the United States has nothing like the DNI with a check letter.
+        // No phone in Spain is kept for fiction, so any could be of a real person, and the United States has nothing like the DNI with a check letter.
         ...(id === "es" ? { dni: numbers[i] } : { phone: numbers[i] }),
         ...address(id),
       };
