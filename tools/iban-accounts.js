@@ -6,8 +6,11 @@
 //
 // {12} are twelve random digits and each ? is a check digit of that country, which tools/iban-checks.js works out.
 //
-// Not here, because their check digits depend on the bank or we could not confirm them: Costa Rica, Denmark, the Faroe
-// Islands, Greenland, Russia and Sweden. Nor Iceland, where an account has the number of a person inside.
+// Some accounts also have a check digit that changes with the bank, or that we could not confirm. Theirs is random, and
+// only the check digits of the IBAN are right.
+export const RANDOM_CHECK = ["CR", "DK", "FO", "GL", "RU", "SE"];
+
+// An account of Iceland ends with the number of a person. The one here is all zeros, which is nobody's.
 export const ACCOUNTS = {
   AD: "0000{16}",
   AE: "000{16}",
@@ -22,20 +25,24 @@ export const ACCOUNTS = {
   BR: "00000000{15}C1",
   BY: "TEST{20}",
   CH: "00000{12}",
+  CR: "0000{14}",
   CY: "000{21}",
   CZ: "0000{5}?{9}?",
   DE: "00000000{10}",
   DJ: "00000{16}??",
+  DK: "0000{10}",
   DO: "TEST{20}",
   EE: "00{13}?",
   EG: "0000{21}",
   ES: "0000{4}??{10}",
   FI: "000{10}?",
   FK: "XX{12}",
+  FO: "0000{10}",
   FR: "00000{16}??",
   GB: "TEST000000{8}",
   GE: "XX{16}",
   GI: "TEST{15}",
+  GL: "0000{10}",
   GR: "000{20}",
   GT: "TEST{20}",
   HN: "TEST{20}",
@@ -44,6 +51,7 @@ export const ACCOUNTS = {
   IE: "TEST000000{8}",
   IL: "000{16}",
   IQ: "TEST{15}",
+  IS: "0000{8}0000000000",
   IT: "?00000{17}",
   JO: "TEST{22}",
   KW: "TEST{22}",
@@ -74,9 +82,11 @@ export const ACCOUNTS = {
   QA: "TEST{21}",
   RO: "TEST{16}",
   RS: "000{13}??",
+  RU: "000000000{20}",
   SA: "00{18}",
   SC: "TEST{20}SCR",
   SD: "00{12}",
+  SE: "000{17}",
   SI: "00000{8}??",
   SK: "0000{5}?{9}?",
   SM: "?00000{17}",

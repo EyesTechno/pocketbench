@@ -71,13 +71,14 @@ export default {
     text: {
       en:
         "The bank is always a code of zeros, or TEST. No bank in Spain or Germany has such a code, so those accounts " +
-        "cannot exist. In other countries we have not confirmed it: do not send money to them. Costa Rica, Denmark, the Faroe Islands, Greenland, Iceland, Russia and Sweden are not here: " +
-        "their numbers have a part that depends on the bank, on a person or on rules that we could not confirm.",
+        "cannot exist. In other countries we have not confirmed it: do not send money to them. In Costa Rica, " +
+        "Denmark, Faroe Islands, Greenland, Russia and Sweden the IBAN is right, but a program that also checks the " +
+        "digit of the bank can refuse it.",
       es:
         "El banco es siempre un código de ceros, o TEST. Ningún banco de España ni de Alemania tiene un código así, " +
-        "de modo que esas cuentas no pueden existir. En los demás países no lo hemos confirmado: no les envíes dinero. Faltan Costa Rica, Dinamarca, Islas Feroe, Groenlandia, " +
-        "Islandia, Rusia y Suecia: sus números tienen una parte que depende del banco, de una persona o de reglas " +
-        "que no hemos podido confirmar.",
+        "de modo que esas cuentas no pueden existir. En los demás países no lo hemos confirmado: no les envíes " +
+        "dinero. En Costa Rica, Dinamarca, Islas Feroe, Groenlandia, Rusia y Suecia el IBAN es correcto, pero un " +
+        "programa que además compruebe el dígito del banco puede rechazarlo.",
     },
   },
   phones: {
