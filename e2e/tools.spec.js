@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import * as tools from "../tools/index.js";
 import { download, example, expectAccessible, expectNoSideScroll } from "./helpers.js";
+import { threePages } from "../test/pdf-samples.js";
 
 const textFile = (text) => ({ name: "a.txt", mimeType: "text/plain", buffer: Buffer.from(text) });
 const digest = (algorithm, text) => createHash(algorithm).update(text).digest("hex");
@@ -151,6 +152,8 @@ test("keeps a two-step code up to date without moving the focus", async ({ page 
 const [{ blob }] = await tools.qr.run({ type: "text", text: "Hello", level: "medium" });
 const code = { name: "a.png", mimeType: "image/png", buffer: Buffer.from(await blob.arrayBuffer()) };
 
+const pdf = { name: "a.pdf", mimeType: "application/pdf", buffer: Buffer.from(threePages("one")) };
+
 // A tool that shows another page has no result here. documents.spec.js tests it.
 const toolsWithResult = Object.entries(tools).filter(([, tool]) => !tool.page);
 for (const [id, tool] of toolsWithResult) {
@@ -161,8 +164,8 @@ for (const [id, tool] of toolsWithResult) {
     await page.goto(`/#${id}`);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(tool.name.en);
     if (tool.fields.some((field) => "example" in field)) await example(page).click();
-    for (const { id: field } of tool.fields.filter(({ type }) => type === "file")) {
-      await page.locator(`#field-${field}`).setInputFiles(code);
+    for (const { id: field, accept } of tool.fields.filter(({ type }) => type === "file")) {
+      await page.locator(`#field-${field}`).setInputFiles(accept?.includes("pdf") ? pdf : code);
     }
     await expect(page.locator("pre").first()).not.toBeEmpty();
     await expectNoSideScroll(page);

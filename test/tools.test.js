@@ -9,7 +9,7 @@ const both = (text, where) => {
   for (const lang of ["en", "es"]) assert.ok(text?.[lang], `${where} needs a text in "${lang}"`);
 };
 
-// These need a browser to open images or read HTML. test/ covers their other parts, and e2e/ runs them.
+// These need a browser to open images or read HTML, or another kind of file. test/ covers their other parts, and e2e/ runs them.
 const BROWSER = new Set([
   "crop",
   "favicon",
@@ -17,6 +17,7 @@ const BROWSER = new Set([
   "imageColors",
   "imageConvert",
   "imagesPdf",
+  "pdfPages",
   "qrRead",
   "shareTags",
 ]);
