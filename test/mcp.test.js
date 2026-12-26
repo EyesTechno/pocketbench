@@ -323,3 +323,14 @@ test("without the right command it explains itself", async () => {
   }
   assert.match((await start(["--help"]).done).stdout, /pocketbench mcp/);
 });
+
+test("takes a country by its code, says which ones there are and warns about real numbers", async () => {
+  const input = { country: "ES", kind: "landline", format: "spaced", count: 3 };
+  const spanish = await run("phones", input);
+  assert.match(text(spanish), /could be someone's, do not call them or send them messages/);
+  assert.match(spanish.structuredContent.results[0].value, /^(\+34 [89]\d\d \d\d \d\d \d\d\n?){3}$/);
+  assert.match(text(await run("phones", {})), /nobody has them[^+]*\+1\d{3}55501\d\d/);
+  assert.match(text(await run("phones", { country: "gb" })), /\+447700900\d{3}/);
+  assert.match(error(await run("phones", { country: "XX" })), /"country" must be one of: "AC" "AD" .*"ZW"\./);
+  assert.match(text(await call("find_tool", { need: "phones" })), /country \(string, optional, one of "AC" "AD"/);
+});

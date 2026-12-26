@@ -5,3 +5,6 @@ package-lock.json
 
 # Written by others.
 tools/vendor/
+
+# Written by scripts/phones/update.js, with one country in each line.
+scripts/phones/source.json

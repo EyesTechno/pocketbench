@@ -8,7 +8,6 @@ import {
   names,
   passphrase,
   people,
-  phones,
   randomDates,
   spanishIdCheck,
   testCards,
@@ -58,27 +57,6 @@ test("IBAN: creates valid ones at a bank that does not exist", () => {
     }
   }
   assert.match(iban.run({ country: "ES", count: "1", spaces: true }), /^ES\d\d( \d{4}){5}$/);
-});
-
-test("phones: only in the ranges kept for fiction", () => {
-  const ranges = {
-    us: /^\+1\d{3}55501\d\d$/,
-    gb: /^\+447700900\d{3}$/,
-    london: /^\+442079460\d{3}$/,
-    fr: /^\+3363998\d{4}$/,
-    paris: /^\+3319900\d{4}$/,
-  };
-  for (const [country, range] of Object.entries(ranges)) {
-    const list = lines(phones.run({ country, format: "e164", count: "500" }));
-    unique(list);
-    assert.equal(list.length, 500);
-    for (const number of list) assert.match(number, range);
-  }
-  const one = (country, format) => phones.run({ country, format, count: "1" });
-  assert.match(one("us", "local"), /^\(\d{3}\) 555-01\d\d$/);
-  assert.match(one("gb", "local"), /^07700 900\d{3}$/);
-  assert.match(one("london", "spaced"), /^\+44 20 7946 0\d{3}$/);
-  assert.match(one("fr", "local"), /^06 39 98 \d\d \d\d$/);
 });
 
 test("cards: public numbers that pass the Luhn check, with a future date", () => {

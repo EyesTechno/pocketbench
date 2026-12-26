@@ -1,4 +1,5 @@
 // The fields of a tool: draws them, reads them, and fills them from a file, the clipboard or an example.
+import { createCountryInput } from "./country-input.js";
 import { button, canHover, el } from "./dom.js";
 import { language, t } from "./language.js";
 import { pasteButtons } from "./paste.js";
@@ -10,6 +11,7 @@ const IS_OPTIONAL = /\((optional|opcional)\)/;
 // A text field turns the line breaks of Windows (CRLF) into LF. Where each byte counts, the text of a file is kept as
 // it was until someone edits it.
 function fill(input, field, text) {
+  if (field.type === "country") return input.choose(text);
   input.value = text;
   input.source = field.exact ? text : undefined;
   input.replaced?.();
@@ -23,6 +25,7 @@ function setFiles(input, files) {
 
 function readField(field, input) {
   if (field.type === "checkbox") return input.checked;
+  if (field.type === "country") return input.country;
   if (field.type !== "file") return input.source ?? input.value;
   if (!field.multiple) return input.files[0] || null;
   return input.files.length ? [...input.files] : null;
@@ -46,12 +49,13 @@ function createInput(field) {
 
 // An input with its first value. `onEdit` runs when someone changes it.
 function control(field, value, onEdit) {
-  const input = createInput(field);
+  const input = field.type === "country" ? createCountryInput(field, value, onEdit) : createInput(field);
+  input.setAttribute("aria-describedby", "status");
+  if (field.type === "country") return input;
   if (field.type === "checkbox") input.checked = !!value;
   else if (field.type === "file") {
     if (value) setFiles(input, [value].flat());
   } else if (value !== undefined) fill(input, field, value);
-  input.setAttribute("aria-describedby", "status");
   input.oninput = () => {
     input.source = undefined;
     onEdit();
@@ -110,6 +114,7 @@ export function createFields(tool, { before, update, onEdit, newTurn, result }) 
 
   function drawLine(field) {
     const input = inputs[field.id];
+    if (field.type === "country") return input.box;
     if (!pasteOptions(field)) return input;
     return el("div", { className: "line" }, input, ...pasteButtonsFor(field));
   }

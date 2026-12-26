@@ -88,7 +88,9 @@ export default {
   percentages:
     "percent percentage calculator discount sale off increase decrease change tax vat iva tip margin rebaja descuento " +
     "aumento subida bajada porcentaje calculadora calcular tanto por ciento regla de tres impuesto propina",
-  phones: "fake mock dummy telephone mobile cell 555 teléfono móvil número falsos",
+  phones:
+    "fake mock dummy telephone mobile cell landline 555 country calling code prefix teléfono móvil fijo número falsos " +
+    "país prefijo",
   photoData:
     "exif gps xmp iptc geolocation geotag image imagen imágenes picture pictures photos fotos location " +
     "privacy privacidad delete strip clean scrub viewer view read ver leer borrar eliminar limpiar quitar " +

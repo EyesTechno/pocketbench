@@ -4,11 +4,9 @@ import related from "../tools/related.js";
 import { search } from "../tools/search.js";
 import { $, el, iconButton } from "./dom.js";
 import { language, name, t } from "./language.js";
+import { createOptions, STEPS } from "./options.js";
 import { favourites, recent } from "./remembered.js";
 import { byCategory } from "./tree.js";
-
-const PAGE = 8; // Options that Page Up and Page Down go through.
-const STEPS = { ArrowDown: 1, ArrowUp: -1, PageDown: PAGE, PageUp: -PAGE };
 
 export function relatedTo(id) {
   const groups = related.filter((group) => group.includes(id));
@@ -22,45 +20,6 @@ const group = (label, options) => {
   const title = el("p", { textContent: label, ariaHidden: "true" });
   return [el("div", { role: "group", ariaLabel: label }, title, ...options)];
 };
-
-// The options under the search field. The focus stays in the field, and the arrows only move the mark.
-function createOptions(input, choose) {
-  let options = [];
-  let marked = 0;
-
-  function mark(index) {
-    options[marked]?.setAttribute("aria-selected", "false");
-    marked = index;
-    const option = options[marked];
-    if (!option) return input.removeAttribute("aria-activedescendant");
-    option.setAttribute("aria-selected", "true");
-    input.setAttribute("aria-activedescendant", option.id);
-    option.scrollIntoView({ block: "nearest" });
-  }
-
-  return {
-    create(label, note, run) {
-      const texts = [el("strong", { textContent: label }), el("span", { textContent: note })];
-      const id = `option-${options.length}`;
-      const option = el("div", { role: "option", id, ariaSelected: "false", onclick: () => choose(run) }, ...texts);
-      options.push(option);
-      return option;
-    },
-    clear() {
-      options = [];
-    },
-    markFirst: () => mark(0),
-    // One by one it goes round the list. By pages it stops at the ends.
-    move(steps) {
-      const { length } = options;
-      const to = marked + steps;
-      if (Math.abs(steps) === 1) mark((to + length) % length);
-      else mark(Math.min(length - 1, Math.max(0, to)));
-    },
-    pressMarked: () => options[marked]?.click(),
-    isEmpty: () => !options.length,
-  };
-}
 
 function countText(count) {
   if (!count) return t("none");
@@ -90,7 +49,7 @@ export function openFinder({ title, pick, only = () => true, actions = [], curre
   const count = el("p", { className: "count", ariaLive: "polite" });
   const list = el("div", { id: "found", role: "listbox", ariaLabel: title });
   const close = () => dialog.close();
-  const options = createOptions(input, (run) => {
+  const options = createOptions(input, "tool", (run) => {
     close();
     run();
   });
@@ -122,7 +81,7 @@ export function openFinder({ title, pick, only = () => true, actions = [], curre
     options.clear();
     if (query) drawFound(query);
     else drawAll();
-    options.markFirst();
+    options.mark(0);
     list.scrollTop = 0;
   }
 

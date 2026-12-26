@@ -1,25 +1,34 @@
 // Runs the generators and copies what they make.
 import * as tools from "../tools/index.js";
-import { inBoth, language } from "./language.js";
+import { inBoth, language, nearestCountry } from "./language.js";
 import { loadObject, save } from "./remembered.js";
 
 // The options chosen in each generator, so that a favourite one is ready to use. Never a text that someone typed.
-const OPTIONS = ["select", "number", "checkbox"];
+const OPTIONS = ["select", "number", "checkbox", "country"];
 const optionsOf = (id) => tools[id].fields.filter((field) => OPTIONS.includes(field.type));
 
 // What was saved could be from another version of the tool.
 function isValid(field, value) {
   if (typeof value !== (field.type === "checkbox" ? "boolean" : "string")) return false;
+  if (field.countries) return field.countries.includes(value);
   return !field.options || Object.hasOwn(field.options, value);
 }
 
-export function chosen(id) {
+// Before someone chooses a country, it is that of the browser.
+function guessed(id) {
+  const fields = tools[id].fields.filter(({ type }) => type === "country");
+  return Object.fromEntries(fields.map((field) => [field.id, nearestCountry(field)]));
+}
+
+function saved(id) {
   const all = loadObject("options");
   if (!tools[id].again || !Object.hasOwn(all, id)) return {};
-  const saved = Object(all[id]);
-  const valid = optionsOf(id).filter((field) => Object.hasOwn(saved, field.id) && isValid(field, saved[field.id]));
-  return Object.fromEntries(valid.map((field) => [field.id, saved[field.id]]));
+  const values = Object(all[id]);
+  const valid = optionsOf(id).filter((field) => Object.hasOwn(values, field.id) && isValid(field, values[field.id]));
+  return Object.fromEntries(valid.map((field) => [field.id, values[field.id]]));
 }
+
+export const chosen = (id) => ({ ...guessed(id), ...saved(id) });
 
 export function remember(id, values) {
   const options = Object.fromEntries(optionsOf(id).map((field) => [field.id, values[field.id]]));

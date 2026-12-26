@@ -67,6 +67,18 @@ export default {
         "seguridad.",
     },
   },
+  phones: {
+    text: {
+      en:
+        "The United States, Canada, Puerto Rico, the United Kingdom, France, Germany and Ireland keep numbers for " +
+        "fiction, and only those are used. Some programs refuse them. In any other country, a number here can belong " +
+        "to a real person.",
+      es:
+        "Estados Unidos, Canadá, Puerto Rico, Reino Unido, Francia, Alemania e Irlanda reservan números para la " +
+        "ficción, y solo se usan esos. Algunos programas no los aceptan. En cualquier otro país, un número de aquí " +
+        "puede ser de una persona real.",
+    },
+  },
   uuid: {
     text: {
       en:
