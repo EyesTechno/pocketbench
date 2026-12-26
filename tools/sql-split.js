@@ -1,37 +1,95 @@
-// Cuts SQL into its pieces without changing them. It does not follow the rules of one database, so it also reads what others add.
-const OPERATORS = /^(?:->>|#>>|->|#>|<=>|\|\|\/|!~~\*?|!~\*?|~~\*?|<->|<<=|>>=|::|:=|=>|<=|>=|<>|!=|==|\|\||&&|@>|<@|\?\||\?&|@@|~\*|<<|>>|[-+*/%=<>!~^&|#@?])/;
+// Cuts SQL into its pieces without changing them. It does not follow the rules of one database, so it also reads what
+// others add.
 
-// Each piece has { kind, value, low, space, line }: its text, the word in small letters, and whether a space or a new line came before.
-// `slashes` says if \' is a quote inside a text, as in MySQL. Returns null if something has no end.
-export function split(sql, slashes) {
-  const tokens = [], quoted = slashes ? "'(?:[^'\\\\]|\\\\[^]|'')*'" : "'(?:[^']|'')*'";
-  const KINDS = [
+// Longer ones first, because the first that matches wins.
+const OPERATORS = [
+  /->>|#>>|->|#>|<=>|\|\|\//, // Values inside JSON, and a few of PostgreSQL.
+  /!~~\*?|!~\*?|~~\*?/, // LIKE and regular expressions, as signs.
+  /<->|<<=|>>=|::|:=|=>|<=|>=|<>|!=|==|\|\||&&|@>|<@|\?\||\?&|@@|~\*|<<|>>/,
+  /[-+*/%=<>!~^&|#@?]/,
+];
+
+// What a program fills in later.
+const PLACES = [
+  /\{\{[^]{0,500}?\}\}/, // {{ name }}
+  /\{%[^]{0,500}?%\}/, // {% if name %}
+  /[$#]\{[^}]{0,500}\}/, // ${name}
+  /%\(\w+\)s|%s\b/, // %(name)s
+  /@@?[\p{L}_][\p{L}\p{N}_$]*/u, // @name
+  /:[\p{L}_][\p{L}\p{N}_]*/u, // :name
+  /\$\d+/, // $1
+  /\?(?![|&?])/, // ?
+];
+
+const oneOf = (patterns, flags) => new RegExp(`^(?:${patterns.map(({ source }) => source).join("|")})`, flags);
+
+const COMMENT = /^--[^\n]*/;
+// At the start of a line, MySQL also takes # for a comment.
+const COMMENT_OF_LINE = /^(?:--|#(?![>\w-]))[^\n]*/;
+const IN_BRACKETS = /^\[[^\][\n]+\]/;
+const TEXT = /^(?:[nbxr]|u&)?'(?:[^']|'')*'/i;
+const TEXT_WITH_SLASHES = /^(?:[nbxr]|u&)?'(?:[^'\\]|\\[^]|'')*'/i;
+
+const KINDS = [
+  ["text", /^e'(?:[^'\\]|\\[^]|'')*'/i],
+  ["text", /^(\$(?:[a-z_]\w*)?\$)[^]*?\1/i],
+  ["name", /^(?:"(?:[^"]|"")*"|`(?:[^`]|``)*`)/],
+  ["name", oneOf(PLACES, "u")],
+  ["number", /^(?:0x[\da-f]+|(?:\d[\d_]*(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?)(?![\p{L}_])/iu],
+  ["word", /^[\p{L}\p{N}_#][\p{L}\p{N}_$#]*/u],
+  ["operator", oneOf(OPERATORS)],
+  ["mark", /^[^]/u],
+];
+
+// Returns [kind, value]. `before` is the piece before it.
+function readPiece(rest, { before, space, line, slashes }) {
+  // In SQL Server [a b] is a name. In others it is a place in a list, as in a[1].
+  const canBeName = space || !before || /^[.,(]$/.test(before.value);
+  const kinds = [
+    ["comment", line ? COMMENT_OF_LINE : COMMENT],
+    ...(canBeName ? [["name", IN_BRACKETS]] : []),
     ["block", /^\/\*[^]*?\*\//],
-    ["text", new RegExp(`^(?:[nbxr]|u&)?${quoted}`, "i")],
-    ["text", /^e'(?:[^'\\]|\\[^]|'')*'/i],
-    ["text", /^(\$(?:[a-z_]\w*)?\$)[^]*?\1/i],
-    ["name", /^(?:"(?:[^"]|"")*"|`(?:[^`]|``)*`)/],
-    // What a program fills in later.
-    ["name", /^(?:\{\{[^]{0,500}?\}\}|\{%[^]{0,500}?%\}|[$#]\{[^}]{0,500}\}|%\(\w+\)s|%s\b|@@?[\p{L}_][\p{L}\p{N}_$]*|:[\p{L}_][\p{L}\p{N}_]*|\$\d+|\?(?![|&?]))/u],
-    ["number", /^(?:0x[\da-f]+|(?:\d[\d_]*(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?)(?![\p{L}_])/iu],
-    ["word", /^[\p{L}\p{N}_#][\p{L}\p{N}_$#]*/u],
-    ["operator", OPERATORS],
-    ["mark", /^[^]/u],
+    ["text", slashes ? TEXT_WITH_SLASHES : TEXT],
+    ...KINDS,
   ];
-  for (let at = 0, space = false, line = true; at < sql.length;) {
-    const white = /\s*/y; white.lastIndex = at;
-    const [gap] = white.exec(sql);
-    if (gap) { at += gap.length; space = true; line ||= gap.includes("\n"); if (at >= sql.length) break; }
-    const rest = sql.slice(at), before = tokens.at(-1);
-    let kind, value;
-    const take = (name, pattern) => { if (value === undefined) { value = pattern.exec(rest)?.[0]; kind = name; } };
-    take("comment", line ? /^(?:--|#(?![>\w-]))[^\n]*/ : /^--[^\n]*/);
-    // In SQL Server [a b] is a name. In others it is a place in a list, as in a[1].
-    if (space || !before || /^[.,(]$/.test(before.value)) take("name", /^\[[^\][\n]+\]/);
-    for (const [name, pattern] of KINDS) take(name, pattern);
-    if (kind === "mark" && /^['"`]/.test(value) || (kind === "operator" && rest.startsWith("/*")) || (kind !== "text" && /^\$([a-z_]\w*)?\$/i.test(rest))) return null;
-    tokens.push({ kind, value: kind === "comment" ? value.trimEnd() : value, low: kind === "word" && before?.value !== "." ? value.toLowerCase() : "", space, line });
-    at += value.length; space = line = false;
+  for (const [kind, pattern] of kinds) {
+    const [value] = pattern.exec(rest) || [];
+    if (value !== undefined) return [kind, value];
   }
-  return tokens;
+}
+
+// Whether a quote, a comment or a $$ starts here and never ends.
+function hasNoEnd(kind, value, rest) {
+  if (kind === "mark" && /^['"`]/.test(value)) return true;
+  if (kind === "operator" && rest.startsWith("/*")) return true;
+  return kind !== "text" && /^\$([a-z_]\w*)?\$/i.test(rest);
+}
+
+// Each piece has { kind, value, low, space, line }: its text, the word in small letters, and whether a space or a new
+// line came before. `slashes` says if \' is a quote inside a text, as in MySQL. Returns null if something has no end.
+export function split(sql, slashes) {
+  const pieces = [];
+  const spaces = /\s*/y;
+  let at = 0;
+  while (at < sql.length) {
+    spaces.lastIndex = at;
+    const [gap] = spaces.exec(sql);
+    at += gap.length;
+    if (at >= sql.length) break;
+    const space = gap !== "";
+    const line = !pieces.length || gap.includes("\n");
+    const before = pieces.at(-1);
+    const rest = sql.slice(at);
+    const [kind, value] = readPiece(rest, { before, space, line, slashes });
+    if (hasNoEnd(kind, value, rest)) return null;
+    pieces.push({
+      kind,
+      value: kind === "comment" ? value.trimEnd() : value,
+      low: kind === "word" && before?.value !== "." ? value.toLowerCase() : "",
+      space,
+      line,
+    });
+    at += value.length;
+  }
+  return pieces;
 }

@@ -6,7 +6,13 @@ import { curl } from "../tools/index.js";
 async function sent(text) {
   let seen;
   const code = curl.run({ text });
-  await new Function("fetch", "console", `return (async () => {${code}\n})()`)(async (url, o = {}) => { seen = { url, ...o }; return { status: 200, headers: [], text: async () => "" }; }, { log() {} });
+  await new Function("fetch", "console", `return (async () => {${code}\n})()`)(
+    async (url, o = {}) => {
+      seen = { url, ...o };
+      return { status: 200, headers: [], text: async () => "" };
+    },
+    { log() {} },
+  );
   return seen;
 }
 
@@ -19,10 +25,23 @@ test("converts simple requests", async () => {
 
 test("sends data as curl does", async () => {
   const form = { "Content-Type": "application/x-www-form-urlencoded" };
-  assert.deepEqual(await sent("curl https://a.b -d x=1 -d y=2"), { url: "https://a.b", method: "POST", headers: form, body: "x=1&y=2" });
-  assert.equal((await sent("curl -G a.b/?q=1#top -d x=1 --data-urlencode 'n=a b&c'")).url, "http://a.b/?q=1&x=1&n=a%20b%26c#top");
-  assert.equal((await sent("curl a.b --data-urlencode user@x=1 --data-urlencode a=b@c=d --data-urlencode =e")).body, "user@x=1&a=b%40c%3Dd&e");
-  for (const text of ["@x", "a@x"]) assert.throws(() => curl.run({ text: `curl a.b --data-urlencode ${text}` }), /cannot read a file/);
+  assert.deepEqual(await sent("curl https://a.b -d x=1 -d y=2"), {
+    url: "https://a.b",
+    method: "POST",
+    headers: form,
+    body: "x=1&y=2",
+  });
+  assert.equal(
+    (await sent("curl -G a.b/?q=1#top -d x=1 --data-urlencode 'n=a b&c'")).url,
+    "http://a.b/?q=1&x=1&n=a%20b%26c#top",
+  );
+  assert.equal(
+    (await sent("curl a.b --data-urlencode user@x=1 --data-urlencode a=b@c=d --data-urlencode =e")).body,
+    "user@x=1&a=b%40c%3Dd&e",
+  );
+  for (const text of ["@x", "a@x"]) {
+    assert.throws(() => curl.run({ text: `curl a.b --data-urlencode ${text}` }), /cannot read a file/);
+  }
   assert.equal((await sent("curl a.b --data-raw @x")).body, "@x");
   const json = await sent(`curl a.b --json '{"a": [1, "b c"]}'`);
   assert.equal(json.body, '{"a":[1,"b c"]}');
@@ -31,20 +50,43 @@ test("sends data as curl does", async () => {
   assert.equal((await sent("curl a.b -d '' -d a -d b --json c -d d")).body, "a&bc&d");
   // Rewriting this number would change it.
   assert.equal((await sent(`curl a.b --json '{"id": 12345678901234567890}'`)).body, '{"id": 12345678901234567890}');
-  assert.deepEqual([...(await sent("curl a.b -F a=1 -F 'b=x y'")).body], [["a", "1"], ["b", "x y"]]);
+  assert.deepEqual(
+    [...(await sent("curl a.b -F a=1 -F 'b=x y'")).body],
+    [
+      ["a", "1"],
+      ["b", "x y"],
+    ],
+  );
 });
 
 test("reads headers and passwords", async () => {
-  assert.equal((await sent("curl a.b -u ada:pässword")).headers.Authorization, `Basic ${Buffer.from("ada:pässword").toString("base64")}`);
-  assert.deepEqual((await sent("curl a.b -H 'X: 1' -H 'Accept:' -H 'Y;' -A me")).headers, { X: "1", Y: "", "User-Agent": "me" });
-  assert.deepEqual((await sent("curl a.b -H 'X: 1' -H 'x: 2'")).headers, [["X", "1"], ["x", "2"]]);
+  assert.equal(
+    (await sent("curl a.b -u ada:pässword")).headers.Authorization,
+    `Basic ${Buffer.from("ada:pässword").toString("base64")}`,
+  );
+  assert.deepEqual((await sent("curl a.b -H 'X: 1' -H 'Accept:' -H 'Y;' -A me")).headers, {
+    X: "1",
+    Y: "",
+    "User-Agent": "me",
+  });
+  assert.deepEqual((await sent("curl a.b -H 'X: 1' -H 'x: 2'")).headers, [
+    ["X", "1"],
+    ["x", "2"],
+  ]);
   assert.match(curl.run({ text: "curl a.b -b a=1" }), /^\/\/ Browsers ignore/);
 });
 
 test("reads the type and the file name of a form field", async () => {
-  const form = async (field) => { const v = (await sent(`curl a.b -F '${field}'`)).body.get("m"); return typeof v === "string" ? v : [await v.text(), v.type, v.name]; };
+  const form = async (field) => {
+    const value = (await sent(`curl a.b -F '${field}'`)).body.get("m");
+    return typeof value === "string" ? value : [await value.text(), value.type, value.name];
+  };
   assert.deepEqual(await form('m={"a":1};type=application/json'), ['{"a":1}', "application/json", "blob"]);
-  assert.deepEqual(await form("m=v;filename=f.csv;type=text/csv;charset=utf-8"), ["v", "text/csv;charset=utf-8", "f.csv"]);
+  assert.deepEqual(await form("m=v;filename=f.csv;type=text/csv;charset=utf-8"), [
+    "v",
+    "text/csv;charset=utf-8",
+    "f.csv",
+  ]);
   assert.equal(await form('m="a;b\\"c"'), 'a;b"c');
   assert.equal(await form("m=v;x=y"), "v");
   assert.equal(await form("m="), "");
@@ -61,7 +103,11 @@ test("moves a password in the address to a header", async () => {
 });
 
 test("repeats options as curl does", async () => {
-  assert.deepEqual((await sent("curl a.b -b a=1 -b 'b=2; c=3' -A one -A two -e http://x -e http://y")).headers, { Cookie: "a=1;b=2; c=3", "User-Agent": "two", Referer: "http://y" });
+  assert.deepEqual((await sent("curl a.b -b a=1 -b 'b=2; c=3' -A one -A two -e http://x -e http://y")).headers, {
+    Cookie: "a=1;b=2; c=3",
+    "User-Agent": "two",
+    Referer: "http://y",
+  });
   assert.equal((await sent("curl a.b -u a:b -u c:d")).headers.Authorization, `Basic ${btoa("c:d")}`);
   assert.equal((await sent("curl a.b --oauth2-bearer t -u a:b")).headers.Authorization, "Bearer t");
 });
@@ -71,25 +117,55 @@ test("removes the headers that -H leaves empty", async () => {
   assert.equal(headers, undefined);
   assert.equal(new Request("http://a.b", { method: "POST", body }).headers.get("content-type"), null);
   assert.equal(new TextDecoder().decode(body), "x=ñ");
-  assert.equal((await sent("curl a.b -u a:b -A x -e y -b c=1 -H authorization: -H User-Agent: -H Referer: -H Cookie:")).headers, undefined);
-  assert.deepEqual((await sent("curl a.b --json '{}' -H Accept: -H content-type: -H 'Content-Type: a/b'")).headers, { "Content-Type": "a/b" });
+  assert.equal(
+    (await sent("curl a.b -u a:b -A x -e y -b c=1 -H authorization: -H User-Agent: -H Referer: -H Cookie:")).headers,
+    undefined,
+  );
+  assert.deepEqual((await sent("curl a.b --json '{}' -H Accept: -H content-type: -H 'Content-Type: a/b'")).headers, {
+    "Content-Type": "a/b",
+  });
 });
 
 test("does not send a pattern of addresses as one address", async () => {
-  for (const url of ["a.b/{x,y}", "a.b/[1-3]", "a.b/?q={x}", "a.b/?a[0]=1", "http://a.b/[::1]"]) assert.throws(() => curl.run({ text: `curl '${url}'` }), /add -g/, url);
-  for (const [text, url] of [["-g 'a.b/{x,y}?a[0]=1'", "http://a.b/{x,y}?a[0]=1"], ["'a.b/?a[]=1&b=\\{x\\}'", "http://a.b/?a[]=1&b={x}"], ["'http://[::1]:80/x'", "http://[::1]:80/x"], ["'http://[fe80::1%25en0]/'", "http://[fe80::1%25en0]/"], ["-G a.b -d 'q={1,2}'", "http://a.b?q={1,2}"]]) assert.equal((await sent(`curl ${text}`)).url, url);
+  for (const url of ["a.b/{x,y}", "a.b/[1-3]", "a.b/?q={x}", "a.b/?a[0]=1", "http://a.b/[::1]"]) {
+    assert.throws(() => curl.run({ text: `curl '${url}'` }), /add -g/, url);
+  }
+  for (const [text, url] of [
+    ["-g 'a.b/{x,y}?a[0]=1'", "http://a.b/{x,y}?a[0]=1"],
+    ["'a.b/?a[]=1&b=\\{x\\}'", "http://a.b/?a[]=1&b={x}"],
+    ["'http://[::1]:80/x'", "http://[::1]:80/x"],
+    ["'http://[fe80::1%25en0]/'", "http://[fe80::1%25en0]/"],
+    ["-G a.b -d 'q={1,2}'", "http://a.b?q={1,2}"],
+  ]) {
+    assert.equal((await sent(`curl ${text}`)).url, url);
+  }
 });
 
 test("splits the command as a shell does", async () => {
   assert.equal((await sent(`curl a.b \\\n  -d "it's \\"\\$5\\" \\n"`)).body, `it's "$5" \\n`);
   assert.equal((await sent("curl a.b -d $'it\\'s\\n\\u00f1'")).body, "it's\nñ");
-  assert.equal((await sent("curl a.b -d $'\\xc3\\xb1\\303\\261 \\U0001F389 \\ud83c\\udf89 \\101\\e\\a\\q\\\\'")).body, "ññ 🎉 🎉 A\x1b\x07\\q\\");
+  assert.equal(
+    (await sent("curl a.b -d $'\\xc3\\xb1\\303\\261 \\U0001F389 \\ud83c\\udf89 \\101\\e\\a\\q\\\\'")).body,
+    "ññ 🎉 🎉 A\x1b\x07\\q\\",
+  );
   assert.equal((await sent("curl a.b -d 'a'\"b\"c\\ d")).body, "abc d");
   // Text cannot leave its string in the code.
   assert.equal((await sent(`curl a.b -d '");alert(1)//\`\${x}\n'`)).body, '");alert(1)//`${x}\n');
 });
 
 test("explains what it cannot convert", () => {
-  const bad = { "wget a.b": /start with curl/, curl: /address is missing/, "curl a.b c.d": /more than one/, "curl 'a.b": /never closes/, "curl a.b -d @file": /cannot read a file/, "curl a.b --nope": /does not know/, "curl a.b -H": /needs a value/, "curl a.b | jq": /outside quotes/, "curl a.b -x p": /no equivalent/, "curl a.b -X GET -d a": /cannot send data/, "curl a.b -H nope": /not a header/ };
+  const bad = {
+    "wget a.b": /start with curl/,
+    curl: /address is missing/,
+    "curl a.b c.d": /more than one/,
+    "curl 'a.b": /never closes/,
+    "curl a.b -d @file": /cannot read a file/,
+    "curl a.b --nope": /does not know/,
+    "curl a.b -H": /needs a value/,
+    "curl a.b | jq": /outside quotes/,
+    "curl a.b -x p": /no equivalent/,
+    "curl a.b -X GET -d a": /cannot send data/,
+    "curl a.b -H nope": /not a header/,
+  };
   for (const [text, error] of Object.entries(bad)) assert.throws(() => curl.run({ text }), error, text);
 });

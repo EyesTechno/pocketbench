@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { ratio } from "../tools/index.js";
 
-const run = (width, height, newWidth = "", newHeight = "") => Object.fromEntries(ratio.run({ width, height, newWidth, newHeight }).map((r) => [r.label.en, r.value]));
+const run = (width, height, newWidth = "", newHeight = "") =>
+  Object.fromEntries(ratio.run({ width, height, newWidth, newHeight }).map((r) => [r.label.en, r.value]));
 
 test("simplifies", () => {
   assert.equal(run("1920", "1080").Ratio, "16:9");
@@ -27,6 +28,13 @@ test("resizes", () => {
 });
 
 test("rejects sizes that are not positive", () => {
-  for (const [w, h] of [["", "1"], ["0", "1"], ["-4", "3"], ["1e99", "1"]]) assert.throws(() => run(w, h), /greater than 0/);
+  for (const [w, h] of [
+    ["", "1"],
+    ["0", "1"],
+    ["-4", "3"],
+    ["1e99", "1"],
+  ]) {
+    assert.throws(() => run(w, h), /greater than 0/);
+  }
   assert.throws(() => run("1", "1", "-5"), /greater than 0/);
 });

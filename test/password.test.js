@@ -2,7 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { password } from "../tools/index.js";
 
-const make = (values) => password.run({ length: "20", count: "1", lower: true, upper: true, digits: true, symbols: true, clear: false, ...values }, "en").map((r) => r.value);
+const make = (values) =>
+  password
+    .run(
+      { length: "20", count: "1", lower: true, upper: true, digits: true, symbols: true, clear: false, ...values },
+      "en",
+    )
+    .map((r) => r.value);
+
 const only = (kind) => ({ lower: false, upper: false, digits: false, symbols: false, [kind]: true });
 
 test("contains every kind that was chosen, and nothing else", () => {

@@ -2,140 +2,326 @@ import { fail } from "./fail.js";
 import { parseJson } from "./parse-json.js";
 
 const ESCAPES = { b: "\b", t: "\t", n: "\n", f: "\f", r: "\r", '"': '"', "\\": "\\" };
-const DATE = /(\d{4})-(\d\d)-(\d\d)(?:[Tt ](\d\d):(\d\d):(\d\d)(?:\.\d+)?([Zz]|[-+]\d\d:\d\d)?)?|(\d\d):(\d\d):(\d\d)(?:\.\d+)?/y;
+// "\u00e9" or "\U0001f600"
+const UNICODE_ESCAPE = /\\(?:u([\da-fA-F]{4})|U([\da-fA-F]{8}))/y;
+const LAST_CHARACTER = 0x10ffff;
 const CONTROL = /[\0-\x08\x0b-\x1f\x7f]/;
 
-// TOML 1.0. Dates have no equivalent in JSON and stay as text.
+const DAY = /(\d{4})-(\d\d)-(\d\d)/.source;
+const TIME = /(\d\d):(\d\d):(\d\d)(?:\.\d+)?/.source;
+const ZONE = /([Zz]|[-+]\d\d:\d\d)/.source;
+// "2026-01-31", "07:32:00" or "2026-01-31T07:32:00Z"
+const DATE = new RegExp(`${DAY}(?:[Tt ]${TIME}${ZONE}?)?|${TIME}`, "y");
+
+const INTEGER = /^[-+]?(?:0|[1-9](?:_?\d)*)$/;
+const OTHER_BASE = /^0(?:x[\da-fA-F](?:_?[\da-fA-F])*|o[0-7](?:_?[0-7])*|b[01](?:_?[01])*)$/;
+const DECIMAL = /^[-+]?(?:0|[1-9](?:_?\d)*)(?:\.\d(?:_?\d)*)?(?:[eE][-+]?\d(?:_?\d)*)?$/;
+
+// The number that a word means, or undefined.
+function readNumber(word) {
+  if (INTEGER.test(word)) return parseJson(word.replace(/[+_]/g, "").replace(/^-0$/, "0"));
+  if (OTHER_BASE.test(word)) return parseJson(String(BigInt(word.replaceAll("_", ""))));
+  if (DECIMAL.test(word)) return parseJson(word.replace(/_|^\+/g, ""));
+}
+
+function isRealDay(year, month, day) {
+  // The calendar repeats every 400 years, and Date.UTC takes the first ones for those of the twentieth century.
+  const days = new Date(Date.UTC(2000 + (year % 400), month, 0)).getUTCDate();
+  return month >= 1 && month <= 12 && day >= 1 && day <= days;
+}
+
+const isRealTime = (hours, minutes, seconds) => hours <= 23 && minutes <= 59 && seconds <= 60;
+
+function isRealZone(zone) {
+  if (/^z$/i.test(zone)) return true;
+  const [hours, minutes] = zone.slice(1).split(":").map(Number);
+  return hours <= 23 && minutes <= 59;
+}
+
+// Reads TOML 1.0. Dates have no equivalent in JSON and stay as text.
 function parseToml(source) {
   const text = source.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n");
   let at = 0;
   // How each table was made decides what can be added to it later.
-  const made = new WeakMap(), root = Object.create(null);
-  const wrong = (en, es) => { const line = text.slice(0, at).split("\n").length; return fail(`Line ${line}: ${en}`, `Línea ${line}: ${es}`); };
-  const unexpected = () => { const seen = text.slice(at, at + 20).split("\n")[0]; return seen ? wrong(`unexpected text: ${seen}`, `texto inesperado: ${seen}`) : wrong("something is missing at the end of the line.", "falta algo al final de la línea."); };
-  const match = (regex) => { regex.lastIndex = at; const found = regex.exec(text); if (found) at += found[0].length; return found; };
-  const spaces = () => match(/[ \t]*/y);
-  const comment = () => { const found = match(/#[^\n]*/y); if (found && CONTROL.test(found[0])) throw wrong("the comment has a control character.", "el comentario tiene un carácter de control."); };
-  const lines = () => { do { match(/[ \t\n]*/y); if (text[at] !== "#") return; comment(); } while (at < text.length); };
-  const endLine = () => { spaces(); comment(); if (at < text.length && text[at] !== "\n") throw unexpected(); };
-  const table = (how) => { const out = Object.create(null); made.set(out, how); return out; };
-  const isTable = (v) => typeof v === "object" && made.has(v) && !Array.isArray(v);
+  const made = new WeakMap();
+  const root = Object.create(null);
+  const wrongAt = (place, en, es) => {
+    const line = text.slice(0, place).split("\n").length;
+    return fail(`Line ${line}: ${en}`, `Línea ${line}: ${es}`);
+  };
+  const wrong = (en, es) => wrongAt(at, en, es);
+  const unexpected = () => {
+    const seen = text.slice(at, at + 20).split("\n")[0];
+    if (seen) return wrong(`unexpected text: ${seen}`, `texto inesperado: ${seen}`);
+    return wrong("something is missing at the end of the line.", "falta algo al final de la línea.");
+  };
+  const match = (regex) => {
+    regex.lastIndex = at;
+    const found = regex.exec(text);
+    if (found) at += found[0].length;
+    return found;
+  };
+  const take = (part) => {
+    if (!text.startsWith(part, at)) return false;
+    at += part.length;
+    return true;
+  };
+  const need = (part) => {
+    if (!take(part)) throw unexpected();
+  };
+  const skipSpaces = () => match(/[ \t]*/y);
+  const skipComment = () => {
+    const found = match(/#[^\n]*/y);
+    if (found && CONTROL.test(found[0])) {
+      throw wrong("the comment has a control character.", "el comentario tiene un carácter de control.");
+    }
+  };
+  const skipLines = () => {
+    do {
+      match(/[ \t\n]*/y);
+      if (text[at] !== "#") return;
+      skipComment();
+    } while (at < text.length);
+  };
+  const endLine = () => {
+    skipSpaces();
+    skipComment();
+    if (at < text.length && text[at] !== "\n") throw unexpected();
+  };
+  const table = (how) => {
+    const created = Object.create(null);
+    made.set(created, how);
+    return created;
+  };
+  const isTable = (found) => typeof found === "object" && made.has(found) && !Array.isArray(found);
+  const isTableList = (found) => Array.isArray(found) && made.has(found);
 
-  function string(multi) {
-    const mark = text[at], long = text.startsWith(mark.repeat(3), at), start = at;
-    if (long && !multi) throw unexpected();
-    at += long ? 3 : 1;
-    if (long && text[at] === "\n") at++;
-    let out = "";
+  // What a backslash and the characters after it mean.
+  function escaped(isLong) {
+    const start = at;
+    const [written, ...digits] = match(UNICODE_ESCAPE) || [];
+    if (written) {
+      const code = parseInt(digits.find(Boolean), 16);
+      const isHalf = code >= 0xd800 && code < 0xe000;
+      if (code <= LAST_CHARACTER && !isHalf) return String.fromCodePoint(code);
+      throw wrongAt(start, `${written} is not a character.`, `${written} no es un carácter.`);
+    }
+    // At the end of a line, it joins the next one.
+    if (isLong && match(/\\[ \t]*\n[ \t\n]*/y)) return "";
+    const next = text[at + 1] ?? "";
+    if (!Object.hasOwn(ESCAPES, next)) {
+      throw wrong(
+        `\\${next} is not a valid escape. In paths, use 'single quotes'.`,
+        `\\${next} no es un escape válido. En las rutas, usa 'comillas simples'.`,
+      );
+    }
+    at += 2;
+    return ESCAPES[next];
+  }
+
+  // A text in quotes, or in three of them if it can have several lines.
+  function string(canBeLong) {
+    const start = at;
+    const quote = text[at];
+    const isLong = text.startsWith(quote.repeat(3), at);
+    if (isLong && !canBeLong) throw unexpected();
+    at += isLong ? 3 : 1;
+    if (isLong) take("\n");
+    let value = "";
     for (;;) {
-      const c = text[at];
-      if (c === undefined || (c === "\n" && !long)) { at = start; throw wrong("a quote never closes.", "hay unas comillas sin cerrar."); }
-      if (c === mark) {
-        if (!long) { at++; return out; }
-        const run = match(mark === '"' ? /"{1,5}/y : /'{1,5}/y)[0].length;
-        if (run >= 3) return out + mark.repeat(run - 3);
-        out += mark.repeat(run);
-      } else if (c === "\\" && mark === '"') {
-        const code = match(/\\(?:u([\da-fA-F]{4})|U([\da-fA-F]{8}))/y), n = code && parseInt(code[1] || code[2], 16);
-        if (code) { if (n > 0x10ffff || (n >= 0xd800 && n < 0xe000)) { at -= code[0].length; throw wrong(`${code[0]} is not a character.`, `${code[0]} no es un carácter.`); } out += String.fromCodePoint(n); } else if (long && match(/\\[ \t]*\n[ \t\n]*/y)) continue;
-        else if (Object.hasOwn(ESCAPES, text[at + 1] ?? "x")) { out += ESCAPES[text[at + 1]]; at += 2; } else throw wrong(`${text.slice(at, at + 2)} is not a valid escape. In paths, use 'single quotes'.`, `${text.slice(at, at + 2)} no es un escape válido. En las rutas, usa 'comillas simples'.`);
-      } else { if (CONTROL.test(c)) throw wrong("the text has a control character.", "el texto tiene un carácter de control."); out += c; at++; }
+      const character = text[at];
+      if (character === undefined || (character === "\n" && !isLong)) {
+        throw wrongAt(start, "a quote never closes.", "hay unas comillas sin cerrar.");
+      }
+      if (character === quote && !isLong) {
+        at++;
+        return value;
+      }
+      if (character === quote) {
+        // Up to two quotes can be next to the three that close.
+        const count = match(quote === '"' ? /"{1,5}/y : /'{1,5}/y)[0].length;
+        if (count >= 3) return value + quote.repeat(count - 3);
+        value += quote.repeat(count);
+      } else if (character === "\\" && quote === '"') {
+        value += escaped(isLong);
+      } else {
+        if (CONTROL.test(character)) {
+          throw wrong("the text has a control character.", "el texto tiene un carácter de control.");
+        }
+        value += character;
+        at++;
+      }
     }
   }
+
+  // The parts of a key such as servers."my server".port
   function key() {
     const path = [];
-    do { spaces(); const plain = match(/[\w-]+/y); if (plain) path.push(plain[0]); else if (text[at] === '"' || text[at] === "'") path.push(string(false)); else throw unexpected(); spaces(); } while (match(/\./y));
+    do {
+      skipSpaces();
+      const plain = match(/[\w-]+/y);
+      if (plain) path.push(plain[0]);
+      else if (text[at] === '"' || text[at] === "'") path.push(string(false));
+      else throw unexpected();
+      skipSpaces();
+    } while (take("."));
     return path;
   }
+
   function date() {
-    const start = at, found = match(DATE);
+    const start = at;
+    const found = match(DATE);
     if (!found) return undefined;
-    const [all, year, month, day, h1, m1, s1, zone, h2, m2, s2] = found, bad = () => { at = start; return wrong(`${all} is not a valid date or time.`, `${all} no es una fecha u hora válida.`); };
-    if (year && (Number(month) < 1 || Number(month) > 12 || Number(day) < 1 || Number(day) > new Date(Date.UTC(2000 + (Number(year) % 400), Number(month), 0)).getUTCDate())) throw bad();
-    if (Number(h1 ?? h2 ?? 0) > 23 || Number(m1 ?? m2 ?? 0) > 59 || Number(s1 ?? s2 ?? 0) > 60 || (zone?.length > 1 && (Number(zone.slice(1, 3)) > 23 || Number(zone.slice(4)) > 59))) throw bad();
-    return all;
+    const [written, year, month, day, ...rest] = found;
+    const [hours, minutes, seconds, zone, ...alone] = rest;
+    const time = hours ? [hours, minutes, seconds] : alone;
+    const isReal =
+      (!year || isRealDay(Number(year), Number(month), Number(day))) &&
+      (!time[0] || isRealTime(...time.map(Number))) &&
+      (!zone || isRealZone(zone));
+    if (isReal) return written;
+    throw wrongAt(start, `${written} is not a valid date or time.`, `${written} no es una fecha u hora válida.`);
   }
+
+  function array() {
+    const list = [];
+    need("[");
+    for (;;) {
+      skipLines();
+      if (take("]")) return list;
+      list.push(value());
+      skipLines();
+      if (take("]")) return list;
+      need(",");
+    }
+  }
+
+  function inlineTable() {
+    const created = table("inline");
+    need("{");
+    skipSpaces();
+    if (!take("}")) {
+      for (;;) {
+        pair(created);
+        skipSpaces();
+        if (take("}")) break;
+        need(",");
+      }
+    }
+    close(created);
+    return created;
+  }
+
   function value() {
-    const c = text[at], start = at;
-    if (c === '"' || c === "'") return string(true);
-    if (c === "[") {
-      const out = [];
-      for (at++; ;) { lines(); if (match(/\]/y)) return out; out.push(value()); lines(); if (!match(/,/y)) { if (match(/\]/y)) return out; throw unexpected(); } }
-    }
-    if (c === "{") {
-      const out = table("inline");
-      at++; spaces();
-      if (!match(/\}/y)) for (;;) { pair(out); spaces(); if (match(/\}/y)) break; if (!match(/,/y)) throw unexpected(); }
-      close(out);
-      return out;
-    }
-    const when = date();
-    if (when !== undefined) return when;
+    const first = text[at];
+    if (first === '"' || first === "'") return string(true);
+    if (first === "[") return array();
+    if (first === "{") return inlineTable();
+    const moment = date();
+    if (moment !== undefined) return moment;
+    const start = at;
     const word = match(/[^\s,\]}#=]+/y)?.[0] ?? "";
     if (word === "true" || word === "false") return word === "true";
-    if (/^[-+]?(?:0|[1-9](?:_?\d)*)$/.test(word)) return parseJson(word.replace(/[+_]/g, "").replace(/^-0$/, "0"));
-    if (/^0(?:x[\da-fA-F](?:_?[\da-fA-F])*|o[0-7](?:_?[0-7])*|b[01](?:_?[01])*)$/.test(word)) return parseJson(String(BigInt(word.replaceAll("_", ""))));
-    if (/^[-+]?(?:0|[1-9](?:_?\d)*)(?:\.\d(?:_?\d)*)?(?:[eE][-+]?\d(?:_?\d)*)?$/.test(word)) return parseJson(word.replace(/_|^\+/g, ""));
+    const number = readNumber(word);
+    if (number !== undefined) return number;
     at = start;
-    if (/^[-+]?(?:inf|nan)$/.test(word)) throw fail(`JSON has no way to write ${word}.`, `JSON no tiene forma de escribir ${word}.`);
-    throw word && !/["'[{]/.test(word) ? wrong(`${word} is not a value. Text needs quotes.`, `${word} no es un valor. El texto lleva comillas.`) : unexpected();
+    if (/^[-+]?(?:inf|nan)$/.test(word)) {
+      throw fail(`JSON has no way to write ${word}.`, `JSON no tiene forma de escribir ${word}.`);
+    }
+    if (!word || /["'[{]/.test(word)) throw unexpected();
+    throw wrong(`${word} is not a value. Text needs quotes.`, `${word} no es un valor. El texto lleva comillas.`);
   }
+
   // Inline tables are complete: nothing can be added to them, at any level.
-  const close = (out) => { made.set(out, "inline"); for (const v of Object.values(out)) if (isTable(v)) close(v); };
-  const twice = (path) => wrong(`${path.join(".")} is defined twice.`, `${path.join(".")} está definido dos veces.`);
+  function close(created) {
+    made.set(created, "inline");
+    Object.values(created).filter(isTable).forEach(close);
+  }
+
+  const definedTwice = (start, path) => {
+    const name = path.join(".");
+    return wrongAt(start, `${name} is defined twice.`, `${name} está definido dos veces.`);
+  };
+
+  // Reads "key = value" and puts it in a table.
   function pair(into) {
-    const start = at, path = key();
-    if (!match(/=/y)) throw unexpected();
-    spaces();
-    const v = value(), back = at;
-    at = start;
+    const start = at;
+    const path = key();
+    need("=");
+    skipSpaces();
+    const found = value();
     let here = into;
     for (const part of path.slice(0, -1)) {
       if (!(part in here)) here[part] = table("dotted");
-      else if (!isTable(here[part]) || made.get(here[part]) !== "dotted") throw twice(path);
+      else if (!isTable(here[part]) || made.get(here[part]) !== "dotted") throw definedTwice(start, path);
       here = here[part];
     }
-    if (path.at(-1) in here) throw twice(path);
-    here[path.at(-1)] = v;
-    at = back;
+    const last = path.at(-1);
+    if (last in here) throw definedTwice(start, path);
+    here[last] = found;
   }
+
+  // Reads [table] or [[list of tables]] and returns the table where the next pairs go.
   function header() {
-    const start = at, many = text.startsWith("[[", at);
-    at += many ? 2 : 1;
+    const start = at;
+    const isList = take("[[");
+    if (!isList) need("[");
     const path = key();
-    if (!match(many ? /\]\]/y : /\]/y)) throw unexpected();
-    const back = at;
-    at = start;
+    need(isList ? "]]" : "]");
     let here = root;
     for (const part of path.slice(0, -1)) {
       if (!(part in here)) here[part] = table("implicit");
-      here = Array.isArray(here[part]) && made.has(here[part]) ? here[part].at(-1) : here[part];
-      if (!isTable(here) || made.get(here) === "inline") throw twice(path);
+      here = isTableList(here[part]) ? here[part].at(-1) : here[part];
+      if (!isTable(here) || made.get(here) === "inline") throw definedTwice(start, path);
     }
-    const last = path.at(-1), old = here[last];
-    let out = table("header");
-    if (many) {
-      if (old === undefined) { here[last] = [out]; made.set(here[last], "list"); } else if (Array.isArray(old) && made.has(old)) old.push(out); else throw twice(path);
-    } else if (old === undefined) here[last] = out;
-    else if (isTable(old) && made.get(old) === "implicit") { made.set(old, "header"); out = old; } else throw twice(path);
-    at = back;
-    return out;
+    const last = path.at(-1);
+    const old = here[last];
+    // [a.b] creates "a", which can still have its own header later.
+    if (!isList && isTable(old) && made.get(old) === "implicit") {
+      made.set(old, "header");
+      return old;
+    }
+    if (old !== undefined && !(isList && isTableList(old))) throw definedTwice(start, path);
+    const created = table("header");
+    if (!isList) {
+      here[last] = created;
+    } else if (old) {
+      old.push(created);
+    } else {
+      here[last] = [created];
+      made.set(here[last], "list");
+    }
+    return created;
   }
 
   let into = root;
   for (;;) {
-    lines();
+    skipLines();
     if (at >= text.length) return root;
-    if (text[at] === "[") into = header(); else pair(into);
+    if (text[at] === "[") into = header();
+    else pair(into);
     endLine();
   }
 }
 
 export default {
   name: { en: "TOML to JSON", es: "TOML a JSON" },
-  about: { en: "Check a TOML file and read it as JSON", es: "Comprueba un archivo TOML y léelo como JSON" },
+  about: {
+    en: "Check a TOML file and read it as JSON",
+    es: "Comprueba un archivo TOML y léelo como JSON",
+  },
   category: "data",
   file: "data.json",
-  fields: [{ id: "text", type: "textarea", label: { en: "TOML", es: "TOML" }, example: '[package]\nname = "tool"\nreleased = 2026-01-31\n\n[dependencies]\nserde = { version = "1.0", features = ["derive"] }\n\n[[bin]]\nname = "main"' }],
+  fields: [
+    {
+      id: "text",
+      type: "textarea",
+      label: { en: "TOML", es: "TOML" },
+      example:
+        '[package]\nname = "tool"\nreleased = 2026-01-31\n\n[dependencies]\nserde = { version = "1.0", ' +
+        'features = ["derive"] }\n\n[[bin]]\nname = "main"',
+    },
+  ],
+
   run: ({ text }) => JSON.stringify(parseToml(text), null, 2),
 };

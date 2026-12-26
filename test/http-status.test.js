@@ -22,7 +22,14 @@ test("finds codes by words in both languages, with or without accents", () => {
 test("has every code that Node.js knows, with today's names", () => {
   const renamed = { 413: "Content Too Large", 422: "Unprocessable Content" };
   // 509 was never registered.
-  for (const [code, name] of Object.entries(STATUS_CODES)) if (code !== "509") assert.deepEqual(find(code).map((s) => s.toLowerCase()), [`${code} ${renamed[code] || name}`.toLowerCase()]);
+  for (const [code, name] of Object.entries(STATUS_CODES)) {
+    if (code !== "509") {
+      assert.deepEqual(
+        find(code).map((s) => s.toLowerCase()),
+        [`${code} ${renamed[code] || name}`.toLowerCase()],
+      );
+    }
+  }
 });
 
 test("explains that a code is unknown", () => {

@@ -5,6 +5,7 @@ import { certificate } from "../tools/index.js";
 
 // Made with OpenSSL for these tests. Their private keys were thrown away.
 const LEAF = certificate.fields[0].example;
+
 const ROOT = `-----BEGIN CERTIFICATE-----
 MIIB5DCCAYqgAwIBAgIUKFLo6+0V0Knvk0Y9CreRPmg9GPMwCgYIKoZIzj0EAwIw
 PTELMAkGA1UEBhMCRVMxFzAVBgNVBAoMDlBydWViYSDDkWFuZMO6MRUwEwYDVQQD
@@ -18,6 +19,7 @@ BgNVHRMBAf8ECDAGAQH/AgEBMAoGCCqGSM49BAMCA0gAMEUCIAcrym9+YUm6D3KO
 Kn5P2x+lQ4YnYccGy9u//d8BedyxAiEArJY4joqihN59IkBaRfgKHvSZfDqpvCnE
 pqQ0xSLTrk0=
 -----END CERTIFICATE-----`;
+
 const OLD = `-----BEGIN CERTIFICATE-----
 MIIBmTCCAUugAwIBAgIUbXxssabGgTjZS6qV6MPNFEz8xOowBQYDK2VwMEIxDDAK
 BgNVBAMMA29sZDEUMAgGA1UECwwBYTAIBgNVBAsMAWIxHDAaBgkqhkiG9w0BCQEW
@@ -29,6 +31,7 @@ VzAfBgNVHSMEGDAWgBSPD6HMIb84i4u1zb9++AZbZ+ppVzAPBgNVHRMBAf8EBTAD
 AQH/MAUGAytlcANBAM89m8fjktKzSpDEkf7XYsBPPkJStpEbdb247K2Ou8pLJuXQ
 nvalzl1hp4RmeeKRrQFanQzVs75OHSbndJEHfAk=
 -----END CERTIFICATE-----`;
+
 const REQUEST = `-----BEGIN CERTIFICATE REQUEST-----
 MIIC0TCCAbkCAQAwFjEUMBIGA1UEAwwLZXhhbXBsZS5jb20wggEiMA0GCSqGSIb3
 DQEBAQUAA4IBDwAwggEKAoIBAQC877C6UYExYwUYwoWK97rZUW4ltxD39bahpAjR
@@ -48,11 +51,13 @@ R/kZ5RdQZmY07gw/dyySAJYVKcoAqI8RfcTuY47HAoiEIbJ4idNY0bQ10aGD1cvf
 W/Sc/Kg=
 -----END CERTIFICATE REQUEST-----`;
 
-const run = async (text) => Object.fromEntries((await certificate.run({ text }, "en")).map((r) => [r.label.en, r.value]));
+const run = async (text) =>
+  Object.fromEntries((await certificate.run({ text }, "en")).map((r) => [r.label.en, r.value]));
 
 test("agrees with Node.js", async () => {
   for (const pem of [LEAF, ROOT, OLD]) {
-    const out = await run(pem), real = new X509Certificate(pem);
+    const out = await run(pem);
+    const real = new X509Certificate(pem);
     assert.equal(out["SHA-256 fingerprint"], real.fingerprint256);
     assert.equal(out["SHA-1 fingerprint"], real.fingerprint);
     assert.equal(BigInt(`0x${out["Serial number"].replaceAll(":", "")}`), BigInt(`0x${real.serialNumber}`));
@@ -65,7 +70,10 @@ test("reads a server certificate", async () => {
   const out = await run(LEAF);
   assert.equal(out.Subject, "CN=example.com");
   assert.equal(out.Issuer, "C=ES\nO=Prueba Ñandú\nCN=Example Root");
-  assert.equal(out["Valid for these names"], "example.com\n*.example.com\n192.0.2.1\n2001:db8::1\na@example.com\nhttps://example.com/x");
+  assert.equal(
+    out["Valid for these names"],
+    "example.com\n*.example.com\n192.0.2.1\n2001:db8::1\na@example.com\nhttps://example.com/x",
+  );
   assert.equal(out["Public key"], "RSA, 2048 bits");
   assert.equal(out.Signature, "ECDSA, SHA-384");
   assert.equal(out.Uses, "sign data\nencrypt keys\nweb servers\nclients");
@@ -74,7 +82,8 @@ test("reads a server certificate", async () => {
 });
 
 test("reads an authority and an expired certificate", async () => {
-  const root = await run(ROOT), old = await run(OLD);
+  const root = await run(ROOT);
+  const old = await run(OLD);
   assert.equal(root["Can issue certificates"], "Yes, with at most 1 below it");
   assert.equal(root["Public key"], "ECDSA, P-256");
   assert.match(root.Issuer, /also the issuer/);
@@ -98,17 +107,24 @@ test("checks the order of a chain", async () => {
 });
 
 test("always says that signatures are not checked", async () => {
-  for (const text of [LEAF, REQUEST, `${LEAF}\n${ROOT}`]) assert.match((await run(text))["Keep in mind"], /does not check its signature/);
+  for (const text of [LEAF, REQUEST, `${LEAF}\n${ROOT}`]) {
+    assert.match((await run(text))["Keep in mind"], /does not check its signature/);
+  }
 });
 
 test("accepts Base64 alone, other line breaks and text around it", async () => {
   const body = LEAF.split("\n").slice(1, -1).join("");
-  for (const text of [body, LEAF.replaceAll("\n", "\r\n"), `subject: x\n${LEAF}\nmore`]) assert.equal((await run(text)).Subject, "CN=example.com");
+  for (const text of [body, LEAF.replaceAll("\n", "\r\n"), `subject: x\n${LEAF}\nmore`]) {
+    assert.equal((await run(text)).Subject, "CN=example.com");
+  }
 });
 
 test("reads a trusted certificate of OpenSSL", async () => {
   // What openssl x509 -trustout -addtrust serverAuth adds after the certificate.
-  const extra = Buffer.from("300c300a06082b06010505070301", "hex"), bytes = Buffer.concat([Buffer.from(LEAF.split("\n").slice(1, -1).join(""), "base64"), extra]).toString("base64");
+  const extra = Buffer.from("300c300a06082b06010505070301", "hex");
+  const bytes = Buffer.concat([Buffer.from(LEAF.split("\n").slice(1, -1).join(""), "base64"), extra]).toString(
+    "base64",
+  );
   const text = (type) => `-----BEGIN ${type}-----\n${bytes}\n-----END ${type}-----`;
   assert.deepEqual(await run(text("TRUSTED CERTIFICATE")), await run(LEAF));
   await assert.rejects(run(text("CERTIFICATE")), /damaged/);
@@ -117,8 +133,11 @@ test("reads a trusted certificate of OpenSSL", async () => {
 test("explains what is wrong", async () => {
   await assert.rejects(run("hello"), /BEGIN CERTIFICATE/);
   await assert.rejects(run("-----BEGIN PRIVATE KEY-----\nMC4=\n-----END PRIVATE KEY-----"), /private key/);
-  const bytes = Buffer.from(LEAF.split("\n").slice(1, -1).join(""), "base64"), pem = (b) => `-----BEGIN CERTIFICATE-----\n${b.toString("base64")}\n-----END CERTIFICATE-----`;
-  for (const cut of [1, 3, 5, 50, bytes.length - 1]) await assert.rejects(run(pem(bytes.subarray(0, cut))), /damaged/, String(cut));
+  const bytes = Buffer.from(LEAF.split("\n").slice(1, -1).join(""), "base64");
+  const pem = (b) => `-----BEGIN CERTIFICATE-----\n${b.toString("base64")}\n-----END CERTIFICATE-----`;
+  for (const cut of [1, 3, 5, 50, bytes.length - 1]) {
+    await assert.rejects(run(pem(bytes.subarray(0, cut))), /damaged/, String(cut));
+  }
   // Whatever byte is changed, it answers or explains, and never crashes.
   for (let i = 0; i < bytes.length; i += 3) {
     const changed = Buffer.from(bytes);

@@ -10,7 +10,13 @@ test("matches the examples of RFC 7617", () => {
 });
 
 test("reads a header", () => {
-  for (const text of ["Basic QWxhZGRpbjpvcGVuIHNlc2FtZQ==", " authorization: basic QWxhZGRpbjpvcGVuIHNlc2FtZQ== ", "Proxy-Authorization: Basic QWxhZGRpbjpvcGVuIHNlc2FtZQ"]) assert.deepEqual(run(text), ["Aladdin", "open sesame"], text);
+  for (const text of [
+    "Basic QWxhZGRpbjpvcGVuIHNlc2FtZQ==",
+    " authorization: basic QWxhZGRpbjpvcGVuIHNlc2FtZQ== ",
+    "Proxy-Authorization: Basic QWxhZGRpbjpvcGVuIHNlc2FtZQ",
+  ]) {
+    assert.deepEqual(run(text), ["Aladdin", "open sesame"], text);
+  }
   assert.deepEqual(run(run("ñ:a:b:")[0]), ["ñ", "a:b:"]);
   assert.deepEqual(run(run("key:")[0]), ["key", "(empty)"]);
 });

@@ -35,8 +35,9 @@ export function nest(tokens) {
 // The tokens of a list of items, in their order.
 export function* flat(items) {
   for (const item of items) {
-    if (!item.open) yield item;
-    else {
+    if (!item.open) {
+      yield item;
+    } else {
       yield item.open;
       yield* flat(item.items);
       yield item.close;

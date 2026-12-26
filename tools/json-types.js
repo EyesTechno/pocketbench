@@ -2,43 +2,113 @@ import { fail } from "./fail.js";
 import { shape } from "./json-shape.js";
 import { parseJson } from "./parse-json.js";
 
-const kindsIn = (s) => s.kinds.size + !!s.items + !!s.fields;
-const pascal = (text) => text.replace(/['’]/g, "").split(/[^\p{L}\p{N}]+/u).filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join("").replace(/^(?=\p{N})/u, "Type");
-const single = (name) => (/[^aeiou]ies$/.test(name) ? name.slice(0, -3) + "y" : /(ss|x|ch|sh)es$/.test(name) ? name.slice(0, -2) : /[^s]s$/.test(name) && !/(us|is)$/.test(name) ? name.slice(0, -1) : `${name}Item`);
+const IDENTIFIER = /^[\p{ID_Start}$_][\p{ID_Continue}$]*$/u;
+
+const isUnion = ({ kinds, items, fields }) => kinds.size + !!items + !!fields > 1;
+
+// "blog post" as BlogPost
+const toTypeName = (text) =>
+  text
+    .replace(/['’]/g, "")
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean)
+    .map((word) => word[0].toUpperCase() + word.slice(1))
+    .join("")
+    .replace(/^(?=\p{N})/u, "Type");
+
+// The name of one of the items of a list, such as Post for Posts.
+function singular(name) {
+  if (/[^aeiou]ies$/.test(name)) return `${name.slice(0, -3)}y`;
+  if (/(ss|x|ch|sh)es$/.test(name)) return name.slice(0, -2);
+  if (/[^s]s$/.test(name) && !/(us|is)$/.test(name)) return name.slice(0, -1);
+  return `${name}Item`;
+}
+
+// Writes the types of a shape, as json-shape.js gives it. Equal types are written once.
+function writeTypes(root, main) {
+  const names = new Set();
+  const nameOfBody = new Map();
+  const written = [];
+
+  const freeName = (wanted) => {
+    let name = wanted;
+    for (let i = 2; names.has(name); i++) name = `${wanted}${i}`;
+    return name;
+  };
+
+  function typeOf(shape, name) {
+    const kinds = [...shape.kinds].filter((kind) => kind !== "null");
+    const parts = kinds.map((kind) => (kind === "integer" ? "number" : kind)).sort();
+    if (shape.fields) parts.push(declare(shape.fields, name));
+    if (shape.items) {
+      const item = typeOf(shape.items, singular(name));
+      parts.push(isUnion(shape.items) ? `(${item})[]` : `${item}[]`);
+    }
+    if (shape.kinds.has("null")) parts.push("null");
+    return parts.join(" | ") || "unknown";
+  }
+
+  function writeField({ key, optional, shape }) {
+    const name = IDENTIFIER.test(key) ? key : JSON.stringify(key);
+    return `  ${name}${optional ? "?" : ""}: ${typeOf(shape, toTypeName(key) || "Value")};\n`;
+  }
+
+  // Writes an interface and returns its name.
+  function declare(fields, wanted) {
+    const name = freeName(wanted);
+    names.add(name);
+    // Keeps each type before the ones it uses.
+    const place = written.push("") - 1;
+    const body = fields.map(writeField).join("");
+    if (nameOfBody.has(body)) {
+      names.delete(name);
+      return nameOfBody.get(body);
+    }
+    nameOfBody.set(body, name);
+    written[place] = `export interface ${name} {${body && `\n${body}`}}`;
+    return name;
+  }
+
+  if (root.fields) {
+    declare(root.fields, main);
+  } else {
+    names.add(main);
+    written.unshift(`export type ${main} = ${typeOf(root, main)};`);
+  }
+  return written.filter(Boolean).join("\n\n");
+}
 
 export default {
   name: { en: "JSON to TypeScript", es: "JSON a TypeScript" },
-  about: { en: "Write the TypeScript types of a JSON document", es: "Escribe los tipos de TypeScript de un JSON" },
+  about: {
+    en: "Write the TypeScript types of a JSON document",
+    es: "Escribe los tipos de TypeScript de un JSON",
+  },
   category: "data",
   file: "types.ts",
   fields: [
-    { id: "text", type: "textarea", label: { en: "JSON", es: "JSON" }, example: '{"id":7,"name":"Ada","address":{"city":"London","zip":null},"posts":[{"title":"Hello","likes":3},{"title":"Bye"}]}' },
-    { id: "root", type: "text", label: { en: "Name of the main type", es: "Nombre del tipo principal" }, value: "Root" },
+    {
+      id: "text",
+      type: "textarea",
+      label: { en: "JSON", es: "JSON" },
+      example: JSON.stringify({
+        id: 7,
+        name: "Ada",
+        address: { city: "London", zip: null },
+        posts: [{ title: "Hello", likes: 3 }, { title: "Bye" }],
+      }),
+    },
+    {
+      id: "root",
+      type: "text",
+      label: { en: "Name of the main type", es: "Nombre del tipo principal" },
+      value: "Root",
+    },
   ],
+
   run({ text, root }) {
-    const main = pascal(root);
+    const main = toTypeName(root);
     if (!main) throw fail("Type a name for the main type.", "Escribe un nombre para el tipo principal.");
-    const names = new Set([main]), done = new Map(), out = [];
-    const type = (s, name) => {
-      const parts = [...s.kinds].filter((k) => k !== "null").map((k) => (k === "integer" ? "number" : k)).sort();
-      if (s.fields) parts.push(declare(s.fields, name));
-      if (s.items) { const item = type(s.items, single(name)); parts.push(kindsIn(s.items) > 1 ? `(${item})[]` : `${item}[]`); }
-      if (s.kinds.has("null")) parts.push("null");
-      return parts.join(" | ") || "unknown";
-    };
-    function declare(fields, name) {
-      let free = name;
-      for (let i = 2; names.has(free); i++) free = `${name}${i}`;
-      names.add(free);
-      const slot = out.push("") - 1; // Keeps each type before the ones it uses.
-      const body = fields.map(({ key, optional, shape: s }) => `  ${/^[\p{ID_Start}$_][\p{ID_Continue}$]*$/u.test(key) ? key : JSON.stringify(key)}${optional ? "?" : ""}: ${type(s, pascal(key) || "Value")};`).join("\n");
-      if (done.has(body)) { out[slot] = null; names.delete(free); return done.get(body); }
-      done.set(body, free);
-      out[slot] = `export interface ${free} {${body ? `\n${body}\n` : ""}}`;
-      return free;
-    }
-    const s = shape([parseJson(text)]);
-    if (s.fields) { names.delete(main); declare(s.fields, main); } else { const value = type(s, main); out.unshift(`export type ${main} = ${value};`); }
-    return out.filter(Boolean).join("\n\n");
+    return writeTypes(shape([parseJson(text)]), main);
   },
 };

@@ -4,7 +4,10 @@ import { execFileSync } from "node:child_process";
 import { escapes } from "../tools/index.js";
 
 const run = (text, language, mode = "escape") => escapes.run({ text, language, mode });
-const ALL = Array.from({ length: 0x250 }, (_, i) => String.fromCharCode(i)).join("") + "\u2028\u2029'\\''🎉\\n </script> $HOME `id` \ud83c";
+
+const ALL =
+  Array.from({ length: 0x250 }, (_, i) => String.fromCharCode(i)).join("") +
+  "\u2028\u2029'\\''🎉\\n </script> $HOME `id` \ud83c";
 
 test("each language reads back what it writes", () => {
   for (const language of ["json", "js", "regex"]) assert.equal(run(run(ALL, language), language, "unescape"), ALL);
@@ -16,7 +19,9 @@ test("the real readers agree", () => {
   assert.equal(JSON.parse(run(ALL, "json")), ALL);
   assert.equal(new Function(`return ${run(ALL, "js")}`)(), ALL);
   assert.ok(!run(ALL, "js").includes("</script"));
-  for (const flags of ["", "u"]) assert.equal(new RegExp(`^${run("a/b-c.*+?^${}()|[]\\\n", "regex")}$`, flags).test("a/b-c.*+?^${}()|[]\\\n"), true);
+  for (const flags of ["", "u"]) {
+    assert.equal(new RegExp(`^${run("a/b-c.*+?^${}()|[]\\\n", "regex")}$`, flags).test("a/b-c.*+?^${}()|[]\\\n"), true);
+  }
   assert.equal(new RegExp(`^${run(ALL, "regex")}$`).test(ALL), true);
   const text = `it's "a" $HOME \`id\` \\ \n ñ 🎉 !`;
   assert.equal(execFileSync("sh", ["-c", `printf %s ${run(text, "shell")}`], { encoding: "utf8" }), text);
@@ -31,8 +36,17 @@ test("reads other ways to write the same", () => {
 
 test("explains what it cannot read", () => {
   assert.throws(() => run('"a\nb"', "json", "unescape"), /Not a JSON string/);
-  for (const text of ["\\u12", "\\xg", "\\u{110000}", "a\\", "\\7"]) assert.throws(() => run(text, "js", "unescape"), /not valid/);
-  for (const [text, error] of [["'a", /never closes/], ['"a', /never closes/], ["a\\", /not valid/], ["$'a'", /not supported/]]) assert.throws(() => run(text, "shell", "unescape"), error);
+  for (const text of ["\\u12", "\\xg", "\\u{110000}", "a\\", "\\7"]) {
+    assert.throws(() => run(text, "js", "unescape"), /not valid/);
+  }
+  for (const [text, error] of [
+    ["'a", /never closes/],
+    ['"a', /never closes/],
+    ["a\\", /not valid/],
+    ["$'a'", /not supported/],
+  ]) {
+    assert.throws(() => run(text, "shell", "unescape"), error);
+  }
   assert.throws(() => run("\\d", "regex", "unescape"), /fixed character/);
   assert.throws(() => run("a\0", "shell"), /NUL/);
 });

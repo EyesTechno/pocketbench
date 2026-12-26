@@ -1,15 +1,37 @@
+import { element } from "./element.js";
 import { parseColor, toHex, toHsl, toOklch, toRgb } from "./css-color.js";
 
 export default {
   name: { en: "Color converter", es: "Conversor de colores" },
-  about: { en: "Convert a color between hex, RGB, HSL and OKLCH", es: "Convierte un color entre hexadecimal, RGB, HSL y OKLCH" },
+  about: {
+    en: "Convert a color between hex, RGB, HSL and OKLCH",
+    es: "Convierte un color entre hexadecimal, RGB, HSL y OKLCH",
+  },
   category: "css",
-  fields: [{ id: "text", type: "text", label: { en: "Color", es: "Color" }, example: "#ff9d73" }],
+  fields: [
+    {
+      id: "text",
+      type: "text",
+      label: { en: "Color", es: "Color" },
+      example: "#ff9d73",
+    },
+  ],
+
   run({ text }) {
-    const { rgb, alpha } = parseColor(text), hex = toHex(rgb, alpha);
-    const outside = rgb.some((c) => c < -0.001 || c > 1.001);
-    const preview = () => { const e = document.createElement("div"); e.className = "swatch"; e.style.setProperty("--color", hex); return e; };
-    const near = outside ? { en: " (nearest: sRGB cannot show this color)", es: " (aproximado: sRGB no puede mostrar este color)" } : { en: "", es: "" };
+    const { rgb, alpha } = parseColor(text);
+    const hex = toHex(rgb, alpha);
+    const preview = () => {
+      const swatch = element("div", { className: "swatch" });
+      swatch.style.setProperty("--color", hex);
+      return swatch;
+    };
+    const isOutside = rgb.some((channel) => channel < -0.001 || channel > 1.001);
+    const near = isOutside
+      ? {
+          en: " (nearest: sRGB cannot show this color)",
+          es: " (aproximado: sRGB no puede mostrar este color)",
+        }
+      : { en: "", es: "" };
     const part = (name, value) => ({ label: { en: name + near.en, es: name + near.es }, value });
     return [
       { ...part("Hex", hex), preview },

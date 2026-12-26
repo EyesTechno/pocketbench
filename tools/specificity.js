@@ -1,68 +1,185 @@
 import { fail } from "./fail.js";
 
-const NAME = /^(?:--|-?(?:[a-z_\u0080-\uffff]|\\(?:[\da-f]{1,6}\s?|[^\n])))(?:[\w\u0080-\uffff-]|\\(?:[\da-f]{1,6}\s?|[^\n]))*/i;
-const OLD = /^(before|after|first-line|first-letter)$/; // Pseudo-elements that also work with one colon.
-const add = (a, b) => a.map((n, i) => n + b[i]);
-const compare = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
-const highest = (list) => list.reduce((a, b) => (compare(a, b) >= 0 ? a : b), [0, 0, 0]);
+// A letter of a name, or a character written with a backslash, such as \31.
+const ESCAPED = /\\(?:[\da-f]{1,6}\s?|[^\n])/.source;
+const START = `${/[a-z_\u0080-\uffff]/.source}|${ESCAPED}`;
+const REST = `${/[\w\u0080-\uffff-]/.source}|${ESCAPED}`;
+const NAME = new RegExp(`^(?:--|-?(?:${START}))(?:${REST})*`, "i");
+const ID = new RegExp(`^(?:${REST})+`, "i");
+const ATTRIBUTE = /^\[(?:"(?:\\[^]|[^"\\])*"|'(?:\\[^]|[^'\\])*'|[^\]"'])+\]/;
 
-// Reads a list of selectors from `at` to the end or to the ")" that closes it.
-function readList(css, at, depth) {
-  if (depth > 50) throw fail("Those selectors are nested too deeply.", "Esos selectores están demasiado anidados.");
-  const list = [];
-  let total = [0, 0, 0], start = at, some = false, joined = true;
-  const bad = () => { const near = css.slice(at, at + 20); return near ? fail(`Not a valid selector near "${near}".`, `El selector no es válido cerca de «${near}».`) : fail("The selector is not finished.", "El selector no está terminado."); };
-  const name = () => { const m = NAME.exec(css.slice(at, at + 1000)); if (!m) throw bad(); at += m[0].length; return m[0].toLowerCase(); };
-  const end = () => { if (!some || !joined) throw bad(); list.push({ text: css.slice(start, at).trim(), value: total }); };
-  const count = (value) => { total = add(total, value); some = joined = true; };
-  while (at < css.length && css[at] !== ")") {
-    const c = css[at];
-    if (c === ",") { end(); at++; start = at; total = [0, 0, 0]; some = false; joined = true; }
-    else if (/\s/.test(c)) at++;
-    else if (/[>+~]/.test(c)) { if (some && !joined) throw bad(); joined = false; at++; }
-    else if (c === "#") { at++; const m = /^(?:[\w\u0080-\uffff-]|\\(?:[\da-f]{1,6}\s?|[^\n]))+/i.exec(css.slice(at, at + 1000)); if (!m) throw bad(); at += m[0].length; count([1, 0, 0]); }
-    else if (c === ".") { at++; name(); count([0, 1, 0]); }
-    else if (c === "*" || c === "&") {
-      if (c === "&") throw fail("The weight of & depends on the rule around it. Replace it with that selector inside :is().", "El peso de & depende de la regla que lo rodea. Cámbialo por ese selector dentro de :is().");
-      at++; count([0, 0, 0]);
-    } else if (c === "[") {
-      const m = /^\[(?:"(?:\\[^]|[^"\\])*"|'(?:\\[^]|[^'\\])*'|[^\]"'])+\]/.exec(css.slice(at, at + 5000));
-      if (!m) throw bad();
-      at += m[0].length; count([0, 1, 0]);
-    } else if (c === ":") {
-      const element = css[at + 1] === ":"; at += element ? 2 : 1;
-      const id = name();
-      let inside = [0, 0, 0];
-      if (css[at] === "(") {
-        at++;
-        const of = /^nth-(last-)?child$/.test(id) && /^[^()]*?\sof\s+/i.exec(css.slice(at, at + 200));
-        if (of) at += of[0].length;
-        if (of || /^(is|not|has|where|matches|-webkit-any|-moz-any|host|host-context|slotted|cue)$/.test(id)) {
-          const r = readList(css, at, depth + 1);
-          at = r.at; inside = id === "where" ? inside : highest(r.list.map((s) => s.value));
-        } else { const close = css.indexOf(")", at); if (close < 0) { at = css.length; throw bad(); } at = close; }
-        if (css[at] !== ")") throw bad();
-        at++;
-      }
-      if (element || OLD.test(id)) count(add([0, 0, 1], inside));
-      else count(/^(is|not|has|where|matches)$/.test(id) ? inside : add([0, 1, 0], inside));
-    } else { name(); if (css[at] === "|" && css[at + 1] !== "=") { at++; if (css[at] === "*") at++; else name(); } count([0, 0, 1]); }
+const OLD = /^(before|after|first-line|first-letter)$/; // Pseudo-elements that also work with one colon.
+// These weigh the same as the strongest selector that they have inside.
+const ONLY_INSIDE = /^(is|not|has|where|matches)$/;
+const WITH_SELECTORS = /^(is|not|has|where|matches|-webkit-any|-moz-any|host|host-context|slotted|cue)$/;
+const DEEPEST = 50;
+
+// The weight of a selector: how many ids, classes and elements it has.
+const NOTHING = [0, 0, 0];
+const ONE_ID = [1, 0, 0];
+const ONE_CLASS = [0, 1, 0];
+const ONE_ELEMENT = [0, 0, 1];
+
+const add = (a, b) => a.map((count, i) => count + b[i]);
+const compare = (a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2];
+const strongest = (weights) => weights.reduce((a, b) => (compare(a, b) >= 0 ? a : b), NOTHING);
+
+// Returns each selector of a list as { text, weight }.
+function readSelectors(css) {
+  let at = 0;
+  const wrong = () => {
+    const near = css.slice(at, at + 20);
+    if (!near) return fail("The selector is not finished.", "El selector no está terminado.");
+    return fail(`Not a valid selector near "${near}".`, `El selector no es válido cerca de «${near}».`);
+  };
+  const match = (regex, longest) => {
+    const found = regex.exec(css.slice(at, at + longest));
+    if (!found) throw wrong();
+    at += found[0].length;
+    return found[0];
+  };
+  const name = () => match(NAME, 1000).toLowerCase();
+
+  // What goes in the brackets of a pseudo-class. Returns the weight that it adds.
+  function argument(id) {
+    at++;
+    const [before] = (/^nth-(last-)?child$/.test(id) && /^[^()]*?\sof\s+/i.exec(css.slice(at, at + 200))) || [];
+    if (before) at += before.length;
+    let weight = NOTHING;
+    if (before || WITH_SELECTORS.test(id)) {
+      const inside = strongest(list().map((selector) => selector.weight));
+      if (id !== "where") weight = inside;
+    } else {
+      const close = css.indexOf(")", at);
+      at = close < 0 ? css.length : close;
+    }
+    if (css[at] !== ")") throw wrong();
+    at++;
+    return weight;
   }
-  end();
-  return { list, at };
+
+  function pseudo() {
+    const isElement = css[at + 1] === ":";
+    at += isElement ? 2 : 1;
+    const id = name();
+    const inside = css[at] === "(" ? argument(id) : NOTHING;
+    if (isElement || OLD.test(id)) return add(ONE_ELEMENT, inside);
+    return ONLY_INSIDE.test(id) ? inside : add(ONE_CLASS, inside);
+  }
+
+  // An element, which can have a namespace, as in svg|a.
+  function element() {
+    name();
+    if (css[at] === "|" && css[at + 1] !== "=") {
+      at++;
+      if (css[at] === "*") at++;
+      else name();
+    }
+    return ONE_ELEMENT;
+  }
+
+  // One piece of a selector. Returns its weight.
+  function piece() {
+    const first = css[at];
+    if (first === ":") return pseudo();
+    if (first === "[") {
+      match(ATTRIBUTE, 5000);
+      return ONE_CLASS;
+    }
+    if (first === "&") {
+      throw fail(
+        "The weight of & depends on the rule around it. Replace it with that selector inside :is().",
+        "El peso de & depende de la regla que lo rodea. Cámbialo por ese selector dentro de :is().",
+      );
+    }
+    if (!"#.*".includes(first)) return element();
+    at++;
+    if (first === "*") return NOTHING;
+    if (first === "#") {
+      match(ID, 1000);
+      return ONE_ID;
+    }
+    name();
+    return ONE_CLASS;
+  }
+
+  let depth = 0;
+  // Reads a list of selectors to the end or to the ")" that closes it.
+  function list() {
+    if (depth > DEEPEST) {
+      throw fail("Those selectors are nested too deeply.", "Esos selectores están demasiado anidados.");
+    }
+    depth++;
+    const selectors = [];
+    let start = at;
+    let weight = NOTHING;
+    let isEmpty = true;
+    let needsMore = false; // After a ">", "+" or "~".
+    const end = () => {
+      if (isEmpty || needsMore) throw wrong();
+      selectors.push({ text: css.slice(start, at).trim(), weight });
+    };
+    while (at < css.length && css[at] !== ")") {
+      if (css[at] === ",") {
+        end();
+        at++;
+        start = at;
+        weight = NOTHING;
+        isEmpty = true;
+      } else if (/\s/.test(css[at])) {
+        at++;
+      } else if (/[>+~]/.test(css[at])) {
+        if (needsMore && !isEmpty) throw wrong();
+        needsMore = true;
+        at++;
+      } else {
+        weight = add(weight, piece());
+        isEmpty = false;
+        needsMore = false;
+      }
+    }
+    end();
+    depth--;
+    return selectors;
+  }
+
+  const selectors = list();
+  if (at < css.length) throw fail("There is a closing parenthesis too many.", "Sobra un paréntesis de cierre.");
+  return selectors;
 }
 
 export default {
   name: { en: "CSS specificity", es: "Especificidad de CSS" },
-  about: { en: "See which selector wins, with :is(), :where(), :not() and :has()", es: "Mira qué selector gana, con :is(), :where(), :not() y :has()" },
+  about: {
+    en: "See which selector wins, with :is(), :where(), :not() and :has()",
+    es: "Mira qué selector gana, con :is(), :where(), :not() y :has()",
+  },
   category: "css",
-  fields: [{ id: "text", type: "textarea", label: { en: "Selectors, one per line", es: "Selectores, uno por línea" }, example: "#menu a:hover\nnav.main :is(li, .item) a\n:where(#menu) a" }],
+  fields: [
+    {
+      id: "text",
+      type: "textarea",
+      label: { en: "Selectors, one per line", es: "Selectores, uno por línea" },
+      example: "#menu a:hover\nnav.main :is(li, .item) a\n:where(#menu) a",
+    },
+  ],
+
   run({ text }) {
-    const lines = text.replace(/\/\*[^]*?\*\//g, " ").split(/\n+/).map((s) => s.trim().replace(/[,{]$/, "")).filter(Boolean);
-    const all = lines.flatMap((line) => { const { list, at } = readList(line, 0, 0); if (at < line.length) throw fail("There is a closing parenthesis too many.", "Sobra un paréntesis de cierre."); return list; });
-    if (!all.length) throw fail("Type a selector.", "Escribe un selector.");
+    const lines = text.replace(/\/\*[^]*?\*\//g, " ").split(/\n+/);
+    // The end of a line copied from a style sheet is not part of the selector.
+    const lists = lines.map((line) => line.trim().replace(/[,{]$/, "")).filter(Boolean);
+    const selectors = lists.flatMap(readSelectors);
+    if (!selectors.length) throw fail("Type a selector.", "Escribe un selector.");
     // Later rules win a tie, so among equals the last one goes first.
-    const sorted = all.map((s, i) => ({ ...s, i })).sort((a, b) => compare(b.value, a.value) || b.i - a.i);
-    return [{ label: { en: "Strongest first (ids, classes, elements)", es: "De más a menos fuerte (id, clases, elementos)" }, value: sorted.map(({ value, text: s }) => `${`(${value.join(", ")})`.padEnd(11)} ${s}`).join("\n") }];
+    const sorted = selectors.reverse().sort((a, b) => compare(b.weight, a.weight));
+    return [
+      {
+        label: {
+          en: "Strongest first (ids, classes, elements)",
+          es: "De más a menos fuerte (id, clases, elementos)",
+        },
+        value: sorted.map((selector) => `${`(${selector.weight.join(", ")})`.padEnd(11)} ${selector.text}`).join("\n"),
+      },
+    ];
   },
 };

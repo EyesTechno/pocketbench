@@ -28,5 +28,10 @@ test("quotes what zsh would replace", () => {
 
 test("a shell reads back the same arguments", () => {
   const items = ["plain", "two words", "it's", "$HOME", "`id`", "a\\b", "-n", "*", "ñ", "~"];
-  for (const wrap of [false, true]) assert.equal(execFileSync("sh", ["-c", `printf '%s\\n' ${run(items.join("\n"), "shell", { wrap })}`], { encoding: "utf8" }), `${items.join("\n")}\n`);
+  for (const wrap of [false, true]) {
+    assert.equal(
+      execFileSync("sh", ["-c", `printf '%s\\n' ${run(items.join("\n"), "shell", { wrap })}`], { encoding: "utf8" }),
+      `${items.join("\n")}\n`,
+    );
+  }
 });

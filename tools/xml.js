@@ -1,81 +1,193 @@
 import { fail } from "./fail.js";
 
 const NAME = "[\\p{L}_:][\\p{L}\\p{M}\\p{N}_:.·-]*";
-const REFERENCE = new RegExp(`&(?:#(\\d+);|#x([\\da-fA-F]+);|(${NAME});)?`, "gu"), KNOWN = ["amp", "lt", "gt", "quot", "apos"];
+const REFERENCE = new RegExp(`&(?:#(\\d+);|#x([\\da-fA-F]+);|(${NAME});)?`, "gu");
+const KNOWN = ["amp", "lt", "gt", "quot", "apos"];
 const CONTROL = /[\0-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]|\p{Cs}/u;
-const TOKEN = new RegExp(`<!--([^]*?)-->|<!\\[CDATA\\[[^]*?\\]\\]>|<\\?[^]*?\\?>|<!DOCTYPE(?:[^\\[>"']|"[^"]*"|'[^']*')*(?:\\[(?:[^\\]"']|"[^"]*"|'[^']*')*\\]\\s*)?>|</(${NAME})\\s*>|<(${NAME})((?:\\s+${NAME}\\s*=\\s*(?:"[^"<]*"|'[^'<]*'))*)\\s*(/?)>|[^<]+`, "uy");
+
+const VALUE = `"[^"<]*"|'[^'<]*'`;
+const QUOTED = `"[^"]*"|'[^']*'`;
+
+const TOKEN = new RegExp(
+  [
+    "<!--([^]*?)-->",
+    "<!\\[CDATA\\[[^]*?\\]\\]>",
+    "<\\?[^]*?\\?>",
+    // A DOCTYPE can have definitions in brackets.
+    `<!DOCTYPE(?:[^\\[>"']|${QUOTED})*(?:\\[(?:[^\\]"']|${QUOTED})*\\]\\s*)?>`,
+    `</(${NAME})\\s*>`,
+    `<(${NAME})((?:\\s+${NAME}\\s*=\\s*(?:${VALUE}))*)\\s*(/?)>`,
+    "[^<]+",
+  ].join("|"),
+  "uy",
+);
+
+// Whether &#...; or &name; means something. `names` are the known ones, or nothing if the document defines its own.
+function isKnown({ decimal, hex, name }, names) {
+  if (name) return !names || names.includes(name);
+  if (!decimal && !hex) return false;
+  const code = decimal ? Number(decimal) : parseInt(hex, 16);
+  return code <= 0x10ffff && !CONTROL.test(String.fromCodePoint(code));
+}
 
 // Returns the document as a tree. Each node keeps its source text.
 function parse(text) {
-  const root = { name: null, children: [] }, open = [root];
-  const line = (at) => text.slice(0, at).split("\n").length;
-  // A DOCTYPE can define more names for characters, here or in another file.
+  const root = { name: null, children: [] };
+  const open = [root];
   let names = KNOWN;
-  const check = (part, at) => {
-    for (const [all, decimal, hex, name] of part.matchAll(REFERENCE)) {
-      const code = decimal ? Number(decimal) : hex ? parseInt(hex, 16) : 0;
-      if (name ? !names || names.includes(name) : (decimal || hex) && code <= 0x10ffff && !CONTROL.test(String.fromCodePoint(code))) continue;
-      throw all === "&" ? fail(`Line ${line(at + part.indexOf(all))}: write & as &amp;`, `Línea ${line(at + part.indexOf(all))}: escribe & como &amp;`) : fail(`Line ${line(at + part.indexOf(all))}: XML does not know ${all}`, `Línea ${line(at + part.indexOf(all))}: XML no conoce ${all}`);
-    }
-  };
-  const control = text.search(CONTROL);
-  if (control >= 0) throw fail(`Line ${line(control)}: XML does not allow the character U+${text.charCodeAt(control).toString(16).toUpperCase().padStart(4, "0")}.`, `Línea ${line(control)}: XML no admite el carácter U+${text.charCodeAt(control).toString(16).toUpperCase().padStart(4, "0")}.`);
-  TOKEN.lastIndex = 0;
-  for (let at = 0; at < text.length; at = TOKEN.lastIndex) {
-    const match = TOKEN.exec(text), node = open.at(-1);
-    if (!match) throw fail(`Line ${line(at)}: this tag is not valid: ${text.slice(at, at + 30).split("\n")[0]}`, `Línea ${line(at)}: esta etiqueta no es válida: ${text.slice(at, at + 30).split("\n")[0]}`);
-    const [source, comment, close, name, attributes, empty] = match;
-    if (close) {
-      if (node.name !== close) throw node.name ? fail(`Line ${line(at)}: </${close}> closes <${node.name}>, opened on line ${line(node.at)}.`, `Línea ${line(at)}: </${close}> cierra <${node.name}>, abierta en la línea ${line(node.at)}.`) : fail(`Line ${line(at)}: </${close}> was never opened.`, `Línea ${line(at)}: </${close}> no se había abierto.`);
-      node.end = TOKEN.lastIndex; open.pop();
-    } else if (name) {
-      const tag = { name, at, attributes: [...attributes.matchAll(/([^\s=]+)\s*=\s*("[^"]*"|'[^']*')/g)].map((m) => `${m[1]}=${m[2]}`), children: [], end: TOKEN.lastIndex };
-      node.children.push(tag);
-      check(attributes, at);
-      const seen = new Set();
-      for (const attribute of tag.attributes) {
-        const key = attribute.slice(0, attribute.indexOf("="));
-        if (seen.has(key)) throw fail(`Line ${line(at)}: <${name}> has the attribute ${key} twice.`, `Línea ${line(at)}: <${name}> tiene dos veces el atributo ${key}.`);
-        seen.add(key);
-      }
-      if (!empty) open.push(tag);
-    } else {
-      if (source.startsWith("<!DOCTYPE")) names = null;
-      if (comment !== undefined && /--|-$/.test(comment)) throw fail(`Line ${line(at)}: a comment cannot contain --`, `Línea ${line(at)}: un comentario no puede contener --`);
-      if (source[0] !== "<") {
-        check(source, at);
-        if (source.includes("]]>")) throw fail(`Line ${line(at + source.indexOf("]]>"))}: write ]]> as ]]&gt;`, `Línea ${line(at + source.indexOf("]]>"))}: escribe ]]> como ]]&gt;`);
-      }
-      node.children.push({ source, blank: !source.trim(), text: source[0] !== "<" || source.startsWith("<![") });
+
+  const lineOf = (at) => text.slice(0, at).split("\n").length;
+  const wrong = (at, en, es) => fail(`Line ${lineOf(at)}: ${en}`, `Línea ${lineOf(at)}: ${es}`);
+
+  function checkCharacters() {
+    const at = text.search(CONTROL);
+    if (at < 0) return;
+    const code = text.charCodeAt(at).toString(16).toUpperCase().padStart(4, "0");
+    throw wrong(at, `XML does not allow the character U+${code}.`, `XML no admite el carácter U+${code}.`);
+  }
+
+  function checkReferences(part, start) {
+    for (const [written, decimal, hex, name] of part.matchAll(REFERENCE)) {
+      if (isKnown({ decimal, hex, name }, names)) continue;
+      const at = start + part.indexOf(written);
+      if (written === "&") throw wrong(at, "write & as &amp;", "escribe & como &amp;");
+      throw wrong(at, `XML does not know ${written}`, `XML no conoce ${written}`);
     }
   }
-  if (open.length > 1) throw fail(`<${open.at(-1).name}>, opened on line ${line(open.at(-1).at)}, never closes.`, `<${open.at(-1).name}>, abierta en la línea ${line(open.at(-1).at)}, no se cierra.`);
+
+  function closeTag(name, at, end) {
+    const node = open.at(-1);
+    if (!node.name) throw wrong(at, `</${name}> was never opened.`, `</${name}> no se había abierto.`);
+    if (node.name !== name) {
+      const line = lineOf(node.at);
+      throw wrong(
+        at,
+        `</${name}> closes <${node.name}>, opened on line ${line}.`,
+        `</${name}> cierra <${node.name}>, abierta en la línea ${line}.`,
+      );
+    }
+    node.end = end;
+    open.pop();
+  }
+
+  function openTag({ name, attributes, isEmpty }, at, end) {
+    checkReferences(attributes, at);
+    const pairs = [...attributes.matchAll(/([^\s=]+)\s*=\s*("[^"]*"|'[^']*')/g)];
+    const seen = new Set();
+    for (const [, key] of pairs) {
+      if (seen.has(key)) {
+        throw wrong(at, `<${name}> has the attribute ${key} twice.`, `<${name}> tiene dos veces el atributo ${key}.`);
+      }
+      seen.add(key);
+    }
+    const tag = { name, at, end, attributes: pairs.map(([, key, value]) => `${key}=${value}`), children: [] };
+    open.at(-1).children.push(tag);
+    if (!isEmpty) open.push(tag);
+  }
+
+  // Text, a comment or an instruction.
+  function addOther(source, comment, at) {
+    // A DOCTYPE can define more names for characters, here or in another file.
+    if (source.startsWith("<!DOCTYPE")) names = null;
+    if (comment !== undefined && /--|-$/.test(comment)) {
+      throw wrong(at, "a comment cannot contain --", "un comentario no puede contener --");
+    }
+    const isText = source[0] !== "<";
+    if (isText) {
+      checkReferences(source, at);
+      const end = source.indexOf("]]>");
+      if (end >= 0) throw wrong(at + end, "write ]]> as ]]&gt;", "escribe ]]> como ]]&gt;");
+    }
+    open.at(-1).children.push({ source, blank: !source.trim(), text: isText || source.startsWith("<![") });
+  }
+
+  checkCharacters();
+  TOKEN.lastIndex = 0;
+  let at = 0;
+  while (at < text.length) {
+    const match = TOKEN.exec(text);
+    if (!match) {
+      const seen = text.slice(at, at + 30).split("\n")[0];
+      throw wrong(at, `this tag is not valid: ${seen}`, `esta etiqueta no es válida: ${seen}`);
+    }
+    const [source, comment, closed, name, attributes, slash] = match;
+    const end = TOKEN.lastIndex;
+    if (closed) closeTag(closed, at, end);
+    else if (name) openTag({ name, attributes, isEmpty: !!slash }, at, end);
+    else addOther(source, comment, at);
+    at = end;
+  }
+  const last = open.at(-1);
+  if (last.name) {
+    const line = lineOf(last.at);
+    throw fail(
+      `<${last.name}>, opened on line ${line}, never closes.`,
+      `<${last.name}>, abierta en la línea ${line}, no se cierra.`,
+    );
+  }
   const tags = root.children.filter((child) => child.name);
-  if (tags.length !== 1 || root.children.some((child) => child.text && !child.blank)) throw fail("XML needs one main element, with nothing outside it.", "Un XML necesita un único elemento principal, sin nada fuera.");
+  if (tags.length !== 1 || root.children.some((child) => child.text && !child.blank)) {
+    throw fail(
+      "XML needs one main element, with nothing outside it.",
+      "Un XML necesita un único elemento principal, sin nada fuera.",
+    );
+  }
   return root;
+}
+
+const OPENING_TAG = /^<(?:[^"'>]|"[^"]*"|'[^']*')*/;
+
+// The lines of a node and of what it has inside.
+function write(node, source, size, depth = 0) {
+  const pad = " ".repeat(size * depth);
+  if (!node.name) return node.blank ? [] : [pad + node.source.trim()];
+  const tag = `<${[node.name, ...node.attributes].join(" ")}`;
+  if (!node.children.length) return [`${pad}${tag}/>`];
+
+  const children = node.children.filter((child) => !child.blank);
+  // Spaces next to text can matter, so an element with text keeps its content untouched.
+  const keepsSpaces = node.attributes.some((attribute) => /^xml:space=.preserve/.test(attribute));
+  if (!children.length || children.some((child) => child.text) || keepsSpaces) {
+    return [pad + tag + source.slice(node.at, node.end).replace(OPENING_TAG, "")];
+  }
+  const inside = children.flatMap((child) => write(child, source, size, depth + 1));
+  return [`${pad}${tag}>`, ...inside, `${pad}</${node.name}>`];
 }
 
 export default {
   name: { en: "XML formatter", es: "Formatear XML" },
-  about: { en: "Check XML and make it readable or compact", es: "Comprueba un XML y hazlo legible o compacto" },
+  about: {
+    en: "Check XML and make it readable or compact",
+    es: "Comprueba un XML y hazlo legible o compacto",
+  },
   category: "data",
   file: "data.xml",
   fields: [
-    { id: "text", type: "textarea", label: { en: "XML", es: "XML" }, example: '<?xml version="1.0"?><library><book id="1"><title>Emma</title><note>A <b>great</b> read</note></book><book id="2"/></library>' },
-    { id: "indent", type: "select", label: { en: "Style", es: "Estilo" }, options: { 2: { en: "2 spaces", es: "2 espacios" }, 4: { en: "4 spaces", es: "4 espacios" }, 0: { en: "Compact", es: "Compacto" } }, value: "2" },
+    {
+      id: "text",
+      type: "textarea",
+      label: { en: "XML", es: "XML" },
+      example:
+        '<?xml version="1.0"?><library><book id="1"><title>Emma</title><note>A <b>great</b> ' +
+        'read</note></book><book id="2"/></library>',
+    },
+    {
+      id: "indent",
+      type: "select",
+      label: { en: "Style", es: "Estilo" },
+      options: {
+        2: { en: "2 spaces", es: "2 espacios" },
+        4: { en: "4 spaces", es: "4 espacios" },
+        0: { en: "Compact", es: "Compacto" },
+      },
+      value: "2",
+    },
   ],
+
   run({ text, indent }) {
-    const source = text.replace(/^\uFEFF/, "").trim(), size = Number(indent), out = [];
-    const write = (node, depth) => {
-      const pad = " ".repeat(size * depth);
-      if (!node.name) { if (!node.blank) out.push(pad + node.source.trim()); return; }
-      const tag = `<${[node.name, ...node.attributes].join(" ")}`, children = node.children.filter((child) => !child.blank);
-      if (!node.children.length) out.push(`${pad}${tag}/>`);
-      // Spaces next to text can matter, so an element with text keeps its content untouched.
-      else if (!children.length || children.some((child) => child.text) || node.attributes.some((a) => /^xml:space=.preserve/.test(a))) out.push(pad + tag + source.slice(node.at, node.end).replace(/^<(?:[^"'>]|"[^"]*"|'[^']*')*/, ""));
-      else { out.push(`${pad}${tag}>`); for (const child of children) write(child, depth + 1); out.push(`${pad}</${node.name}>`); }
-    };
-    for (const child of parse(source).children) write(child, 0);
-    return out.join(size ? "\n" : "");
+    const source = text.replace(/^\uFEFF/, "").trim();
+    const size = Number(indent);
+    const lines = parse(source).children.flatMap((child) => write(child, source, size));
+    return lines.join(size ? "\n" : "");
   },
 };

@@ -5,7 +5,18 @@ import { chmod } from "../tools/index.js";
 const run = (text) => Object.fromEntries(chmod.run({ text }, "en").map((r) => [r.label.en, r.value]));
 
 test("reads every way to write the same permissions", () => {
-  for (const text of ["755", "0755", "0o755", "rwxr-xr-x", "-rwxr-xr-x", "drwxr-xr-x@", "u=rwx,go=rx", "u=rwx, g=rx, o=rx", "a=rx,u=rwx", "=rx,u=rwx"]) {
+  for (const text of [
+    "755",
+    "0755",
+    "0o755",
+    "rwxr-xr-x",
+    "-rwxr-xr-x",
+    "drwxr-xr-x@",
+    "u=rwx,go=rx",
+    "u=rwx, g=rx, o=rx",
+    "a=rx,u=rwx",
+    "=rx,u=rwx",
+  ]) {
     const out = run(text);
     assert.deepEqual([out.Number, out.Letters, out["For chmod"]], ["755", "rwxr-xr-x", "u=rwx,g=rx,o=rx"], text);
   }
@@ -15,8 +26,15 @@ test("reads every way to write the same permissions", () => {
 });
 
 test("handles setuid, setgid and sticky", () => {
-  for (const [number, letters, clauses] of [["4755", "rwsr-xr-x", "u=rwxs,g=rx,o=rx"], ["2750", "rwxr-s---", "u=rwx,g=rxs,o="], ["1777", "rwxrwxrwt", "u=rwx,g=rwx,o=rwxt"], ["7000", "--S--S--T", "u=s,g=s,o=t"]]) {
-    for (const text of [number, letters, clauses]) assert.deepEqual([run(text).Number, run(text).Letters], [number, letters], text);
+  for (const [number, letters, clauses] of [
+    ["4755", "rwsr-xr-x", "u=rwxs,g=rx,o=rx"],
+    ["2750", "rwxr-s---", "u=rwx,g=rxs,o="],
+    ["1777", "rwxrwxrwt", "u=rwx,g=rwx,o=rwxt"],
+    ["7000", "--S--S--T", "u=s,g=s,o=t"],
+  ]) {
+    for (const text of [number, letters, clauses]) {
+      assert.deepEqual([run(text).Number, run(text).Letters], [number, letters], text);
+    }
   }
   assert.match(run("4755").Meaning, /setuid/);
 });
@@ -38,6 +56,8 @@ test("explains them, also as a umask", () => {
 });
 
 test("rejects anything else", () => {
-  for (const text of ["", "888", "77777", "rwx", "rwxrwxrwz", "755 file", "u:rwx", "xwrxwrxwr"]) assert.throws(() => run(text), /permissions such as/, text);
+  for (const text of ["", "888", "77777", "rwx", "rwxrwxrwz", "755 file", "u:rwx", "xwrxwrxwr"]) {
+    assert.throws(() => run(text), /permissions such as/, text);
+  }
   for (const text of ["+x", "u+rw", "go-w"]) assert.throws(() => run(text), /current permissions/, text);
 });

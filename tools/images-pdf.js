@@ -1,99 +1,262 @@
-import { utf8 } from "./bytes.js";
+import { deflate, readBytes, utf8 } from "./bytes.js";
 import { readExif } from "./exif.js";
 import { fail } from "./fail.js";
 import { sniff } from "./file-type.js";
-import { bytesOf, openImage } from "./image.js";
+import { writeSize, openImage } from "./image.js";
 import { cleaners } from "./photo-clean.js";
 
 const MOST = 100;
+const LARGEST = 300e6;
 const PAPER = { a4: [595.28, 841.89], letter: [612, 792] };
+const POINTS_PER_INCH = 72;
+const MM_PER_INCH = 25.4;
 
-// Size, components and turn of a JPEG, to put it in the PDF as it is. Nothing if the PDF could show it with other colors.
+const isStartOfFrame = (mark) => mark >= 0xc0 && mark <= 0xc2;
+const isExif = (mark, bytes, at) => mark === 0xe1 && bytes[at + 4] === 69;
+
+// Size, components and turn of a JPEG, to put it in the PDF as it is. Nothing if the PDF could show it with other
+// colors.
 export function readJpeg(bytes) {
+  const short = (at) => (bytes[at] << 8) | bytes[at + 1];
   let turn = 1;
-  for (let at = 2; at + 9 < bytes.length && bytes[at] === 0xff;) {
-    const mark = bytes[at + 1], size = (bytes[at + 2] << 8) | bytes[at + 3];
-    if (mark === 0xff) { at++; continue; }
-    if (mark === 0xe1 && bytes[at + 4] === 69) turn = readExif(bytes.subarray(at + 10, at + 2 + size)).turn || turn;
-    if (mark >= 0xc0 && mark <= 0xc2) return bytes[at + 4] === 8 && [1, 3].includes(bytes[at + 9]) ? { height: (bytes[at + 5] << 8) | bytes[at + 6], width: (bytes[at + 7] << 8) | bytes[at + 8], gray: bytes[at + 9] === 1, turn } : null;
+  let at = 2;
+  while (at + 9 < bytes.length && bytes[at] === 0xff) {
+    const mark = bytes[at + 1];
+    if (mark === 0xff) {
+      at++;
+      continue;
+    }
+    const end = at + 2 + short(at + 2);
+    if (isExif(mark, bytes, at)) turn = readExif(bytes.subarray(at + 10, end)).turn || turn;
+    if (isStartOfFrame(mark)) {
+      const [bits, components] = [bytes[at + 4], bytes[at + 9]];
+      if (bits !== 8 || ![1, 3].includes(components)) return null;
+      return { height: short(at + 5), width: short(at + 7), gray: components === 1, turn };
+    }
     if (mark === 0xda) return null;
-    at += 2 + size;
+    at = end;
   }
   return null;
 }
 
 // How each camera turn places the image in a page of 1 × 1.
-const TURNS = [, [1, 0, 0, 1, 0, 0], [-1, 0, 0, 1, 1, 0], [-1, 0, 0, -1, 1, 1], [1, 0, 0, -1, 0, 1], [0, -1, -1, 0, 1, 1], [0, -1, 1, 0, 0, 1], [0, 1, 1, 0, 0, 0], [0, 1, -1, 0, 1, 0]];
-const n = (value) => String(Number(value.toFixed(3)));
+const TURNS = {
+  1: [1, 0, 0, 1, 0, 0],
+  2: [-1, 0, 0, 1, 1, 0],
+  3: [-1, 0, 0, -1, 1, 1],
+  4: [1, 0, 0, -1, 0, 1],
+  5: [0, -1, -1, 0, 1, 1],
+  6: [0, -1, 1, 0, 0, 1],
+  7: [0, 1, 1, 0, 0, 0],
+  8: [0, 1, -1, 0, 1, 0],
+};
 
-// `images` has { width, height, turn, gray, filter, bytes }. `paper` is a size in points, or nothing for pages as large as each image.
+const writeNumber = (value) => String(Number(value.toFixed(3)));
+
+// The size of the page and what draws the image in the middle of it.
+function layOut(image, paper, margin) {
+  const isOnItsSide = image.turn > 4;
+  const width = isOnItsSide ? image.height : image.width;
+  const height = isOnItsSide ? image.width : image.height;
+  // Pages as large as the image use 96 points per inch, like a browser, up to the 200 inches that readers take.
+  const shrink = Math.min(0.75, 14400 / Math.max(width, height));
+  let page = [width * shrink + 2 * margin, height * shrink + 2 * margin];
+  if (paper) page = width > height ? [...paper].reverse() : paper;
+  const scale = Math.min((page[0] - 2 * margin) / width, (page[1] - 2 * margin) / height);
+  const drawn = [width * scale, height * scale];
+  const [a, b, c, d, x, y] = TURNS[image.turn] || TURNS[1];
+  const place = [
+    a * drawn[0],
+    b * drawn[1],
+    c * drawn[0],
+    d * drawn[1],
+    x * drawn[0] + (page[0] - drawn[0]) / 2,
+    y * drawn[1] + (page[1] - drawn[1]) / 2,
+  ];
+  return { page, draw: `q ${place.map(writeNumber).join(" ")} cm /I Do Q` };
+}
+
+function writeImage({ width, height, gray, filter, bytes }) {
+  const columns = `/DecodeParms << /Predictor 15 /Colors 3 /Columns ${width} >>`;
+  const head = [
+    "<< /Type /XObject /Subtype /Image",
+    `/Width ${width} /Height ${height}`,
+    `/ColorSpace /Device${gray ? "Gray" : "RGB"} /BitsPerComponent 8`,
+    `/Filter /${filter}`,
+    ...(filter === "FlateDecode" ? [columns] : []),
+    `/Length ${bytes.length} >>`,
+  ];
+  return [`${head.join(" ")}\nstream\n`, bytes, "\nendstream"];
+}
+
+// `images` has { width, height, turn, gray, filter, bytes }. `paper` is a size in points, or nothing for pages as large
+// as each image.
 export function pdf(images, { paper, margin = 0 }) {
-  const parts = [], places = [];
+  const parts = [];
+  const places = []; // Where each object starts.
   let size = 0;
-  const add = (...pieces) => { for (const piece of pieces) { const bytes = typeof piece === "string" ? utf8(piece) : piece; parts.push(bytes); size += bytes.length; } };
-  const object = (id, ...pieces) => { places[id] = size; add(`${id} 0 obj\n`, ...pieces, "\nendobj\n"); };
+  const add = (...pieces) => {
+    for (const piece of pieces) {
+      const bytes = typeof piece === "string" ? utf8(piece) : piece;
+      parts.push(bytes);
+      size += bytes.length;
+    }
+  };
+  const addObject = (...pieces) => {
+    places.push(size);
+    add(`${places.length} 0 obj\n`, ...pieces, "\nendobj\n");
+  };
+
   add("%PDF-1.4\n%", Uint8Array.of(226, 227, 207, 211), "\n");
-  object(1, "<< /Type /Catalog /Pages 2 0 R >>");
-  object(2, `<< /Type /Pages /Count ${images.length} /Kids [${images.map((_, i) => `${3 + i * 3} 0 R`).join(" ")}] >>`);
-  images.forEach((image, i) => {
-    const id = 3 + i * 3, turned = image.turn > 4, wide = turned ? image.height : image.width, tall = turned ? image.width : image.height;
-    // Pages as large as the image use 96 points per inch, like a browser, up to the 200 inches that readers take.
-    const shrink = Math.min(0.75, 14400 / Math.max(wide, tall));
-    const [w, h] = !paper ? [wide * shrink + 2 * margin, tall * shrink + 2 * margin] : wide > tall ? [paper[1], paper[0]] : paper;
-    const scale = Math.min((w - 2 * margin) / wide, (h - 2 * margin) / tall), iw = wide * scale, ih = tall * scale;
-    const [a, b, c, d, e, f] = TURNS[image.turn] || TURNS[1], x = (w - iw) / 2, y = (h - ih) / 2;
-    const draw = `q ${[a * iw, b * ih, c * iw, d * ih, e * iw + x, f * ih + y].map(n).join(" ")} cm /I Do Q`;
-    object(id, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${n(w)} ${n(h)}] /Resources << /XObject << /I ${id + 2} 0 R >> >> /Contents ${id + 1} 0 R >>`);
-    object(id + 1, `<< /Length ${draw.length} >>\nstream\n${draw}\nendstream`);
-    object(id + 2, `<< /Type /XObject /Subtype /Image /Width ${image.width} /Height ${image.height} /ColorSpace /Device${image.gray ? "Gray" : "RGB"} /BitsPerComponent 8 /Filter /${image.filter} ${image.filter === "FlateDecode" ? `/DecodeParms << /Predictor 15 /Colors 3 /Columns ${image.width} >> ` : ""}/Length ${image.bytes.length} >>\nstream\n`, image.bytes, "\nendstream");
-  });
+  addObject("<< /Type /Catalog /Pages 2 0 R >>");
+  // Each image takes three objects: the page, what it draws and the image.
+  const kids = images.map((_, i) => `${3 + i * 3} 0 R`);
+  addObject(`<< /Type /Pages /Count ${images.length} /Kids [${kids.join(" ")}] >>`);
+  for (const image of images) {
+    const id = places.length + 1;
+    const { page, draw } = layOut(image, paper, margin);
+    const box = `/MediaBox [0 0 ${page.map(writeNumber).join(" ")}]`;
+    const content = `/Resources << /XObject << /I ${id + 2} 0 R >> >> /Contents ${id + 1} 0 R`;
+    addObject(`<< /Type /Page /Parent 2 0 R ${box} ${content} >>`);
+    addObject(`<< /Length ${draw.length} >>\nstream\n${draw}\nendstream`);
+    addObject(...writeImage(image));
+  }
+
   const start = size;
-  add(`xref\n0 ${places.length}\n0000000000 65535 f \n${places.slice(1).map((at) => `${String(at).padStart(10, "0")} 00000 n \n`).join("")}trailer\n<< /Size ${places.length} /Root 1 0 R >>\nstartxref\n${start}\n%%EOF\n`);
+  const count = places.length + 1;
+  const table = places.map((place) => `${String(place).padStart(10, "0")} 00000 n \n`);
+  add(`xref\n0 ${count}\n0000000000 65535 f \n${table.join("")}`);
+  add(`trailer\n<< /Size ${count} /Root 1 0 R >>\nstartxref\n${start}\n%%EOF\n`);
   return new Blob(parts, { type: "application/pdf" });
 }
 
-async function prepare(file) {
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  if (sniff(bytes) === "image/jpeg") {
-    const known = readJpeg(bytes);
-    // The photo goes in without its location or other hidden data.
-    if (known) try { return { ...known, filter: "DCTDecode", bytes: new Uint8Array(await new Blob(cleaners["image/jpeg"](bytes).parts).arrayBuffer()) }; } catch { /* The browser may still open it. */ }
+// A photo as it is, without its location or other hidden data. Undefined if it has to be drawn.
+async function keepJpeg(bytes) {
+  const known = sniff(bytes) === "image/jpeg" && readJpeg(bytes);
+  if (!known) return;
+  try {
+    const { parts } = cleaners["image/jpeg"](bytes);
+    return { ...known, filter: "DCTDecode", bytes: await readBytes(new Blob(parts)) };
+  } catch {
+    // The browser may still open it.
   }
-  const image = await openImage(file), { width, height } = image, { data } = (await image.draw(width, height, "#fff")).getContext("2d").getImageData(0, 0, width, height), line = width * 3 + 1, rows = new Uint8Array(line * height);
-  // Each row holds how it changes from the one above (2), which takes less.
-  for (let y = 0, i = 0; y < height; y++) {
-    rows[y * line] = 2;
-    for (let x = 0, at = y * line + 1; x < width; x++, i += 4) for (let k = 0; k < 3; k++) rows[at++] = data[i + k] - (y ? data[i + k - width * 4] : 0);
-  }
-  return { width, height, turn: 1, filter: "FlateDecode", bytes: new Uint8Array(await new Response(new Blob([rows]).stream().pipeThrough(new CompressionStream("deflate"))).arrayBuffer()) };
 }
 
-let turn = 0;
+// The colors of the points, without transparency. Each row holds how it changes from the one above, which takes less.
+function packRows(data, width, height) {
+  const UP = 2;
+  const length = width * 3 + 1;
+  const rows = new Uint8Array(length * height);
+  for (let y = 0; y < height; y++) {
+    rows[y * length] = UP;
+    for (let x = 0; x < width; x++) {
+      const from = (y * width + x) * 4;
+      const to = y * length + 1 + x * 3;
+      for (let part = 0; part < 3; part++) {
+        const above = y ? data[from + part - width * 4] : 0;
+        rows[to + part] = data[from + part] - above;
+      }
+    }
+  }
+  return rows;
+}
+
+async function prepare(file) {
+  const photo = await keepJpeg(await readBytes(file));
+  if (photo) return photo;
+  const image = await openImage(file);
+  const { width, height } = image;
+  const canvas = await image.draw(width, height, "#fff");
+  const { data } = canvas.getContext("2d").getImageData(0, 0, width, height);
+  const bytes = await deflate(packRows(data, width, height));
+  return { width, height, turn: 1, filter: "FlateDecode", bytes };
+}
+
+function sortFiles(files, order, lang) {
+  if (order === "name") return [...files].sort((a, b) => a.name.localeCompare(b.name, lang, { numeric: true }));
+  if (order === "date") return [...files].sort((a, b) => a.lastModified - b.lastModified);
+  return files;
+}
+
+let lastRun = 0;
+
 export default {
   name: { en: "Images to PDF", es: "Imágenes a PDF" },
-  about: { en: "Put photos, scans or screenshots in one PDF, a page for each, without losing quality", es: "Junta fotos, escaneos o capturas en un PDF, una por página, sin perder calidad" },
+  about: {
+    en: "Put photos, scans or screenshots in one PDF, a page for each, without losing quality",
+    es: "Junta fotos, escaneos o capturas en un PDF, una por página, sin perder calidad",
+  },
   category: "images",
   fields: [
-    { id: "files", type: "file", multiple: true, accept: "image/*", label: { en: "Images (they stay on your device)", es: "Imágenes (no salen de tu dispositivo)" } },
-    { id: "order", type: "select", label: { en: "Order of the pages", es: "Orden de las páginas" }, options: { name: { en: "By name", es: "Por nombre" }, date: { en: "By date, the oldest first", es: "Por fecha, la más antigua primero" }, given: { en: "As they were chosen", es: "Como se eligieron" } } },
-    { id: "paper", type: "select", label: { en: "Page", es: "Página" }, options: { a4: { en: "A4", es: "A4" }, letter: { en: "Letter", es: "Carta" }, image: { en: "As large as each image", es: "Del tamaño de cada imagen" } } },
-    { id: "margin", type: "number", label: { en: "Margin, in millimeters", es: "Margen, en milímetros" }, value: "0", min: 0, max: 50 },
+    {
+      id: "files",
+      type: "file",
+      multiple: true,
+      accept: "image/*",
+      label: {
+        en: "Images (they stay on your device)",
+        es: "Imágenes (no salen de tu dispositivo)",
+      },
+    },
+    {
+      id: "order",
+      type: "select",
+      label: { en: "Order of the pages", es: "Orden de las páginas" },
+      options: {
+        name: { en: "By name", es: "Por nombre" },
+        date: { en: "By date, the oldest first", es: "Por fecha, la más antigua primero" },
+        given: { en: "As they were chosen", es: "Como se eligieron" },
+      },
+    },
+    {
+      id: "paper",
+      type: "select",
+      label: { en: "Page", es: "Página" },
+      options: {
+        a4: { en: "A4", es: "A4" },
+        letter: { en: "Letter", es: "Carta" },
+        image: { en: "As large as each image", es: "Del tamaño de cada imagen" },
+      },
+    },
+    {
+      id: "margin",
+      type: "number",
+      label: { en: "Margin, in millimeters", es: "Margen, en milímetros" },
+      value: "0",
+      min: 0,
+      max: 50,
+    },
   ],
+
   async run({ files, order, paper, margin }, lang) {
-    const mine = ++turn;
+    lastRun++;
+    const thisRun = lastRun;
     if (!files?.length) throw fail("Choose an image.", "Elige una imagen.");
     if (files.length > MOST) throw fail(`Choose up to ${MOST} images.`, `Elige hasta ${MOST} imágenes.`);
-    if (!(margin !== "" && margin >= 0 && margin <= 50)) throw fail("The margin goes from 0 to 50 millimeters.", "El margen va de 0 a 50 milímetros.");
-    if (files.reduce((sum, file) => sum + file.size, 0) > 300e6) throw fail("All the images together can take up to 300 MB.", "Todas las imágenes juntas pueden ocupar hasta 300 MB.");
-    const sorted = [...files];
-    if (order === "name") sorted.sort((a, b) => a.name.localeCompare(b.name, lang, { numeric: true }));
-    if (order === "date") sorted.sort((a, b) => a.lastModified - b.lastModified);
+    if (!(margin !== "" && margin >= 0 && margin <= 50)) {
+      throw fail("The margin goes from 0 to 50 millimeters.", "El margen va de 0 a 50 milímetros.");
+    }
+    if (files.reduce((sum, file) => sum + file.size, 0) > LARGEST) {
+      throw fail(
+        "All the images together can take up to 300 MB.",
+        "Todas las imágenes juntas pueden ocupar hasta 300 MB.",
+      );
+    }
+    const sorted = sortFiles([...files], order, lang);
     const images = [];
     for (const file of sorted) {
       images.push(await prepare(file));
-      if (mine !== turn) throw new Error("Replaced by a newer run");
+      if (thisRun !== lastRun) throw new Error("Replaced by a newer run");
     }
-    const blob = pdf(images, { paper: PAPER[paper], margin: margin * 72 / 25.4 });
-    return [{ label: { en: "PDF", es: "PDF" }, value: `${sorted.map((file, i) => `${i + 1}. ${file.name}`).join("\n")}\n\n${bytesOf(blob.size, lang)}`, blob, file: "images.pdf" }];
+    const blob = pdf(images, { paper: PAPER[paper], margin: (margin * POINTS_PER_INCH) / MM_PER_INCH });
+    const pages = sorted.map((file, i) => `${i + 1}. ${file.name}`);
+    return [
+      {
+        label: { en: "PDF", es: "PDF" },
+        value: `${pages.join("\n")}\n\n${writeSize(blob.size, lang)}`,
+        blob,
+        file: "images.pdf",
+      },
+    ];
   },
 };

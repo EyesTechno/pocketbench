@@ -22,9 +22,11 @@ test("tells which levels pass", () => {
 
 test("suggests a color that passes", () => {
   assert.equal(run("#777", "#fff")[2], "#767676");
-  for (const back of ["#fff", "#000", "#777", "#f00", "#00f", "#0f0"]) for (const text of ["#888", "#f80"]) {
-    const fix = run(text, back)[2];
-    if (fix) assert.ok(parseFloat(run(fix, back)[0]) >= 4.5, `${fix} on ${back}`);
+  for (const back of ["#fff", "#000", "#777", "#f00", "#00f", "#0f0"]) {
+    for (const text of ["#888", "#f80"]) {
+      const fix = run(text, back)[2];
+      if (fix) assert.ok(parseFloat(run(fix, back)[0]) >= 4.5, `${fix} on ${back}`);
+    }
   }
   assert.equal(run("#000", "#fff").length, 2);
 });

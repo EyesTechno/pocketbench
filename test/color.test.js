@@ -12,7 +12,21 @@ test("converts known colors", () => {
 });
 
 test("reads every form", () => {
-  for (const text of ["#663399", "#639", "639", "rgb(102, 51, 153)", "RGB(102 51 153)", "rgb(40% 20% 60%)", "hsl(270 50% 40%)", "hsl(270deg, 50%, 40%)", "hsl(-90 50 40)", "hsl(.75turn 50% 40%)", "hsla(270, 50%, 40%, 1)"]) assert.equal(run(text)[0], "#663399", text);
+  for (const text of [
+    "#663399",
+    "#639",
+    "639",
+    "rgb(102, 51, 153)",
+    "RGB(102 51 153)",
+    "rgb(40% 20% 60%)",
+    "hsl(270 50% 40%)",
+    "hsl(270deg, 50%, 40%)",
+    "hsl(-90 50 40)",
+    "hsl(.75turn 50% 40%)",
+    "hsla(270, 50%, 40%, 1)",
+  ]) {
+    assert.equal(run(text)[0], "#663399", text);
+  }
   assert.equal(run("oklch(62.8% 0.2577 29.23)")[0], "#ff0000");
   assert.equal(run("rgb(300 -5 0)")[0], "#ff0000");
   assert.equal(run("rgb(none 0 0)")[0], "#000000");
@@ -26,7 +40,8 @@ test("keeps the transparency", () => {
 
 test("every hex color survives the round trip", () => {
   for (let n = 0; n < 0xffffff; n += 7919) {
-    const hex = `#${n.toString(16).padStart(6, "0")}`, [, rgb, hsl, oklch] = run(hex);
+    const hex = `#${n.toString(16).padStart(6, "0")}`;
+    const [, rgb, hsl, oklch] = run(hex);
     for (const text of [rgb, oklch]) assert.equal(run(text)[0], hex, text);
     assert.match(hsl, /^hsl\(/);
   }
@@ -38,5 +53,17 @@ test("says when sRGB cannot show the color", () => {
 });
 
 test("rejects what is not a color", () => {
-  for (const text of ["#12", "#12345", "red-ish", "rgb(1 2)", "rgb(1,2,3,4,5)", "rgb(1 2 3 / 4 / 5)", "rgb(a b c)", "hsl(50% 50% 50%)", "rgb(1 2 3"]) assert.throws(() => run(text), /is not a color/, text);
+  for (const text of [
+    "#12",
+    "#12345",
+    "red-ish",
+    "rgb(1 2)",
+    "rgb(1,2,3,4,5)",
+    "rgb(1 2 3 / 4 / 5)",
+    "rgb(a b c)",
+    "hsl(50% 50% 50%)",
+    "rgb(1 2 3",
+  ]) {
+    assert.throws(() => run(text), /is not a color/, text);
+  }
 });

@@ -5,25 +5,51 @@ import { dni } from "./spanish-ids.js";
 
 export default {
   name: { en: "Test people", es: "Personas de prueba" },
-  about: { en: "Whole made-up people, with a name, email, date of birth and address that go together, only to test software: a DNI can match a real one by chance", es: "Personas inventadas completas, con nombre, correo, fecha de nacimiento y dirección que encajan, solo para probar programas: algún DNI puede coincidir por azar con uno real" },
+  about: {
+    en:
+      "Whole made-up people, with a name, email, date of birth and address that go together, only to test " +
+      "software: a DNI can match a real one by chance",
+    es:
+      "Personas inventadas completas, con nombre, correo, fecha de nacimiento y dirección que encajan, solo " +
+      "para probar programas: algún DNI puede coincidir por azar con uno real",
+  },
   category: "generate",
   again: true,
   file: ({ format }) => `people.${format}`,
-  fields: [LANGUAGE, { id: "format", type: "select", label: { en: "Format", es: "Formato" }, options: RECORDS }, howMany(1000)],
+  fields: [
+    LANGUAGE,
+    {
+      id: "format",
+      type: "select",
+      label: { en: "Format", es: "Formato" },
+      options: RECORDS,
+    },
+    howMany(1000),
+  ],
+
   run({ language, format, count }, lang) {
-    const id = languageOf(language, lang), total = amount(count, 1000), now = new Date();
+    const id = languageOf(language, lang);
+    const total = amount(count, 1000);
+    const now = new Date();
     // From 18 to 80 years old.
-    const newest = Date.UTC(now.getUTCFullYear() - 18, now.getUTCMonth(), now.getUTCDate()), days = Math.floor(62 * 365.25);
+    const newest = Date.UTC(now.getUTCFullYear() - 18, now.getUTCMonth(), now.getUTCDate());
+    const days = Math.floor(62 * 365.25);
     const names = distinct(total, () => Object.values(person(id)).join("|")).map((name) => name.split("|"));
-    const used = new Set(), numbers = distinct(total, id === "es" ? dni : () => phone("us", "e164"));
+    const used = new Set();
+    const numbers = distinct(total, id === "es" ? dni : () => phone("us", "e164"));
     const rows = names.map(([first, last], i) => {
       let user;
       for (let again = 0; !user || used.has(user); again++) user = username({ first, last }, again);
       used.add(user);
       return {
-        first_name: first, last_name: last, username: user, email: `${user}@${pick(DOMAINS)}`, birth_date: new Date(newest - below(days) * 86400000).toISOString().slice(0, 10),
+        first_name: first,
+        last_name: last,
+        username: user,
+        email: `${user}@${pick(DOMAINS)}`,
+        birth_date: new Date(newest - below(days) * 86400000).toISOString().slice(0, 10),
         // Spain keeps no phone numbers for fiction, and the United States has nothing like the DNI with a check letter.
-        ...(id === "es" ? { dni: numbers[i] } : { phone: numbers[i] }), ...address(id),
+        ...(id === "es" ? { dni: numbers[i] } : { phone: numbers[i] }),
+        ...address(id),
       };
     });
     return format === "csv" ? toCsv(rows) : toJson(rows);

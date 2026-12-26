@@ -1,49 +1,103 @@
 import { fail } from "./fail.js";
 
 const DAY = 864e5;
-const read = (text) => {
-  const t = /^\d{4}-\d\d-\d\d$/.test(text) ? Date.parse(text) : NaN;
+
+function read(text) {
+  const time = /^\d{4}-\d\d-\d\d$/.test(text) ? Date.parse(text) : NaN;
   // Date.parse turns 31 February into March in some engines.
-  if (Number.isNaN(t) || new Date(t).toISOString().slice(0, 10) !== text) throw fail("Choose two dates.", "Elige dos fechas.");
-  return t;
-};
+  if (Number.isNaN(time) || new Date(time).toISOString().slice(0, 10) !== text) {
+    throw fail("Choose two dates.", "Elige dos fechas.");
+  }
+  return time;
+}
+
+// The whole months from one date to a later one.
+function monthsBetween(from, to) {
+  const start = new Date(from);
+  const end = new Date(to);
+  const years = end.getUTCFullYear() - start.getUTCFullYear();
+  const months = years * 12 + end.getUTCMonth() - start.getUTCMonth();
+  return end.getUTCDate() < start.getUTCDate() ? months - 1 : months;
+}
+
 // The same day some months later, or the last day of a shorter month.
-const addMonths = (t, months) => {
-  const d = new Date(t), y = d.getUTCFullYear(), m = d.getUTCMonth() + months;
-  const at = new Date(0);
-  at.setUTCFullYear(y, m + 1, 0);
-  at.setUTCDate(Math.min(d.getUTCDate(), at.getUTCDate()));
-  return at.getTime();
-};
-const weekdays = (from, days) => {
+function addMonths(time, months) {
+  const start = new Date(time);
+  const end = new Date(0);
+  end.setUTCFullYear(start.getUTCFullYear(), start.getUTCMonth() + months + 1, 0);
+  end.setUTCDate(Math.min(start.getUTCDate(), end.getUTCDate()));
+  return end.getTime();
+}
+
+// How many of these days are not in a weekend.
+function countWeekdays(from, days) {
+  const first = new Date(from).getUTCDay();
   let count = Math.floor(days / 7) * 5;
-  for (let i = 0, d = new Date(from).getUTCDay(); i < days % 7; i++) if ((d + i) % 7 % 6) count++;
+  for (let i = 0; i < days % 7; i++) {
+    const day = (first + i) % 7;
+    if (day !== 0 && day !== 6) count++;
+  }
   return count;
-};
+}
+
+// { year: 1, day: 3 } as "1 year, 3 days".
+function describe(amounts, lang) {
+  const write = ([unit, amount]) =>
+    new Intl.NumberFormat(lang, { style: "unit", unit, unitDisplay: "long" }).format(amount);
+  const present = Object.entries(amounts).filter(([, amount]) => amount);
+  return present.map(write).join(", ") || "0";
+}
 
 export default {
   name: { en: "Days between dates", es: "Días entre fechas" },
-  about: { en: "Count the days, weeks, months and weekdays between two dates", es: "Cuenta los días, semanas, meses y días laborables entre dos fechas" },
+  about: {
+    en: "Count the days, weeks, months and weekdays between two dates",
+    es: "Cuenta los días, semanas, meses y días laborables entre dos fechas",
+  },
   category: "time",
   fields: [
-    { id: "from", type: "date", label: { en: "From", es: "Desde" }, example: "2026-01-31", max: "9999-12-31" },
-    { id: "to", type: "date", label: { en: "To", es: "Hasta" }, example: "2026-12-25", max: "9999-12-31" },
-    { id: "last", type: "checkbox", label: { en: "Count the last day too", es: "Contar también el último día" } },
+    {
+      id: "from",
+      type: "date",
+      label: { en: "From", es: "Desde" },
+      example: "2026-01-31",
+      max: "9999-12-31",
+    },
+    {
+      id: "to",
+      type: "date",
+      label: { en: "To", es: "Hasta" },
+      example: "2026-12-25",
+      max: "9999-12-31",
+    },
+    {
+      id: "last",
+      type: "checkbox",
+      label: { en: "Count the last day too", es: "Contar también el último día" },
+    },
   ],
+
   run({ from, to, last }, lang = "en") {
-    let a = read(from), b = read(to);
-    const sign = b < a ? "-" : "";
-    if (sign) [a, b] = [b, a];
-    if (last) b += DAY;
-    const days = Math.round((b - a) / DAY), x = new Date(a), y = new Date(b);
-    const months = (y.getUTCFullYear() - x.getUTCFullYear()) * 12 + y.getUTCMonth() - x.getUTCMonth() - (y.getUTCDate() < x.getUTCDate() ? 1 : 0);
-    const parts = { year: Math.floor(months / 12), month: months % 12, day: Math.round((b - addMonths(a, months)) / DAY) };
-    const words = (o) => Object.entries(o).filter(([, n]) => n).map(([unit, n]) => new Intl.NumberFormat(lang, { style: "unit", unit, unitDisplay: "long" }).format(n)).join(", ") || "0";
+    const times = [read(from), read(to)];
+    const sign = times[1] < times[0] ? "-" : "";
+    const start = Math.min(...times);
+    const end = Math.max(...times) + (last ? DAY : 0);
+    const days = Math.round((end - start) / DAY);
+    const months = monthsBetween(start, end);
+    const inMonths = {
+      year: Math.floor(months / 12),
+      month: months % 12,
+      day: Math.round((end - addMonths(start, months)) / DAY),
+    };
+    const inWeeks = { week: Math.floor(days / 7), day: days % 7 };
     return [
       { label: { en: "Days", es: "Días" }, value: sign + days },
-      { label: { en: "Years, months and days", es: "Años, meses y días" }, value: sign + words(parts) },
-      { label: { en: "Weeks and days", es: "Semanas y días" }, value: sign + words({ week: Math.floor(days / 7), day: days % 7 }) },
-      { label: { en: "Weekdays, Monday to Friday", es: "Días de lunes a viernes" }, value: sign + weekdays(a, days) },
+      { label: { en: "Years, months and days", es: "Años, meses y días" }, value: sign + describe(inMonths, lang) },
+      { label: { en: "Weeks and days", es: "Semanas y días" }, value: sign + describe(inWeeks, lang) },
+      {
+        label: { en: "Weekdays, Monday to Friday", es: "Días de lunes a viernes" },
+        value: sign + countWeekdays(start, days),
+      },
     ];
   },
 };

@@ -24,5 +24,7 @@ test("knows when the clocks change", () => {
 });
 
 test("rejects a missing date", () => {
-  for (const when of ["", "2026-13-01T00:00", "1950-01-01T00:00"]) assert.throws(() => run(when, "UTC", "UTC"), /Choose a date/);
+  for (const when of ["", "2026-13-01T00:00", "1950-01-01T00:00"]) {
+    assert.throws(() => run(when, "UTC", "UTC"), /Choose a date/);
+  }
 });

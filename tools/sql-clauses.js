@@ -14,12 +14,41 @@ export const WORDS = new Set(
 );
 
 const CLAUSES = [
-  "select", "from", "where", "group by", "having", "order by", "limit", "offset", "fetch first", "fetch next",
-  "window", "partition by", "qualify", "for update", "for share",
-  "with", "with recursive",
-  "union", "union all", "intersect", "intersect all", "except", "except all", "minus",
-  "insert into", "values", "on conflict", "on duplicate key update", "returning",
-  "update", "set", "delete from", "merge into", "when matched", "when not matched",
+  "select",
+  "from",
+  "where",
+  "group by",
+  "having",
+  "order by",
+  "limit",
+  "offset",
+  "fetch first",
+  "fetch next",
+  "window",
+  "partition by",
+  "qualify",
+  "for update",
+  "for share",
+  "with",
+  "with recursive",
+  "union",
+  "union all",
+  "intersect",
+  "intersect all",
+  "except",
+  "except all",
+  "minus",
+  "insert into",
+  "values",
+  "on conflict",
+  "on duplicate key update",
+  "returning",
+  "update",
+  "set",
+  "delete from",
+  "merge into",
+  "when matched",
+  "when not matched",
 ]
   .map((name) => name.split(" "))
   // The longest first, so that UNION ALL is not taken for UNION.
@@ -31,8 +60,18 @@ const LONGEST_JOIN = 4;
 
 // Clauses with a list. When it has several things, each one goes on its own line.
 const LISTS = new Set([
-  "select", "from", "group by", "order by", "partition by", "window", "values", "set", "returning", "with",
-  "with recursive", "on duplicate key update",
+  "select",
+  "from",
+  "group by",
+  "order by",
+  "partition by",
+  "window",
+  "values",
+  "set",
+  "returning",
+  "with",
+  "with recursive",
+  "on duplicate key update",
 ]);
 
 // What makes a parenthesis a query of its own, and not a list or a condition.
@@ -56,7 +95,8 @@ function isOtherThing(name, items, at) {
   switch (name) {
     case "from": // a IS DISTINCT FROM b
       return before?.low === "distinct" && /^(is|not)$/.test(items[at - 2]?.low);
-    case "with": { // TIMESTAMP WITH TIME ZONE, and not WITH a AS (...) or WITH a (b) AS (...)
+    case "with": {
+      // TIMESTAMP WITH TIME ZONE, and not WITH a AS (...) or WITH a (b) AS (...)
       const named = items[at + 2]?.low === "as";
       const namedWithColumns = after?.kind !== "mark" && items[at + 3]?.low === "as";
       return !named && !namedWithColumns;

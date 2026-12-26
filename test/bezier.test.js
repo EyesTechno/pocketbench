@@ -6,7 +6,14 @@ const run = (text) => bezier.run({ text }).map((r) => r.value);
 
 test("reads numbers and keywords", () => {
   assert.equal(run("ease")[0], "cubic-bezier(0.25, 0.1, 0.25, 1)");
-  for (const text of ["cubic-bezier(.34, 1.56, .64, 1)", ".34,1.56,.64,1", "0.34 1.56 0.64 1", "CUBIC-BEZIER(0.34,1.56,0.64,1);"]) assert.equal(run(text)[0], "cubic-bezier(0.34, 1.56, 0.64, 1)");
+  for (const text of [
+    "cubic-bezier(.34, 1.56, .64, 1)",
+    ".34,1.56,.64,1",
+    "0.34 1.56 0.64 1",
+    "CUBIC-BEZIER(0.34,1.56,0.64,1);",
+  ]) {
+    assert.equal(run(text)[0], "cubic-bezier(0.34, 1.56, 0.64, 1)");
+  }
 });
 
 test("follows the curve", () => {
@@ -18,6 +25,8 @@ test("follows the curve", () => {
 });
 
 test("rejects anything else", () => {
-  for (const text of ["bounce", "1, 2, 3", "0,0,1,1,1", "0,,1,1", "cubic-bezier(0,0,1", "constructor"]) assert.throws(() => run(text), /four numbers/, text);
+  for (const text of ["bounce", "1, 2, 3", "0,0,1,1,1", "0,,1,1", "cubic-bezier(0,0,1", "constructor"]) {
+    assert.throws(() => run(text), /four numbers/, text);
+  }
   assert.throws(() => run("-0.1, 0, 1, 1"), /between 0 and 1/);
 });

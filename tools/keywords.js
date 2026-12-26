@@ -23,9 +23,13 @@ export default {
   dataUrl: "uri base64 decode decoder decodificar png jpg jpeg gif svg pdf picture photo foto convert convertir",
   dates: "date difference calculator diferencia calculadora",
   diff: "difference changes patch compare diferencias",
-  documents: "unbinary docx xlsx pptx odt ods doc xls rtf epub sqlite database base de datos diff difference changes versions contract contrato versiones diferencias cambios",
+  documents:
+    "unbinary docx xlsx pptx odt ods doc xls rtf epub sqlite database base de datos diff difference changes " +
+    "versions contract contrato versiones diferencias cambios",
   duration: "interval seconds hours segundos",
-  emails: "fake mock dummy mail e-mail email address user login nickname correos electrónicos correo electrónico falsos nombres de usuario",
+  emails:
+    "fake mock dummy mail e-mail email address user login nickname correos electrónicos correo electrónico " +
+    "falsos nombres de usuario",
   entities: "escape unescape encode decode html ampersand",
   env: "dotenv environment variables entorno",
   escapes: "quote unescape string shell bash comillas",
@@ -38,10 +42,18 @@ export default {
   httpStatus: "response error codes 500 301",
   iban: "bank account number fake mock ccc cuenta bancaria número banco falso",
   idDate: "snowflake objectid ksuid ulid timestamp",
-  imageBase64: "png jpg jpeg gif svg webp pdf picture photo foto embed inline incrustar encode encoder codificar convert convertir data uri",
-  imageColors: "picker eyedropper cuentagotas pick dominant extract extraer colour colours hex pixel paleta de una un from an a picture foto sacar",
-  imageConvert: "to a jpg jpeg svg gif heic avif picture photo foto image imagen shrink reduce reducir tamaño size peso weight optimize optimizar tinypng resizer converter compressor scale cambiar achicar",
-  imagesPdf: "jpg jpeg png webp image imagen picture photo foto to a convert convertir join merge unir juntar combine scan document documento escanear",
+  imageBase64:
+    "png jpg jpeg gif svg webp pdf picture photo foto embed inline incrustar encode encoder codificar " +
+    "convert convertir data uri",
+  imageColors:
+    "picker eyedropper cuentagotas pick dominant extract extraer colour colours hex pixel paleta de una un " +
+    "from an a picture foto sacar",
+  imageConvert:
+    "to a jpg jpeg svg gif heic avif picture photo foto image imagen shrink reduce reducir tamaño size peso " +
+    "weight optimize optimizar tinypng resizer converter compressor scale cambiar achicar",
+  imagesPdf:
+    "jpg jpeg png webp image imagen picture photo foto to a convert convertir join merge unir juntar combine " +
+    "scan document documento escanear",
   ipRanges: "cidr merge aggregate firewall",
   ipv6: "ip address subnet",
   json: "pretty print beautify minify validate lint validar embellecer",
@@ -62,12 +74,18 @@ export default {
   numberBases: "binary octal hex decimal radix convert",
   passphrase: "diceware password words xkcd memorable wordlist contraseña clave",
   password: "generator strong secure generador",
-  people: "fake mock dummy faker user person profile customer identity persona usuarios perfil clientes falsas datos de prueba",
+  people:
+    "fake mock dummy faker user person profile customer identity persona usuarios perfil clientes falsas " +
+    "datos de prueba",
   phones: "fake mock dummy telephone mobile cell 555 teléfono móvil número falsos",
-  photoData: "exif gps xmp iptc geolocation geotag image imagen imágenes picture pictures photos fotos location privacy privacidad delete strip clean scrub viewer view read ver leer borrar eliminar limpiar quitar remove from an my de una la mi",
+  photoData:
+    "exif gps xmp iptc geolocation geotag image imagen imágenes picture pictures photos fotos location " +
+    "privacy privacidad delete strip clean scrub viewer view read ver leer borrar eliminar limpiar quitar " +
+    "remove from an my de una la mi",
   pkce: "oauth code verifier challenge",
   qr: "generator maker create generate generador generar hacer crear wifi vcard link url para un una de",
-  qrRead: "scanner scan reader decode decoder escanear lector descifrar qr from image imagen screenshot de una un desde",
+  qrRead:
+    "scanner scan reader decode decoder escanear lector descifrar qr from image imagen screenshot de una un desde",
   randomBytes: "secret api key token generator secreto",
   randomDates: "fake mock dummy birthday birth date of time aleatorias fecha nacimiento cumpleaños",
   ratio: "16:9 resize width height proportion",
@@ -82,7 +100,8 @@ export default {
   sql: "query consulta pretty print beautify beautifier minify embellecer mysql postgres postgresql sqlite oracle",
   sshKey: "rsa ed25519 id_rsa authorized_keys fingerprint",
   svg: "data uri icon background image inline",
-  testCards: "fake mock credit debit card visa mastercard amex stripe payment cvv cvc tarjeta crédito débito pago falsas",
+  testCards:
+    "fake mock credit debit card visa mastercard amex stripe payment cvv cvc tarjeta crédito débito pago falsas",
   timestamp: "epoch posix unix time milliseconds época",
   timezones: "utc gmt convert world clock timezone meeting",
   toml: "cargo pyproject config",
