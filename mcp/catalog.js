@@ -6,6 +6,7 @@ export const LEFT_OUT = {
   bezier: "its point is to watch the movement",
   fileHash: "it needs a file, and this server reads none",
   imageBase64: "it needs a file, and this server reads none",
+  imageConvert: "it needs a file, and a browser to open it",
   lorem: "a client writes filler text on its own",
   svg: "it needs a browser to check the image and show it",
 };

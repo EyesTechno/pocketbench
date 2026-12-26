@@ -5,6 +5,7 @@ export default [
   ["yaml", "toml", "xml", "json", "env"],
   ["base64", "hex", "dataUrl"],
   ["imageBase64", "dataUrl", "svg"],
+  ["imageConvert", "imageBase64", "ratio"],
   ["url", "urlEncode"],
   ["entities", "escapes"],
   ["certificate", "jwk", "sshKey"],

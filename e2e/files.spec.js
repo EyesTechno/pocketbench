@@ -49,3 +49,40 @@ test("nothing inside an SVG runs", async ({ page }) => {
   await expect(page).toHaveTitle("Base64 to image or file | Pocketbench");
   expect(asked).toEqual([]);
 });
+
+// Draws an image in the page and gives its file.
+const drawn = (page, type, width, height, code = "") => page.evaluate(async ([type, width, height, code]) => {
+  const canvas = Object.assign(document.createElement("canvas"), { width, height }), c = canvas.getContext("2d");
+  c.fillStyle = "#c03010"; c.fillRect(0, 0, width / 2, height);
+  new Function("c", "width", "height", code)(c, width, height);
+  const blob = await new Promise((done) => canvas.toBlob(done, type, 0.95));
+  return Array.from(new Uint8Array(await blob.arrayBuffer()));
+}, [type, width, height, code]).then((bytes) => Buffer.from(bytes));
+const save = async (page, name) => { const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: `Download: ${name}`, exact: true }).click()]); return readFile(await file.path()); };
+
+test("converts, resizes and compresses several images at once", async ({ page }) => {
+  await page.goto("/#imageConvert");
+  const png = await drawn(page, "image/png", 400, 300);
+  await expect(page.getByLabel("Quality")).toBeVisible();
+  await page.locator("#field-files").setInputFiles([{ name: "one.png", mimeType: "image/png", buffer: png }, { name: "two.svg", mimeType: "image/svg+xml", buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 5"><rect width="10" height="5" fill="#0a0"/></svg>') }, { name: "bad.png", mimeType: "image/png", buffer: Buffer.from("no") }]);
+  await page.locator("#field-format").selectOption("jpeg");
+  await page.locator("#field-width").fill("200");
+  await expect(page.locator("pre").nth(1)).toContainText("400 × 300 → 200 × 150 px");
+  await expect(page.locator("pre").nth(2)).toContainText("10 × 5 → 200 × 100 px");
+  await expect(page.locator("pre").first()).toContainText("cannot open bad.png");
+  // The JPEG has no transparency: that part becomes white.
+  const jpeg = await save(page, "one.jpg");
+  expect(jpeg.subarray(0, 3)).toEqual(Buffer.from([255, 216, 255]));
+  expect(await page.evaluate(async (data) => { const image = await createImageBitmap(new Blob([new Uint8Array(data)])), c = new OffscreenCanvas(200, 150).getContext("2d"); c.drawImage(image, 0, 0); return [...c.getImageData(190, 75, 1, 1).data]; }, [...jpeg])).toEqual([255, 255, 255, 255]);
+  expect((await save(page, "All the images, in a ZIP")).subarray(0, 4).toString()).toBe("PK\x03\x04");
+  await page.locator("#field-format").selectOption("png8");
+  await expect(page.getByLabel("Quality")).toBeHidden();
+  expect((await save(page, "two.png"))[25]).toBe(3); // With a palette.
+  // Safari cannot write WebP, but WebKit on Linux can. The bytes come from the preview: Firefox does not tell a test about the download of a WebP.
+  const able = await page.evaluate(() => new Promise((done) => document.createElement("canvas").toBlob((blob) => done(blob.type === "image/webp"), "image/webp")));
+  await page.evaluate(() => { const make = URL.createObjectURL; URL.createObjectURL = (blob) => { (window.shown ||= []).push(blob); return make(blob); }; });
+  await page.locator("#field-format").selectOption("webp");
+  if (!able) return expect(page.getByRole("status")).toContainText("cannot write WebP");
+  await expect(page.getByRole("img", { name: "one.webp" })).toBeVisible();
+  expect(await page.evaluate(async () => (await window.shown.find((blob) => blob.type === "image/webp").text()).slice(8, 12))).toBe("WEBP");
+});
