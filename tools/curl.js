@@ -1,5 +1,14 @@
 import { fail } from "./fail.js";
 
+// Reads what goes inside $'...'. \x and octal are bytes, so an ñ may take two of them.
+const LETTER = { a: "\x07", b: "\b", e: "\x1b", E: "\x1b", f: "\f", n: "\n", r: "\r", t: "\t", v: "\v", "\\": "\\", "'": "'", '"': '"', "?": "?" };
+const ansi = (raw) => raw.replace(/((?:\\x[\da-fA-F]{1,2}|\\[0-7]{1,3})+)|\\u([\da-fA-F]{1,4})|\\U([\da-fA-F]{1,8})|\\([^])/g, (all, bytes, unit, point, letter) => {
+  if (bytes) return new TextDecoder().decode(Uint8Array.from(bytes.match(/x[\da-fA-F]+|[0-7]+/g), (b) => (b[0] === "x" ? parseInt(b.slice(1), 16) : parseInt(b, 8))));
+  if (unit) return String.fromCharCode(parseInt(unit, 16));
+  if (point) return parseInt(point, 16) > 0x10ffff ? "\ufffd" : String.fromCodePoint(parseInt(point, 16));
+  return LETTER[letter] ?? all;
+});
+
 // Splits a command as a POSIX shell does.
 function split(text) {
   const words = [];
@@ -11,13 +20,13 @@ function split(text) {
       const next = /^\\(\r?\n)?/.exec(text.slice(i, i + 3));
       if (next[1]) i += next[0].length; else { word = (word ?? "") + (text[i + 1] ?? ""); i += 2; }
     } else if (c === "'" || (c === "$" && text[i + 1] === "'")) {
-      const ansi = c === "$";
-      let end = i + (ansi ? 2 : 1);
+      const special = c === "$";
+      let end = i + (special ? 2 : 1);
       const from = end;
-      while (end < text.length && text[end] !== "'") end += ansi && text[end] === "\\" ? 2 : 1;
+      while (end < text.length && text[end] !== "'") end += special && text[end] === "\\" ? 2 : 1;
       if (end >= text.length) throw open();
       const raw = text.slice(from, end);
-      word = (word ?? "") + (ansi ? raw.replace(/\\(?:u([\da-f]{1,4})|x([\da-f]{1,2})|([^]))/gi, (_, u, x, e) => (u || x ? String.fromCharCode(parseInt(u || x, 16)) : { n: "\n", r: "\r", t: "\t", b: "\b", f: "\f" }[e] || e)) : raw);
+      word = (word ?? "") + (special ? ansi(raw) : raw);
       i = end + 1;
     } else if (c === '"') {
       let end = i + 1;
