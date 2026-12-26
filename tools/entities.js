@@ -58,7 +58,7 @@ function encode(text, all) {
   });
 }
 
-const decode = (text) =>
+export const decode = (text) =>
   text.replace(/&(?:#x([0-9a-f]+)|#(\d+)|([a-z][a-z0-9]*));/gi, (whole, hex, decimal, name) => {
     if (hex) return characterOf(parseInt(hex, 16));
     if (decimal) return characterOf(Number(decimal));

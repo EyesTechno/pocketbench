@@ -30,6 +30,7 @@ export default [
   ["byteUnits", "transfer"],
   ["color", "imageColors", "contrast", "scale"],
   ["favicon", "imageConvert", "svg"],
+  ["shareTags", "favicon", "crop", "slug"],
   ["css", "specificity", "clamp"],
   ["percentages", "ratio"],
   ["clamp", "rem", "ratio"],

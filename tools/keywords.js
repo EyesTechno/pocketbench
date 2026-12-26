@@ -109,6 +109,9 @@ export default {
   rem: "pixels em font size unit píxeles",
   scale: "palette tailwind shades tints paleta colour",
   semver: "version npm range compare",
+  shareTags:
+    "open graph opengraph og twitter card x facebook linkedin whatsapp social seo link preview head metatags " +
+    "metaetiquetas redes sociales vista previa enlace tarjeta generator generador",
   slug: "permalink url title",
   spanishId: "nif dni nie cif vat tax id spain fake mock letra documento identidad españa falso empresa",
   spanishIdCheck: "nif dni nie cif vat tax id spain validador comprobar verificar calcular letra documento identidad",

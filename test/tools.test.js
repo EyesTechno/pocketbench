@@ -10,7 +10,16 @@ const both = (text, where) => {
 };
 
 // These need a browser to open images or read HTML. test/ covers their other parts, and e2e/ runs them.
-const BROWSER = new Set(["crop", "favicon", "htmlToMarkdown", "imageColors", "imageConvert", "imagesPdf", "qrRead"]);
+const BROWSER = new Set([
+  "crop",
+  "favicon",
+  "htmlToMarkdown",
+  "imageColors",
+  "imageConvert",
+  "imagesPdf",
+  "qrRead",
+  "shareTags",
+]);
 
 const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",

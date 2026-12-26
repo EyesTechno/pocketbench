@@ -1057,6 +1057,63 @@ footer {
   border: 1px dashed var(--line);
   padding: 0 6px;
 }
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: 16px;
+  align-items: start;
+  margin: 10px 12px;
+}
+.cards figure {
+  margin: 0;
+}
+.cards figcaption {
+  margin-bottom: 6px;
+  color: var(--soft);
+}
+.card {
+  display: grid;
+  background: var(--panel);
+  border: 1px solid var(--line);
+}
+.card.small {
+  grid-template-columns: 92px 1fr;
+}
+.card > :first-child {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.card.large > :first-child {
+  aspect-ratio: 1.91;
+}
+.card .absent {
+  display: grid;
+  place-content: center;
+  padding: 6px;
+  background: var(--head);
+  color: var(--soft);
+  font-size: 12px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.card .texts {
+  display: grid;
+  gap: 2px;
+  align-content: center;
+  padding: 10px 12px;
+  overflow-wrap: anywhere;
+}
+.card .texts > * {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.card .texts :is(span, p) {
+  color: var(--soft);
+  font-size: 13px;
+}
 
 /* Another page of ours inside this one */
 .guest {

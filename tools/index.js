@@ -82,6 +82,7 @@ export { default as regex } from "./regex.js";
 export { default as rem } from "./rem.js";
 export { default as scale } from "./scale.js";
 export { default as semver } from "./semver.js";
+export { default as shareTags } from "./share-tags.js";
 export { default as slug } from "./slug.js";
 export { default as spanishIdCheck } from "./spanish-id-check.js";
 export { default as spanishId } from "./spanish-id.js";
