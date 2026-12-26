@@ -27,14 +27,14 @@ const TEXT = {
     unknown: (n) => `${n}: browsers do not know this directive.`, repeated: (n) => `${n} is repeated: only the first one counts.`, quotes: (s) => `${s} needs single quotes: '${s}'.`, badSource: (s) => `${s} is not a valid source.`,
     noScript: "Scripts have no limit: add default-src or script-src.", inline: (n) => `${n} allows 'unsafe-inline': injected code would run. Use a nonce or hashes.`, eval: (n) => `${n} allows 'unsafe-eval': avoid it if you can.`, wide: (n, s) => `${n} allows ${s}: an attacker can load code from there.`,
     object: "Add object-src 'none' to block plugins.", base: "Add base-uri 'none' or 'self': it does not come from default-src.", ancestors: "Without frame-ancestors, any site can embed this page (unless X-Frame-Options forbids it).", form: "Without form-action, forms can be sent anywhere: it does not come from default-src.",
-    none: (n) => `In ${n}, 'none' is ignored because there are other sources.`, dynamicAlone: (n) => `${n} has 'strict-dynamic' but no nonce or hash, so it blocks every script.`, example: "A nonce must be different in every response.", meta: "In a <meta> tag, browsers ignore frame-ancestors, sandbox and report-uri.", comma: (n) => `Policy ${n}`,
+    none: (n) => `In ${n}, 'none' is ignored because there are other sources.`, dynamicAlone: (n) => `${n} has 'strict-dynamic' but no nonce or hash, so it blocks every script.`, example: "A nonce must be different in every response.", report: "Report-Only: browsers only send reports. This policy blocks nothing.", meta: "In a <meta> tag, browsers ignore frame-ancestors, sandbox and report-uri.", comma: (n) => `Policy ${n}`,
   },
   es: {
     nonce: "código con este nonce", hash: "código con este hash", empty: "nada", all: "todo",
     unknown: (n) => `${n}: los navegadores no conocen esta directiva.`, repeated: (n) => `${n} está repetida: solo cuenta la primera.`, quotes: (s) => `${s} necesita comillas simples: '${s}'.`, badSource: (s) => `${s} no es un origen válido.`,
     noScript: "Los scripts no tienen límite: añade default-src o script-src.", inline: (n) => `${n} permite 'unsafe-inline': el código inyectado se ejecutaría. Usa un nonce o hashes.`, eval: (n) => `${n} permite 'unsafe-eval': evítalo si puedes.`, wide: (n, s) => `${n} permite ${s}: un atacante puede cargar código desde ahí.`,
     object: "Añade object-src 'none' para bloquear los plugins.", base: "Añade base-uri 'none' o 'self': no se hereda de default-src.", ancestors: "Sin frame-ancestors, cualquier sitio puede incluir esta página (salvo que X-Frame-Options lo impida).", form: "Sin form-action, los formularios se pueden enviar a cualquier sitio: no se hereda de default-src.",
-    none: (n) => `En ${n}, 'none' se ignora porque hay otros orígenes.`, dynamicAlone: (n) => `${n} tiene 'strict-dynamic' pero ningún nonce ni hash, así que bloquea todos los scripts.`, example: "El nonce debe ser distinto en cada respuesta.", meta: "En una etiqueta <meta>, los navegadores ignoran frame-ancestors, sandbox y report-uri.", comma: (n) => `Política ${n}`,
+    none: (n) => `En ${n}, 'none' se ignora porque hay otros orígenes.`, dynamicAlone: (n) => `${n} tiene 'strict-dynamic' pero ningún nonce ni hash, así que bloquea todos los scripts.`, example: "El nonce debe ser distinto en cada respuesta.", report: "Report-Only: los navegadores solo envían avisos. Esta política no bloquea nada.", meta: "En una etiqueta <meta>, los navegadores ignoran frame-ancestors, sandbox y report-uri.", comma: (n) => `Política ${n}`,
   },
 };
 
@@ -82,13 +82,17 @@ export default {
   fields: [{ id: "text", type: "textarea", label: { en: "Policy", es: "Política" }, example: "Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.example.com; img-src * data:; frame-ancestors 'none'" }],
   run({ text }, lang) {
     const t = TEXT[lang], tag = text.match(/<meta\b[^>]*?\bcontent\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
-    const body = (tag ? (tag[1] ?? tag[2]).replace(/&#39;|&apos;/g, "'") : text).trim().replace(/^content-security-policy(-report-only)?\s*:/i, "");
-    // A header can hold several policies, separated by commas. All of them apply.
-    const policies = body.split(",").filter((policy) => /[^\s;]/.test(policy));
+    const body = (tag ? (tag[1] ?? tag[2]).replace(/&#39;|&apos;/g, "'") : text).trim();
+    // There can be several headers, and each can hold several policies separated by commas. All of them apply.
+    const policies = body.split(/^\s*(?=content-security-policy(?:-report-only)?\s*:)/im).flatMap((header) => {
+      const name = header.match(/^content-security-policy(-report-only)?\s*:/i);
+      return header.slice(name?.[0].length).split(",").filter((policy) => /[^\s;]/.test(policy)).map((policy) => ({ policy, report: !!name?.[1] }));
+    });
     if (!policies.length) throw fail("Type a policy such as default-src 'self'.", "Escribe una política como default-src 'self'.");
     if (policies.length > 20) throw fail("There are too many policies.", "Hay demasiadas políticas.");
-    return policies.flatMap((policy, i) => {
+    return policies.flatMap(({ policy, report }, i) => {
       const { meaning, warnings } = explain(policy, t, lang === "es" ? 1 : 0), prefix = (l) => (policies.length > 1 ? `${TEXT[l].comma(i + 1)}: ` : "");
+      if (report) warnings.unshift(t.report);
       if (tag) warnings.push(t.meta);
       return [
         { label: { en: `${prefix("en")}What it allows`, es: `${prefix("es")}Qué permite` }, value: meaning.join("\n") || t.all },
