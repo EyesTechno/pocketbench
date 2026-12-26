@@ -25,6 +25,7 @@ test("the real readers agree", () => {
 test("reads other ways to write the same", () => {
   assert.equal(run('a\\"b', "json", "unescape"), 'a"b');
   assert.equal(run('"\\x41\\u{1F389}\\u00f1\\q\\\n\\0"', "js", "unescape"), "A🎉ñq\0");
+  assert.equal(run("\\U0041\\X41", "js", "unescape"), "U0041X41");
   assert.equal(run(`a\\ b"c \\" \\n \\$d"'e\\f'`, "shell", "unescape"), 'a bc " \\n $de\\f');
 });
 
