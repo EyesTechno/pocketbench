@@ -1,4 +1,5 @@
 // The start page: what to do with a text, the tools for every day and all the others by category.
+import everyday from "../tools/often.js";
 import { forFile, keep, kept, put, target } from "./bench.js";
 import catalog from "./catalog.js";
 import { $, button, el, paint, showIf } from "./dom.js";
@@ -8,21 +9,6 @@ import { pasteButtons } from "./paste.js";
 import { drawQuick } from "./quick.js";
 import { favourites } from "./remembered.js";
 import { byCategory, recentRows } from "./tree.js";
-
-const OFTEN = [
-  "json",
-  "diff",
-  "jwt",
-  "uuid",
-  "imageBase64",
-  "base64",
-  "timestamp",
-  "regex",
-  "imageConvert",
-  "password",
-  "people",
-  "color",
-];
 
 // The field that takes a text or a file, with a button for each tool that can open it. Returns the element and what
 // takes the files dropped or pasted on the page.
@@ -106,7 +92,7 @@ export function drawHome({ go }) {
   const starred = favourites();
   const isNew = (id) => !starred.includes(id);
   const lately = recentRows().filter((id) => id && isNew(id));
-  const often = OFTEN.filter((id) => Object.hasOwn(catalog, id) && isNew(id));
+  const often = everyday.filter((id) => Object.hasOwn(catalog, id) && isNew(id));
   const categories = el("div", { className: "groups" }, ...byCategory().map(drawCategory));
 
   document.title = "Pocketbench";
