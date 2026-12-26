@@ -76,6 +76,7 @@ export { default as percentages } from "./percentages.js";
 export { default as phones } from "./phones.js";
 export { default as photoData } from "./photo-data.js";
 export { default as pkce } from "./pkce.js";
+export { default as plantuml } from "./plantuml.js";
 export { default as qrRead } from "./qr-read.js";
 export { default as qr } from "./qr.js";
 export { default as randomBytes } from "./random-bytes.js";

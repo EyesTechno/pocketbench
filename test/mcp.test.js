@@ -260,7 +260,7 @@ test("no tool can use the network, files or programs", () => {
   const folder = new URL("../tools/", import.meta.url);
   for (const name of readdirSync(folder, { recursive: true }).filter((file) => file.endsWith(".js"))) {
     const code = readFileSync(new URL(name.replaceAll("\\", "/"), folder), "utf8");
-    for (const [, from] of code.matchAll(/^(?:import|export)\b[^;"']*["']([^"']+)["'];/gm)) {
+    for (const [, from] of code.matchAll(/^(?:import|export)\b[^;"'=]*["']([^"']+)["'];/gm)) {
       assert.match(from, /^\.\/(vendor\/[\w-]+\/)?[\w-]+\.js$/, `${name} imports ${from}`);
     }
     // Large code loads when its tool runs. It is always one of the files here, with its name written in full.

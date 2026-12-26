@@ -1,57 +1,28 @@
 import { fail } from "./fail.js";
+import { runnerInWorker } from "./in-worker.js";
 import { matchRegex } from "./regex-match.js";
 
 // Exported so that the offline copy, which follows imports and exports, includes the file.
 export const WORKER = "./regex-worker.js";
-const TIMEOUT = 2000;
-let stop = () => {};
 
 // Safari's engine quits a slow search after about 0.4 seconds and answers that there is no match, even when there is
 // one.
 // Long texts take longer for good reasons.
 export const gaveUp = (slowest, length, vendor) => /^Apple/.test(vendor) && slowest > 200 + length / 5000;
 
-function inWorker(values) {
-  stop();
-  return new Promise((resolve, reject) => {
-    const worker = new Worker(new URL(WORKER, import.meta.url), { type: "module" });
-    let timer;
-    const end = (settle, value) => {
-      clearTimeout(timer);
-      worker.terminate();
-      settle(value);
-    };
-    stop = () => end(reject, new Error("Replaced by a newer run"));
-    worker.onerror = () =>
-      end(
-        reject,
-        fail("The search could not start. Reload the page.", "No se pudo iniciar la búsqueda. Recarga la página."),
-      );
-    worker.onmessage = ({ data }) => {
-      if (data.ready) {
-        // The time starts once the worker has loaded, so a slow connection does not count.
-        timer = setTimeout(
-          () =>
-            end(
-              reject,
-              fail(
-                "Stopped after 2 seconds. This expression is too slow for this text: look for repetitions " +
-                  "inside repetitions, such as (a+)+.",
-                "Detenida a los 2 segundos. Esta expresión es demasiado lenta para este texto: busca " +
-                  "repeticiones dentro de repeticiones, como (a+)+.",
-              ),
-            ),
-          TIMEOUT,
-        );
-        worker.postMessage(values);
-      } else if (data.error) {
-        end(reject, new Error(data.error));
-      } else {
-        end(resolve, data.result);
-      }
-    };
-  });
-}
+const matchInWorker = runnerInWorker(WORKER, {
+  milliseconds: 2000,
+  tooSlow: fail(
+    "Stopped after 2 seconds. This expression is too slow for this text: look for repetitions " +
+      "inside repetitions, such as (a+)+.",
+    "Detenida a los 2 segundos. Esta expresión es demasiado lenta para este texto: busca " +
+      "repeticiones dentro de repeticiones, como (a+)+.",
+  ),
+  notStarted: fail(
+    "The search could not start. Reload the page.",
+    "No se pudo iniciar la búsqueda. Recarga la página.",
+  ),
+});
 
 // Each browser words the same mistake in its own way, and always in English.
 const MISTAKES = [
@@ -151,7 +122,7 @@ export default {
     }
     const { count, slowest, list, replaced } = await (typeof Worker === "undefined"
       ? matchRegex(values)
-      : inWorker(values));
+      : matchInWorker(values));
     if (gaveUp(slowest, values.text.length, globalThis.navigator?.vendor)) {
       throw fail(
         "This browser gives up on slow expressions without saying so, and there may be matches it did not " +

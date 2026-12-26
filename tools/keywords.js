@@ -119,6 +119,9 @@ export default {
     "exif gps xmp iptc geolocation geotag image imagen imágenes picture pictures photos fotos location privacy " +
     "privacidad delete strip clean scrub viewer view read ver leer borrar eliminar limpiar quitar remove taken " +
     "where",
+  plantuml:
+    "puml plant uml mmd diagram diagrams sequence class activity state component flowchart c4 converter convertir " +
+    "conversor diagrama diagramas secuencia clases actividad estados componentes flujo",
   pkce: "oauth code verifier challenge",
   qr: "generator maker create generate generador generar hacer crear wifi vcard link url",
   qrRead: "scanner scan reader decode decoder escanear lector descifrar qr image imagen screenshot escáner",

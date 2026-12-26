@@ -788,6 +788,16 @@ export default {
     takes: [],
     load: () => import("../tools/pkce.js"),
   },
+  plantuml: {
+    name: { en: "PlantUML to Mermaid", es: "PlantUML a Mermaid" },
+    about: {
+      en: "Convert a diagram to Mermaid, which GitHub draws in any Markdown file, and see what is lost",
+      es: "Convierte un diagrama a Mermaid, que GitHub dibuja en cualquier archivo Markdown, y mira qué se pierde",
+    },
+    category: "text",
+    takes: [{ id: "text", type: "textarea" }],
+    load: () => import("../tools/plantuml.js"),
+  },
   qr: {
     name: { en: "QR code", es: "Código QR" },
     about: {

@@ -187,6 +187,17 @@ test("finds a tool by a sentence and by any word for what it does", () => {
     "png to jpg": "imageConvert",
     "diff checker": "diff",
     "calculadora de subredes": "cidr",
+    plantuml: "plantuml",
+    puml: "plantuml",
+    mermaid: "plantuml",
+    "plantuml to mermaid": "plantuml",
+    "convertir plantuml a mermaid": "plantuml",
+    "puml converter": "plantuml",
+    "uml diagram": "plantuml",
+    "diagrama de secuencia": "plantuml",
+    "diagrama de clases": "plantuml",
+    "sequence diagram": "plantuml",
+    "mermaid github": "plantuml",
   };
   for (const [text, id] of Object.entries(known)) {
     for (const lang of ["en", "es"]) {

@@ -281,6 +281,64 @@ export default {
         "visitante. Al abrir algo, averigua el formato. No lee ZIP ni Brotli.",
     },
   },
+  plantuml: {
+    text: {
+      en:
+        "GitHub also draws Mermaid in issues and comments, and so do GitLab, Notion and Obsidian. This page only " +
+        "writes its text. To convert a whole folder, or the diagrams inside Markdown files, there is a command: " +
+        "npx github:EyesTechno/puml2mermaid",
+      es:
+        "GitHub también dibuja Mermaid en las incidencias y los comentarios, igual que GitLab, Notion y Obsidian. " +
+        "Esta página solo escribe su texto. Para convertir una carpeta entera, o los diagramas que hay dentro de " +
+        "archivos Markdown, hay una orden: npx github:EyesTechno/puml2mermaid",
+    },
+    examples: [
+      {
+        name: { en: "Classes", es: "Clases" },
+        values: {
+          text: `@startuml
+abstract class Item {
+  # title : String
+  + {abstract} days() : int
+}
+class Book
+Item <|-- Book
+Member "1" o-- "0..5" Item : borrows
+@enduml`,
+        },
+      },
+      {
+        name: { en: "Activity", es: "Actividad" },
+        values: {
+          text: `@startuml
+start
+:Read the order;
+if (In stock?) then (yes)
+  :Send it;
+else (no)
+  :Tell the customer;
+endif
+stop
+@enduml`,
+        },
+      },
+      {
+        name: { en: "C4 containers", es: "Contenedores de C4" },
+        values: {
+          text: `@startuml
+!include <C4/C4_Container>
+Person(ada, "Customer")
+System_Boundary(shop, "Shop") {
+  Container(web, "Web shop", "Node.js", "Takes the orders")
+  ContainerDb(orders, "Orders", "PostgreSQL")
+}
+Rel(ada, web, "Buys", "HTTPS")
+Rel(web, orders, "Saves")
+@enduml`,
+        },
+      },
+    ],
+  },
   dockerRun: {
     text: {
       en:

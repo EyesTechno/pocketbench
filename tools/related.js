@@ -9,6 +9,7 @@ export default [
   ["pdfPages", "imagesPdf"],
   ["url", "urlEncode"],
   ["markdown", "htmlToMarkdown", "markdownTable", "entities"],
+  ["plantuml", "markdown", "markdownTable"],
   ["qr", "qrRead", "url"],
   ["entities", "escapes"],
   ["certificate", "jwk", "sshKey", "keyPair"],

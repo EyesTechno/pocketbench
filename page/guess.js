@@ -39,6 +39,7 @@ const KINDS = [
   [/^(\$ )?(sudo )?docker (container )?run\s/, ["dockerRun"]],
   [/^(url\(\s*["']?)?data:/i, ["dataUrl"]],
   [/^(<\?xml[^>]*>\s*)?<svg[\s>]/i, ["svg", "xml"]],
+  [/^@start[a-z]/, ["plantuml"]],
   [SQL, ["sql"]],
   [CSS, ["css"]],
   [HTML, ["htmlToMarkdown"]],
