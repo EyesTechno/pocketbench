@@ -1,21 +1,21 @@
 // The list of tools by groups, for the side of the page and for the window that a narrow screen opens.
 import categories from "../tools/categories.js";
-import * as tools from "../tools/index.js";
 import { inUse } from "./bench.js";
+import catalog from "./catalog.js";
 import { button, el, showIf } from "./dom.js";
 import { language, name, t } from "./language.js";
 import { favourites, forgetRecent, recent, setSize, size } from "./remembered.js";
 
 const RECENT_ROWS = 5;
 
-const categoryOf = (id) => tools[id].category || "other";
+const categoryOf = (id) => catalog[id].category || "other";
 
 // The categories with tools, in order, as { key, title, ids }.
 export function byCategory() {
   const byName = (a, b) => name(a).localeCompare(name(b), language());
   return Object.entries(categories)
     .map(([key, title]) => {
-      const ids = Object.keys(tools).filter((id) => categoryOf(id) === key);
+      const ids = Object.keys(catalog).filter((id) => categoryOf(id) === key);
       return { key, title: title[language()], ids: ids.sort(byName) };
     })
     .filter(({ ids }) => ids.length);

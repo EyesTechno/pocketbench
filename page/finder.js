@@ -1,7 +1,7 @@
 // The search of tools and actions. It opens over any tool, and it also chooses where to send a result.
-import * as tools from "../tools/index.js";
 import related from "../tools/related.js";
 import { search } from "../tools/search.js";
+import catalog from "./catalog.js";
 import { $, el, iconButton } from "./dom.js";
 import { language, name, t } from "./language.js";
 import { createOptions, STEPS } from "./options.js";
@@ -54,7 +54,11 @@ export function openFinder({ title, pick, only = () => true, actions = [], curre
     run();
   });
 
-  const toolOption = (id) => options.create(name(id), tools[id].about[language()], () => pick(id));
+  function toolOption(id) {
+    const option = options.create(name(id), catalog[id].about[language()], () => pick(id));
+    option.dataset.tool = id;
+    return option;
+  }
   const toolGroup = (label, ids) => group(label, ids.filter((id) => id !== current && only(id)).map(toolOption));
   const actionGroup = (some) =>
     group(
@@ -63,7 +67,7 @@ export function openFinder({ title, pick, only = () => true, actions = [], curre
     );
 
   function drawFound(query) {
-    const found = search(tools, query, language()).filter(only);
+    const found = search(catalog, query, language()).filter(only);
     const isAsked = ([label]) => withoutAccents(label).includes(withoutAccents(query));
     list.replaceChildren(...found.map(toolOption), ...actionGroup(actions.filter(isAsked)));
     count.textContent = countText(found.length);

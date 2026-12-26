@@ -1,5 +1,5 @@
 // What the browser remembers between visits. What someone writes in a tool is never saved.
-import * as tools from "../tools/index.js";
+import catalog from "./catalog.js";
 
 const MOST_RECENT = 8;
 
@@ -34,7 +34,7 @@ const unsaved = {};
 function loadTools(key) {
   const saved = loadObject(key);
   if (!Array.isArray(saved)) return unsaved[key] || [];
-  return saved.filter((id) => Object.hasOwn(tools, id));
+  return saved.filter((id) => Object.hasOwn(catalog, id));
 }
 
 function saveTools(key, ids) {

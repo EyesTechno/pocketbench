@@ -1,8 +1,7 @@
 // Runs the tool on screen each time that something changes, and shows what comes out.
-import * as tools from "../tools/index.js";
 import { el } from "./dom.js";
 import { language, t } from "./language.js";
-import { generate, messageOf, partsOf, remember } from "./run.js";
+import { copyFirstOf, messageOf, partsOf, remember } from "./run.js";
 
 const SLOW = 400; // Milliseconds before saying that it is working.
 const SECOND = 1000;
@@ -10,8 +9,7 @@ const SECOND = 1000;
 const untilNextSecond = () => SECOND - (Date.now() % SECOND);
 
 // `needed` are the fields without which there is nothing to work on yet. `onAsked` gets the ones that count now.
-export function createRunner(id, { needed, fields, result, newTurn, onAsked }) {
-  const tool = tools[id];
+export function createRunner(id, tool, { needed, fields, result, newTurn, onAsked }) {
   let isEdited = false;
 
   // A live tool runs again each second.
@@ -65,14 +63,15 @@ export function createRunner(id, { needed, fields, result, newTurn, onAsked }) {
       if (isLast()) showWorking();
     }, SLOW);
     try {
-      const made = pressed === "copy" ? generate(id, values) : { result: tool.run(values, language()) };
-      const parts = partsOf(await made.result);
+      const made = tool.run(values, language());
+      const copied = pressed === "copy" ? copyFirstOf(made) : null;
+      const parts = partsOf(await made);
       clearTimeout(slow);
       if (!isLast()) return;
-      if (tool.again && isEdited) remember(id, values);
+      if (tool.again && isEdited) remember(id, tool, values);
       result.show(parts, typeof tool.file === "function" ? tool.file(values) : tool.file);
-      if (made.copied) {
-        const isCopied = await made.copied;
+      if (copied) {
+        const isCopied = await copied;
         if (!isLast()) return;
         sayCopied(isCopied, parts);
       }

@@ -384,6 +384,10 @@ svg.logo {
 #toggle-aside {
   display: none;
 }
+/* What comes after the tool stays out of sight until the tool arrives, so that it does not move. */
+.opening {
+  min-height: 100vh;
+}
 .star {
   order: 1;
 }
@@ -637,13 +641,14 @@ del {
 }
 #aside {
   padding: 16px 12px;
-  display: grid;
+  display: none;
   gap: 18px;
   align-content: start;
   border-top: 1px solid var(--line);
 }
-#aside:empty {
-  display: none;
+/* Empty while a tool opens, but already in its place. */
+.tool ~ #aside {
+  display: grid;
 }
 #aside h2 {
   margin-bottom: 6px;

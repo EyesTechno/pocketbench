@@ -1,7 +1,6 @@
 // What is around a tool: its name with the buttons, and the help beside it.
-import help from "../tools/help.js";
-import * as tools from "../tools/index.js";
-import { $, button, canHover, el, iconButton, isMac, showIf } from "./dom.js";
+import catalog from "./catalog.js";
+import { $, button, canHover, el, iconButton, isMac, paint, showIf } from "./dom.js";
 import { relatedTo } from "./finder.js";
 import { language, name, t } from "./language.js";
 import { favourites, setFavourite, setSize, size } from "./remembered.js";
@@ -42,21 +41,25 @@ function helpButton() {
   return element;
 }
 
-// `changed` runs when the tool becomes a favourite, or stops being one.
-export function heading(id, changed) {
+// Leaves the main part with only the name of a tool, and returns it so that the tool goes under it. `changed` runs when
+// the tool becomes a favourite, or stops being one.
+export function drawHeading(id, changed) {
   const title = el("h1", { textContent: name(id) });
-  const about = el("p", { textContent: tools[id].about[language()] });
-  return el("header", {}, favouriteButton(id, changed), title, about, helpButton());
+  const about = el("p", { textContent: catalog[id].about[language()] });
+  const header = el("header", {}, favouriteButton(id, changed), title, about, helpButton());
+  document.title = `${name(id)} | Pocketbench`;
+  $("view").className = "tool";
+  paint(header);
+  return header;
 }
 
 const list = (items) => el("ul", {}, ...items.map((item) => el("li", {}, item)));
 const section = (title, ...children) => el("section", {}, el("h2", { textContent: title }), ...children);
 
 const exampleButton = (example, use) => button(example.name[language()], () => use(example.values));
-const linkTo = (id) => el("a", { href: `#${id}`, textContent: name(id), title: tools[id].about[language()] });
+const linkTo = (id) => el("a", { href: `#${id}`, textContent: name(id), title: catalog[id].about[language()] });
 
-function shortcuts(id) {
-  const { again, page } = tools[id];
+function shortcuts({ again, page }) {
   const shortcut = (label, key) => el("li", {}, el("span", { textContent: label }), el("kbd", { textContent: key }));
   return el(
     "ul",
@@ -69,8 +72,8 @@ function shortcuts(id) {
 }
 
 // `use` puts the values of an example in the fields.
-export function drawAside(id, use) {
-  const { text, examples } = help[id] || {};
+export function drawAside(id, { tool, help }, use) {
+  const { text, examples } = help;
   const related = relatedTo(id);
   const parts = [];
   if (text) parts.push(section(t("about"), el("p", { textContent: text[language()] })));
@@ -79,7 +82,7 @@ export function drawAside(id, use) {
     const title = el("h2", { textContent: t("related") });
     parts.push(el("nav", { ariaLabel: t("related") }, title, list(related.map(linkTo))));
   }
-  if (canHover.matches) parts.push(section(t("keys"), shortcuts(id)));
+  if (canHover.matches) parts.push(section(t("keys"), shortcuts(tool)));
   $("aside").ariaLabel = t("aside");
   $("aside").replaceChildren(...parts);
 }

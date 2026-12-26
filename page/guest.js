@@ -1,7 +1,6 @@
 // A tool that is another page of this site, shown in a frame. The frame opens only when someone goes to the tool.
-import * as tools from "../tools/index.js";
-import { drawAside, heading } from "./aside.js";
-import { $, button, el, paint } from "./dom.js";
+import { drawAside } from "./aside.js";
+import { $, button, el } from "./dom.js";
 import { language, name, t } from "./language.js";
 import { theme } from "./theme.js";
 
@@ -73,21 +72,19 @@ function openFrame(id, address, status) {
   $("view").append(frame);
 }
 
-export function drawGuest(id, { changed }) {
-  const address = tools[id].page[language()];
+export function drawGuest(id, { tool, help }, { header }) {
+  const address = tool.page[language()];
   const status = el("p", { id: "status" });
   status.setAttribute("role", "status");
   const ownPage = el("a", {
-    href: tools[id].run({}, language()),
+    href: tool.run({}, language()),
     target: "_blank",
     rel: "noopener",
     textContent: t("ownPage"),
   });
 
-  document.title = `${name(id)} | Pocketbench`;
-  $("view").className = "tool";
-  paint(heading(id, changed), el("div", { className: "strip guest" }, status, ownPage));
-  drawAside(id);
+  header.after(el("div", { className: "strip guest" }, status, ownPage));
+  drawAside(id, { tool, help });
 
   const isOpen = frame?.getAttribute("src") === address && openPage();
   if (isOpen) frame.hidden = false;

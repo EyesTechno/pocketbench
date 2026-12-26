@@ -17,17 +17,17 @@ const CLIENTS = `${PREFIX}clients`;
 const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 const withoutQuery = (url) => url.replace(/[?#].*/, "");
 
-// import { a } from "./a.js"; or export const WORKER = "./worker.js";
-const IMPORT = /^(?:import|export)\b[^;"']*["'](\.[^"']+)["'];/gm;
+// import { a } from "./a.js"; or export const WORKER = "./worker.js"; or import("./a.js")
+const IMPORT = /^(?:import|export)\b[^;"']*["'](\.[^"']+)["'];|\bimport\(["'](\.[^"']+)["']\)/gm;
 // Any other address of a module, such as that of a worker.
 const NAMED = /["'](\.{1,2}\/[\w./-]+\.js)["']/g;
-const pathsIn = (text, pattern) => Array.from(text.matchAll(pattern), (match) => match[1]);
+const pathsIn = (text, pattern) => Array.from(text.matchAll(pattern), (match) => match[1] || match[2]);
 
 // Downloads each file only once. A file that does not exist is null.
-function createDownloads(signal) {
+function createDownloads({ signal, priority }) {
   const downloads = new Map();
   async function download(url) {
-    const response = await fetch(url, { cache: "no-cache", signal });
+    const response = await fetch(url, { cache: "no-cache", signal, priority });
     if (response.status === 404) return null;
     if (!response.ok) throw new Error(`${response.status} ${url}`);
     return { text: await response.text(), type: response.headers.get("content-type") };
@@ -39,8 +39,8 @@ function createDownloads(signal) {
 }
 
 // Reads the page and every module it names, as a map from each address to { text, type }.
-async function readPage(signal, known) {
-  const download = createDownloads(signal);
+async function readPage(options, known) {
+  const download = createDownloads(options);
   // Asking at once for the files of the last copy saves following the imports one step at a time.
   for (const url of known) download(url).catch(() => {});
   const found = new Map();
@@ -100,14 +100,14 @@ async function saveCopy(name, files) {
 }
 
 // Saves the version that is online, if it is another one. Returns the name of its copy.
-async function refresh(signal) {
+async function refresh(options) {
   const last = await newest();
   const old = await readCopy(last);
-  let files = await readPage(signal, old.keys());
+  let files = await readPage(options, old.keys());
   if (areEqual(files, old)) return last;
   // A version can go live halfway through: it counts once two readings in a row are the same.
   for (let reading = 1; ; reading++) {
-    const again = await readPage(signal, files.keys());
+    const again = await readPage(options, files.keys());
     if (areEqual(files, again)) break;
     if (reading === MOST_READINGS) throw new Error("The page keeps changing");
     files = again;
@@ -118,14 +118,14 @@ async function refresh(signal) {
 }
 
 let search = null;
-function lookForNew() {
+function lookForNew(priority) {
   // Pages that open together share a search, but a stuck one does not hold back the next visit.
   if (search && Date.now() - search.start < PATIENCE) return search.result;
   search?.stop.abort();
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), LIMIT);
   const mine = { start: Date.now(), stop };
-  mine.result = refresh(stop.signal).finally(() => {
+  mine.result = refresh({ signal: stop.signal, priority }).finally(() => {
     clearTimeout(timer);
     if (search === mine) search = null;
   });
@@ -147,6 +147,17 @@ async function copyOf(clientId) {
   const cache = await caches.open(CLIENTS);
   const written = await cache.match(addressOf(clientId));
   return written ? written.text() : newest();
+}
+
+// A page that opened before there was a copy has loaded only some of its files. The rest have to come from the same copy
+// for as long as it is open.
+async function tieOpenPages() {
+  const name = await newest();
+  const cache = await caches.open(CLIENTS);
+  const clients = await self.clients.matchAll({ includeUncontrolled: true });
+  for (const { id } of clients) {
+    if (name && !(await cache.match(addressOf(id)))) await rememberCopy(id, name);
+  }
 }
 
 // Deletes the copies that no page uses.
@@ -186,8 +197,15 @@ async function openFile({ request, clientId, resultingClientId }) {
   return (await cache.match(withoutQuery(request.url))) || fetch(request);
 }
 
-addEventListener("install", (event) => event.waitUntil(lookForNew().then(() => self.skipWaiting())));
-addEventListener("activate", (event) => event.waitUntil(tidy().then(() => self.clients.claim())));
+async function takeOver() {
+  await tieOpenPages();
+  await tidy();
+  await self.clients.claim();
+}
+
+// The first visit has the page on screen already, and this must not slow it down.
+addEventListener("install", (event) => event.waitUntil(lookForNew("low").then(() => self.skipWaiting())));
+addEventListener("activate", (event) => event.waitUntil(takeOver()));
 addEventListener("fetch", (event) => {
   const { method, mode, url } = event.request;
   const file = withoutQuery(url);

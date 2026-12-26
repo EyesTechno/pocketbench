@@ -1,5 +1,5 @@
 // The language of the page and its texts.
-import * as tools from "../tools/index.js";
+import catalog from "./catalog.js";
 import { load, save } from "./remembered.js";
 import TEXT from "./text.js";
 
@@ -14,7 +14,7 @@ export function setLanguage(code) {
 
 export const t = (key) => TEXT[current][key];
 export const inBoth = (key) => ({ en: TEXT.en[key], es: TEXT.es[key] });
-export const name = (id) => tools[id].name[current];
+export const name = (id) => catalog[id].name[current];
 
 function regionOf(tag) {
   try {

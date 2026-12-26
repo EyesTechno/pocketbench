@@ -1,4 +1,5 @@
-// One line per tool, in alphabetical order. The page and the tests read this list.
+// One line per tool, in alphabetical order. The MCP server and the tests read this list, and `npm run catalog` writes the
+// one of the page from it.
 export { default as addresses } from "./addresses.js";
 export { default as base64 } from "./base64.js";
 export { default as basicAuth } from "./basic-auth.js";

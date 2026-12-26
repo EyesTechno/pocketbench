@@ -1,6 +1,6 @@
 // The start page: what to do with a text, the tools for every day and all the others by category.
-import * as tools from "../tools/index.js";
 import { forFile, keep, kept, put, target } from "./bench.js";
+import catalog from "./catalog.js";
 import { $, button, el, paint, showIf } from "./dom.js";
 import { guess } from "./guess.js";
 import { language, name, t } from "./language.js";
@@ -34,7 +34,11 @@ function drawOpener(go) {
   // `choices` are [id, function].
   function offer(choices) {
     const title = el("span", { textContent: t("pasted"), ariaHidden: "true" });
-    const buttons = choices.map(([id, open]) => button(name(id), open));
+    const buttons = choices.map(([id, open]) => {
+      const choice = button(name(id), open);
+      choice.dataset.tool = id;
+      return choice;
+    });
     answer.replaceChildren(...showIf(choices.length, title), ...buttons);
   }
   function openText(id, options) {
@@ -43,7 +47,7 @@ function drawOpener(go) {
   }
   function offerForText() {
     const text = area.value.trim();
-    const found = guess(text).filter(([id]) => Object.hasOwn(tools, id) && target(id, text));
+    const found = guess(text).filter(([id]) => Object.hasOwn(catalog, id) && target(id, text));
     offer(found.map(([id, options]) => [id, () => openText(id, options)]));
   }
   function receive(list) {
@@ -72,14 +76,14 @@ function drawOpener(go) {
 }
 
 function drawWelcome() {
-  const count = el("strong", { textContent: `${Object.keys(tools).length} ${t("count")}. ` });
+  const count = el("strong", { textContent: `${Object.keys(catalog).length} ${t("count")}. ` });
   return el("header", {}, el("h1", { textContent: "Pocketbench" }), el("p", {}, count, t("lead")));
 }
 
 function toolCard(id, isFavourite) {
   const title = el("strong", { textContent: name(id) });
-  const about = el("span", { textContent: tools[id].about[language()] });
-  const canRunHere = isFavourite && tools[id].again;
+  const about = el("span", { textContent: catalog[id].about[language()] });
+  const canRunHere = isFavourite && catalog[id].again;
   return el("li", {}, el("a", { href: `#${id}` }, title, about), ...(canRunHere ? [drawQuick(id)] : []));
 }
 
@@ -102,7 +106,7 @@ export function drawHome({ go }) {
   const starred = favourites();
   const isNew = (id) => !starred.includes(id);
   const lately = recentRows().filter((id) => id && isNew(id));
-  const often = OFTEN.filter((id) => Object.hasOwn(tools, id) && isNew(id));
+  const often = OFTEN.filter((id) => Object.hasOwn(catalog, id) && isNew(id));
   const categories = el("div", { className: "groups" }, ...byCategory().map(drawCategory));
 
   document.title = "Pocketbench";

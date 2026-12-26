@@ -1,10 +1,9 @@
 // Draws a tool from its definition and runs it: the fields, the actions and the result.
-import * as tools from "../tools/index.js";
-import { drawAside, heading } from "./aside.js";
+import { drawAside } from "./aside.js";
 import { drop, kept } from "./bench.js";
-import { $, button, el, paint, showIf } from "./dom.js";
+import { button, el, showIf } from "./dom.js";
 import { createFields } from "./fields.js";
-import { name, t } from "./language.js";
+import { t } from "./language.js";
 import { createResult } from "./result.js";
 import { chosen, turns } from "./run.js";
 import { createRunner } from "./runner.js";
@@ -39,15 +38,14 @@ function drawForm({ replaced, onUndo, onSubmit, main, options, actions }) {
   return form;
 }
 
-// `replaced` has the values that a text from another tool took the place of, and `restore` puts some back. `changed`
-// runs when the favourites change. Returns what the rest of the page can do with the tool on screen.
-export function drawTool(id, { replaced, send, restore, changed }) {
-  const tool = tools[id];
+// Draws under `header`. `replaced` has the values that a text from another tool took the place of, and `restore` puts
+// some back. Returns what the rest of the page can do with the tool on screen.
+export function drawTool(id, { tool, help }, { header, replaced, send, restore }) {
   const { examples, needed, main, options, shape } = sortFields(tool);
   const newTurn = turns();
   const result = createResult(id, { send });
   const fields = createFields(tool, {
-    before: { ...chosen(id), ...kept(id) },
+    before: { ...chosen(id, tool), ...kept(id) },
     result,
     newTurn,
     update: () => runner.update(),
@@ -56,7 +54,7 @@ export function drawTool(id, { replaced, send, restore, changed }) {
   const onAsked = (asked) => {
     exampleButton.hidden = !examples.some((field) => asked.includes(field));
   };
-  const runner = createRunner(id, { needed, fields, result, newTurn, onAsked });
+  const runner = createRunner(id, tool, { needed, fields, result, newTurn, onAsked });
 
   const use = (values) => {
     fields.set(values);
@@ -98,11 +96,9 @@ export function drawTool(id, { replaced, send, restore, changed }) {
   });
   const work = el("div", { className: `work ${shape}` }, form, result.element);
 
-  document.title = `${name(id)} | Pocketbench`;
-  $("view").className = "tool";
-  paint(heading(id, changed), work);
+  header.after(work);
   form.after(splitter(work, shape));
-  drawAside(id, use);
+  drawAside(id, { tool, help }, use);
   runner.update();
   return {
     read: fields.read,

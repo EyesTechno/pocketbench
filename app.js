@@ -1,20 +1,23 @@
 // Puts the page together: which tool is on screen, the list beside it, the search and the keyboard.
+import { drawHeading } from "./page/aside.js";
 import { keep, put, target } from "./page/bench.js";
+import catalog from "./page/catalog.js";
 import { $, button, canHover, el, icon, iconButton, logo, showIf } from "./page/dom.js";
 import { openFinder } from "./page/finder.js";
 import { drawGuest, matchTheme } from "./page/guest.js";
 import { drawHome } from "./page/home.js";
 import { language, setLanguage, t } from "./page/language.js";
+import { loaded, prepare } from "./page/load.js";
+import { showWhenLoaded } from "./page/opening.js";
 import { visited } from "./page/remembered.js";
 import { drawSide, openList, toggleSide } from "./page/side.js";
 import { onSystemTheme, switchTheme, theme } from "./page/theme.js";
 import { drawTool } from "./page/tool.js";
-import * as tools from "./tools/index.js";
 
 const hasSide = matchMedia("(min-width: 900px)");
 
 let current = null; // The id of the tool on screen.
-let tool = null; // What can be done with it.
+let tool = null; // What can be done with it, once it has loaded.
 let receive; // Takes the files dropped or pasted on the page, if what is on screen wants one.
 // How the next tool opens: the values that it `replaced`, and whether to `write` in it at once.
 let next = null;
@@ -75,8 +78,21 @@ function openTool(id) {
     next = { write: true };
     openAgain();
   };
-  const draw = tools[id].page ? drawGuest : drawTool;
-  return draw(id, { replaced: next?.replaced, send, restore, changed: updateSide });
+  const { replaced, write } = next || {};
+  const header = drawHeading(id, updateSide);
+  function show(ready) {
+    const draw = ready.tool.page ? drawGuest : drawTool;
+    tool = draw(id, ready, { header, replaced, send, restore });
+    receive = tool.receive;
+  }
+  const ready = loaded(id);
+  if (ready) return show(ready);
+  showWhenLoaded(id, header, (arrived) => {
+    show(arrived);
+    // Unless someone has moved the focus meanwhile.
+    const isAtStart = document.activeElement === header.querySelector("h1");
+    if (write && isAtStart) tool.first?.focus({ preventScroll: true });
+  });
 }
 
 function drawTop() {
@@ -106,13 +122,13 @@ function showTheme() {
 function route() {
   const id = location.hash.slice(1);
   document.documentElement.lang = language();
-  current = Object.hasOwn(tools, id) ? id : null;
+  current = Object.hasOwn(catalog, id) ? id : null;
+  tool = null;
+  receive = null;
   if (current) {
     visited(id);
-    tool = openTool(id);
-    receive = tool.receive;
+    openTool(id);
   } else {
-    tool = null;
     receive = drawHome({ go });
     $("aside").replaceChildren();
     if (id) $("view").prepend(el("p", { className: "missing", textContent: t("missing") }));
@@ -152,6 +168,15 @@ addEventListener("hashchange", () => {
   route();
   arrive();
 });
+
+// Pointing at a tool, or reaching it with the keyboard, is the moment to ask for its code.
+function prepareTool({ target }) {
+  const element = target.closest?.("[data-tool], a[href^='#']");
+  const id = element?.dataset.tool || element?.hash.slice(1);
+  if (Object.hasOwn(catalog, id)) prepare(id);
+}
+addEventListener("pointerover", prepareTool);
+addEventListener("focusin", prepareTool);
 
 const hasFiles = (event) => event.dataTransfer?.types.includes("Files");
 addEventListener("dragover", (event) => {
@@ -196,5 +221,7 @@ addEventListener("keydown", (event) => {
 });
 
 route();
+// Saving the rest of the tools can wait for the one on screen.
+if (current) await prepare(current);
 // Without it the page still works, but only online.
 navigator.serviceWorker?.register("sw.js").catch(() => {});

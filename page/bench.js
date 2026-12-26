@@ -1,6 +1,6 @@
 // What is written in each tool while the page is open, so that going to another tool and back loses nothing. It lives
 // in memory only.
-import * as tools from "../tools/index.js";
+import catalog from "./catalog.js";
 
 const LONGEST_LINE = 2000; // Characters that fit in a field of one line.
 
@@ -9,14 +9,11 @@ export const kept = (id) => values.get(id);
 export const keep = (id, now) => values.set(id, now);
 export const drop = (id) => values.delete(id);
 
-// The fields that a tool works on. The others only change how it works.
-const isMain = (field) => field.type === "file" || "example" in field;
-
-export const inUse = (id) => values.has(id) && tools[id].fields.some((field) => isMain(field) && kept(id)[field.id]);
+export const inUse = (id) => values.has(id) && catalog[id].takes.some((field) => kept(id)[field.id]);
 
 // The field that takes a text that comes from somewhere else, if the tool can take it.
 export function target(id, text) {
-  const field = tools[id].fields.find(isMain);
+  const [field] = catalog[id].takes;
   const fitsInLine = text.length <= LONGEST_LINE && !text.includes("\n");
   const canTake = field?.type === "textarea" || (field?.type === "text" && fitsInLine);
   return canTake ? field : null;
@@ -35,8 +32,8 @@ function accepts(accept, file) {
 
 // The tools that open a file, each one with the field that takes it.
 export function forFile(file) {
-  return Object.entries(tools)
-    .map(([id, { fields }]) => [id, fields.find((field) => field.type === "file")])
+  return Object.entries(catalog)
+    .map(([id, { takes }]) => [id, takes.find((field) => field.type === "file")])
     .filter(([, field]) => field && accepts(field.accept, file));
 }
 

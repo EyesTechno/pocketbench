@@ -1,11 +1,10 @@
 // Runs the generators and copies what they make.
-import * as tools from "../tools/index.js";
 import { inBoth, language, nearestCountry } from "./language.js";
 import { loadObject, save } from "./remembered.js";
 
 // The options chosen in each generator, so that a favourite one is ready to use. Never a text that someone typed.
 const OPTIONS = ["select", "number", "checkbox", "country"];
-const optionsOf = (id) => tools[id].fields.filter((field) => OPTIONS.includes(field.type));
+const optionsOf = (tool) => tool.fields.filter((field) => OPTIONS.includes(field.type));
 
 // What was saved could be from another version of the tool.
 function isValid(field, value) {
@@ -15,23 +14,23 @@ function isValid(field, value) {
 }
 
 // Before someone chooses a country, it is that of the browser.
-function guessed(id) {
-  const fields = tools[id].fields.filter(({ type }) => type === "country");
+function guessed(tool) {
+  const fields = tool.fields.filter(({ type }) => type === "country");
   return Object.fromEntries(fields.map((field) => [field.id, nearestCountry(field)]));
 }
 
-function saved(id) {
+function saved(id, tool) {
   const all = loadObject("options");
-  if (!tools[id].again || !Object.hasOwn(all, id)) return {};
+  if (!tool.again || !Object.hasOwn(all, id)) return {};
   const values = Object(all[id]);
-  const valid = optionsOf(id).filter((field) => Object.hasOwn(values, field.id) && isValid(field, values[field.id]));
+  const valid = optionsOf(tool).filter((field) => Object.hasOwn(values, field.id) && isValid(field, values[field.id]));
   return Object.fromEntries(valid.map((field) => [field.id, values[field.id]]));
 }
 
-export const chosen = (id) => ({ ...guessed(id), ...saved(id) });
+export const chosen = (id, tool) => ({ ...guessed(tool), ...saved(id, tool) });
 
-export function remember(id, values) {
-  const options = Object.fromEntries(optionsOf(id).map((field) => [field.id, values[field.id]]));
+export function remember(id, tool, values) {
+  const options = Object.fromEntries(optionsOf(tool).map((field) => [field.id, values[field.id]]));
   save("options", JSON.stringify({ ...loadObject("options"), [id]: options }));
 }
 
@@ -46,16 +45,14 @@ export async function write(text) {
   return navigator.clipboard.write([new ClipboardItem({ "text/plain": blob })]);
 }
 
-// Runs a generator and copies its first result. `copied` says whether it could.
-export function generate(id, values) {
-  const result = tools[id].run(values, language());
-  const first = (made) => partsOf(made)[0].value;
-  const copying = write(result instanceof Promise ? result.then(first) : first(result));
-  const copied = copying.then(
+// Copies the first part of what a generator made, or will make. Returns whether it could.
+export function copyFirstOf(made) {
+  const first = (result) => partsOf(result)[0].value;
+  const copying = write(made instanceof Promise ? made.then(first) : first(made));
+  return copying.then(
     () => true,
     () => false,
   );
-  return { result, copied };
 }
 
 export const select = (element) => getSelection().selectAllChildren(element);
