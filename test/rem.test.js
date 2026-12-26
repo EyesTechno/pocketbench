@@ -19,6 +19,11 @@ test("changes only the sizes in a style sheet", () => {
   for (const text of ["/* 16px */", '"16px"', "url(a-16px.png)", ".mt-16px{}", "#16px", "16pxx", "'it\\'s 16px'"]) assert.equal(run(text), text);
 });
 
+test("keeps the unit of zero inside a function", () => {
+  assert.equal(run("a{margin:0px;width:max(0px, 16px);inset:calc((1px + 0px) * 2) 0px}"), "a{margin:0;width:max(0rem, 1rem);inset:calc((1px + 0rem) * 2) 0}");
+  assert.equal(run("clamp(0rem, 1rem, 2rem)", "px"), "clamp(0px, 16px, 32px)");
+});
+
 test("stays fast with long input", () => {
   const start = performance.now();
   run("16px ".repeat(100000)); run("'".repeat(20000)); run("/*".repeat(20000)); run("9".repeat(20000)); run("url(".repeat(20000));
