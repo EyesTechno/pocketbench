@@ -1,5 +1,6 @@
 import { element } from "./element.js";
 import { fail } from "./fail.js";
+import { cssValue } from "./texts.js";
 
 const NAMES = {
   linear: [0, 0, 1, 1],
@@ -25,6 +26,14 @@ function progress([x1, y1, x2, y2], moment) {
     else high = middle;
   }
   return curve(y1, y2, (low + high) / 2);
+}
+
+// The curve inside "transition: opacity 200ms ease-in;", or the text as it is.
+function findCurve(text) {
+  const value = cssValue(text).toLowerCase();
+  const [curve] = /cubic-bezier\([^()]*\)/.exec(value) ?? [];
+  const keyword = value.split(/[\s,]+/).find((word) => Object.hasOwn(NAMES, word));
+  return curve ?? keyword ?? value;
 }
 
 // "cubic-bezier(0.4, 0, 1, 1)", "0.4 0 1 1" or a keyword. What is not a number becomes NaN.
@@ -86,8 +95,7 @@ export default {
   ],
 
   run({ text }) {
-    const input = text.trim().toLowerCase().replace(/;$/, "");
-    const points = readPoints(input);
+    const points = readPoints(findCurve(text));
     if (points.length !== 4 || points.some((n) => !(Math.abs(n) <= 100))) {
       throw fail(
         "Type four numbers, such as 0.25, 0.1, 0.25, 1, or a keyword such as ease-in.",

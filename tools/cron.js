@@ -203,6 +203,21 @@ function wallTime(now) {
   return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate(), date.getHours(), date.getMinutes());
 }
 
+// "/usr/bin/backup" or "node", but not "MON" or "?": six fields are a schedule with seconds, which is another thing.
+const COMMAND = new RegExp(`^(?!(?:${DAYS.join("|")})\\b)(?:[~.$/]|\\w*[a-z]{2})`, "i");
+
+// The schedule of a line of a crontab, which ends in its command, or of a YAML file.
+function findSchedule(text) {
+  const value = text
+    .trim()
+    .replace(/^(?:-\s*)?(?:cron|schedule)\s*:\s*/i, "")
+    .replace(/^(["'])(.*)\1$/, "$2")
+    .trim();
+  const words = value.split(/\s+/);
+  if (words[0].startsWith("@")) return words[0];
+  return COMMAND.test(words[5] ?? "") ? words.slice(0, 5).join(" ") : value;
+}
+
 export default {
   name: { en: "Cron expression", es: "Expresión cron" },
   about: {
@@ -226,7 +241,7 @@ export default {
   ],
 
   run({ text, zone }, lang = "en", now = Date.now()) {
-    const input = text.trim();
+    const input = findSchedule(text);
     if (/^@reboot$/i.test(input)) return TEXT[lang].reboot;
     const shortcut = input.toLowerCase();
     const schedule = Object.hasOwn(SHORTCUTS, shortcut) ? SHORTCUTS[shortcut] : input;

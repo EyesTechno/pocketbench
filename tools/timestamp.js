@@ -1,8 +1,15 @@
 import { fail } from "./fail.js";
 import { readDate } from "./read-date.js";
 
-// Numbers of 12 digits or more are milliseconds; shorter ones are seconds.
-const toMilliseconds = (number) => Math.round(Math.abs(number) >= 1e11 ? number : number * 1000);
+// The size of the number says its unit: seconds, milliseconds, microseconds or nanoseconds. Each one from its first
+// year on would be a date after the year 5000 in the one before.
+function toMilliseconds(number) {
+  const size = Math.abs(number);
+  if (size >= 1e19) return NaN;
+  if (size >= 1e17) return Math.round(number / 1e6);
+  if (size >= 1e14) return Math.round(number / 1000);
+  return Math.round(size >= 1e11 ? number : number * 1000);
+}
 
 export default {
   name: { en: "Unix timestamp", es: "Fecha Unix" },

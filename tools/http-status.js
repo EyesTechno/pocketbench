@@ -254,7 +254,8 @@ export default {
 
   run({ text }, lang) {
     const query = plain(text.trim());
-    const start = query.match(/^([1-5]\d{0,2})x{0,2}$/)?.[1];
+    // A whole line such as "HTTP/1.1 502 Bad Gateway" also has a code.
+    const start = (query.match(/^([1-5]\d{0,2})x{0,2}$/) ?? query.match(/(?<![\d.])([1-5]\d\d)(?![\d.])/))?.[1];
     const words = query.split(/\s+/);
     const found = Object.entries(CODES).filter(([code, texts]) =>
       start ? code.startsWith(start) : words.every((w) => plain(texts.join(" ")).includes(w)),

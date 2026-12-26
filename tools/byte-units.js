@@ -3,9 +3,22 @@ import { fail } from "./fail.js";
 const LETTERS = ["", "k", "M", "G", "T", "P", "E"];
 const PLACES = 6;
 
+// "500 megas" and "2 gigabytes" as "500 M" and "2 GB".
+const shorten = (text) =>
+  text.replace(/\b(kilo|mega|giga|tera)(s|bytes?|bits?)\b/i, (_, size, rest) => {
+    const unit = /^bit/i.test(rest) ? "bit" : "B";
+    return size[0].toUpperCase() + unit;
+  });
+
 // Size in bits as an exact fraction, so that large sizes lose nothing.
 function parse(text) {
-  const match = text.trim().match(/^(\d{1,30})(?:[.,](\d{1,30}))?\s*(?:([kmgtpe])(i?))?(bits?|bytes?|b)?$/i);
+  if (/\d\s*[kmgt]?(?:bps|(?:bits?|b)\/s)$/i.test(text.trim())) {
+    throw fail(
+      "This is a speed, not a size. Download time says how long a file takes at that speed.",
+      "Esto es una velocidad, no un tamaño. Tiempo de descarga dice cuánto tarda un archivo a esa velocidad.",
+    );
+  }
+  const match = shorten(text.trim()).match(/^(\d{1,30})(?:[.,](\d{1,30}))?\s*(?:([kmgtpe])(i?))?(bits?|bytes?|b)?$/i);
   if (!match) {
     throw fail(
       "Type a size such as 1.5 GB, 700 MiB or 100 Mbit.",
