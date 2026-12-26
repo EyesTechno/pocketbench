@@ -33,7 +33,8 @@ export default [
   ["dates", "week", "duration"],
   ["cron", "timezones"],
   ["regex", "escapes", "gitignore"],
-  ["diff", "jsonDiff", "lines"],
+  ["diff", "jsonDiff", "lines", "documents"],
+  ["documents", "fileHash"],
   ["lines", "list", "count"],
   ["cases", "slug"],
 ];

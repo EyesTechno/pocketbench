@@ -4,6 +4,7 @@ import { search } from "../tools/search.js";
 // Tools that stay on the page, and why.
 export const LEFT_OUT = {
   bezier: "its point is to watch the movement",
+  documents: "it is a page of its own, and unbinary has its own MCP server",
   favicon: "it needs a file, and a browser to open it",
   fileHash: "it needs a file, and this server reads none",
   imageBase64: "it needs a file, and this server reads none",

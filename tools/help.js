@@ -42,6 +42,7 @@ export default {
   url: { text: { en: "The part after # never reaches the server.", es: "La parte que va detrás de # nunca llega al servidor." } },
   urlEncode: { text: { en: "Encode each value on its own, not the whole address: otherwise its & and = change the meaning.", es: "Codifica cada valor por separado, no la dirección entera: si no, sus & y = cambian el significado." } },
   diff: { text: { en: "The result is a unified diff, the format that patch reads and git shows.", es: "El resultado es un diff unificado, el formato que lee patch y muestra git." } },
+  documents: { text: { en: "It is the page of unbinary, another tool of ours. The files are read in your browser and are not sent anywhere. To print, open it on its own page. It also works in git and as an MCP server: github.com/EyesTechno/unbinary.", es: "Es la página de unbinary, otra herramienta nuestra. Los archivos se leen en tu navegador y no se envían a ningún sitio. Para imprimir, ábrela en su propia página. También funciona en git y como servidor MCP: github.com/EyesTechno/unbinary." } },
   contrast: { text: { en: "WCAG asks for 4.5 in normal text and 3 in large text, icons and the edges of controls.", es: "WCAG pide 4,5 en el texto normal y 3 en el texto grande, los iconos y los bordes de los controles." } },
   totp: { text: { en: "The secret is as valuable as the password. Here it stays in the memory of this page until you close it.", es: "El secreto vale tanto como la contraseña. Aquí se queda en la memoria de esta página hasta que la cierras." } },
 };

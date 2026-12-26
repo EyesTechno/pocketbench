@@ -12,6 +12,7 @@ export default {
     replaced: "This replaced what you had here.", undo: "Undo", resize: "Resize the panels",
     working: "Working…", large: "That file is too large: the limit is 20 MB.", binary: "That file is not text.",
     aside: "Help", hideAside: "Hide the help", showAside: "Show the help", about: "Good to know", examples: "Examples", related: "Related tools", keys: "Keyboard", keyFind: "Find a tool", keyBack: "Go to the previous tool", keyCopy: "Copy the first result", keySide: "Show or hide the list",
+    ownPage: "Open on its own page", opening: "Opening…", offline: "This tool did not open. It is a page of its own and needs a connection.", retry: "Try again",
     language: "Language", other: "Cambiar a español",
   },
   es: {
@@ -26,6 +27,7 @@ export default {
     replaced: "Esto ha sustituido lo que tenías aquí.", undo: "Deshacer", resize: "Cambiar el tamaño de los paneles",
     working: "Calculando…", large: "El archivo es demasiado grande: el límite son 20 MB.", binary: "Ese archivo no es de texto.",
     aside: "Ayuda", hideAside: "Ocultar la ayuda", showAside: "Mostrar la ayuda", about: "Conviene saber", examples: "Ejemplos", related: "Herramientas relacionadas", keys: "Teclado", keyFind: "Buscar herramienta", keyBack: "Ir a la herramienta anterior", keyCopy: "Copiar el primer resultado", keySide: "Mostrar u ocultar la lista",
+    ownPage: "Abrir en su propia página", opening: "Abriendo…", offline: "Esta herramienta no se ha abierto. Es una página aparte y necesita conexión.", retry: "Reintentar",
     language: "Idioma", other: "Switch to English",
   },
 };

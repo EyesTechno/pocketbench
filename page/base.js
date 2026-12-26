@@ -31,6 +31,15 @@ export const setSize = (key, value) => { layout[key] = value; save("layout", JSO
 
 export const $ = (id) => document.getElementById(id);
 export const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+// Fills the main part. A page that is open inside it only hides, because taking it out would close it.
+export function paint(...kids) {
+  const view = $("view");
+  for (const child of [...view.children]) {
+    if (child.id === "guest") child.hidden = true;
+    else child.remove();
+  }
+  view.prepend(...kids);
+}
 export const button = (text, onclick, props = {}) => el("button", { type: "button", textContent: text, onclick, ...props });
 
 const ICONS = {

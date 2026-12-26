@@ -1,7 +1,7 @@
 // Draws a tool from its definition: what goes in, its options, the result and the help beside them.
 import * as tools from "../tools/index.js";
 import help from "../tools/help.js";
-import { $, button, canHover, el, favourites, iconButton, language, mac, name, setFavourite, setSize, size, t } from "./base.js";
+import { $, button, canHover, el, favourites, iconButton, language, mac, name, paint, setFavourite, setSize, size, t } from "./base.js";
 import { drop, kept } from "./bench.js";
 import { relatedTo } from "./finder.js";
 import { pasteButtons } from "./paste.js";
@@ -64,7 +64,38 @@ function splitter(work, shape) {
   return bar;
 }
 
-function drawAside(id, use) {
+// The name of the tool, with the buttons for its favourite and the help.
+export function heading(id, changed) {
+  const star = iconButton("star", t("favourite"), () => {
+    const isFavourite = star.ariaPressed !== "true";
+    setFavourite(id, isFavourite);
+    star.ariaPressed = String(isFavourite);
+    changed();
+  });
+  star.classList.add("star");
+  star.ariaPressed = String(favourites().includes(id));
+
+  const isHelpOpen = () => size("aside") ?? matchMedia("(min-width: 1280px)").matches;
+  const helper = iconButton("help", "", () => {
+    setSize("aside", !isHelpOpen());
+    showHelp();
+  }, { id: "toggle-aside" });
+  helper.setAttribute("aria-controls", "aside");
+  function showHelp() {
+    const isOpen = isHelpOpen();
+    const label = t(isOpen ? "hideAside" : "showAside");
+    document.documentElement.dataset.aside = isOpen ? "open" : "closed";
+    helper.ariaExpanded = String(isOpen);
+    helper.ariaLabel = label;
+    helper.title = label;
+  }
+  showHelp();
+
+  const about = el("p", { textContent: tools[id].about[language()] });
+  return el("header", {}, star, el("h1", { textContent: name(id) }), about, helper);
+}
+
+export function drawAside(id, use) {
   const notes = help[id], others = relatedTo(id), key = (text, keys) => el("li", {}, el("span", { textContent: text }), el("kbd", { textContent: keys }));
   const command = mac ? "⌘ " : "Ctrl ";
   const part = (title, ...kids) => el("section", {}, el("h2", { textContent: title }), ...kids);
@@ -73,7 +104,7 @@ function drawAside(id, use) {
     ...(notes?.text ? [part(t("about"), el("p", { textContent: notes.text[language()] }))] : []),
     ...(notes?.examples ? [part(t("examples"), el("ul", {}, ...notes.examples.map((example) => el("li", {}, button(example.name[language()], () => use(example.values))))))] : []),
     ...(others.length ? [el("nav", { ariaLabel: t("related") }, el("h2", { textContent: t("related") }), el("ul", {}, ...others.map((other) => el("li", {}, el("a", { href: `#${other}`, textContent: name(other), title: tools[other].about[language()] })))))] : []),
-    ...(canHover.matches ? [part(t("keys"), el("ul", { className: "keys" }, key(t("keyFind"), `${command}K`), key(t("keyBack"), `${command}K ↵`), key(t(tools[id].again ? "again" : "keyCopy"), `${command}↵`), key(t("keySide"), `${command}B`)))] : []));
+    ...(canHover.matches ? [part(t("keys"), el("ul", { className: "keys" }, key(t("keyFind"), `${command}K`), key(t("keyBack"), `${command}K ↵`), ...(tools[id].page ? [] : [key(t(tools[id].again ? "again" : "keyCopy"), `${command}↵`)]), key(t("keySide"), `${command}B`)))] : []));
 }
 
 // Returns what the rest of the page can do with the tool on screen.
@@ -215,19 +246,11 @@ export function drawTool(id, { replaced, send, restore, changed }) {
       ...(options.length ? [el("div", { className: "options", role: "group", ariaLabel: t("options") }, ...options.map(field))] : []),
       ...(actions.length ? [el("div", { className: "actions" }, ...actions)] : [])));
 
-  const star = iconButton("star", t("favourite"), () => { const on = star.ariaPressed !== "true"; setFavourite(id, on); star.ariaPressed = String(on); changed(); }, { ariaPressed: String(favourites().includes(id)) });
-  star.classList.add("star");
-  const isOpen = () => size("aside") ?? matchMedia("(min-width: 1280px)").matches;
-  const helper = iconButton("help", "", () => { setSize("aside", !isOpen()); show(); }, { id: "toggle-aside" });
-  const show = () => { const open = isOpen(); document.documentElement.dataset.aside = open ? "open" : "closed"; helper.ariaExpanded = String(open); helper.ariaLabel = helper.title = t(open ? "hideAside" : "showAside"); };
-  show();
-  helper.setAttribute("aria-controls", "aside");
-
   const work = el("div", { className: `work ${shape}` });
   work.append(form, el("section", { className: "out", ariaLabel: t("result") }, el("div", { className: "strip" }, title, status, tray), out));
   document.title = `${name(id)} | Pocketbench`;
   $("view").className = "tool";
-  $("view").replaceChildren(el("header", {}, star, el("h1", { textContent: name(id) }), el("p", { textContent: tool.about[language()] }), helper), work);
+  paint(heading(id, changed), work);
   form.after(splitter(work, shape));
   drawAside(id, use);
   update();

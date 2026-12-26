@@ -4,7 +4,7 @@ Small developer tools that run entirely in your browser.
 
 **Try it:** https://eyestechno.github.io/pocketbench/
 
-Nothing you type leaves the page. Its security policy blocks every network request a tool could make, so it is safe for tokens and private data. No accounts, no tracking. After the first visit it also works without a connection, and the browser can install it as an app.
+Nothing you type leaves the page. Its security policy blocks every network request a tool could make, so it is safe for tokens and private data. No accounts, no tracking. After the first visit it also works without a connection, and the browser can install it as an app. Only "Compare documents" needs one: it shows the page of [unbinary](https://github.com/EyesTechno/unbinary), which does not send your files anywhere either.
 
 There are more than 80 tools: random values and test data, JSON, YAML, CSV and other formats, encoding, images and files, hashes, tokens and certificates, text, networks, CSS and color, dates and numbers. In English and Spanish.
 
@@ -43,7 +43,7 @@ It offers seven tools instead of one for each of the page:
 
 npx downloads it the first time. After that the server runs on your computer, does not connect to anything and reads no files. A tool that takes more than 5 seconds or too much memory is stopped. Your client does see what goes in and out, so do not give it real passwords, keys or tokens. The results can repeat text that you did not write, and that text can try to give orders to the client.
 
-Some tools stay on the page: the easing curve and the SVG to CSS converter need a screen, the ones for images and files need a file, and a model writes filler text on its own.
+Some tools stay on the page: the easing curve and the SVG to CSS converter need a screen, the ones for images and files need a file, and a model writes filler text on its own. To compare documents from a client, use the MCP server of [unbinary](https://github.com/EyesTechno/unbinary).
 
 ## Add a tool
 
@@ -62,6 +62,7 @@ A tool can also have:
 - `layout: "compare"`: its first texts go side by side and the result below. The page works out any other layout from the fields.
 - `file`: the name of the file when the result is downloaded, or a function that gets the values and returns it.
 - `again: true`: for random results. A button makes a new one and copies its first part, also from the start page if the tool is a favourite, and the page remembers the options.
+- `page`: the address of another page of this site, in each language, to show in place of the fields. It needs a connection.
 - `live`: a function that gets the values and says whether to run again each second.
 
 Fields use the types of HTML inputs, plus `textarea` and `select`. One of type `file` gives the file itself, or null, and also takes what is dropped or pasted on the page. `accept` and `multiple` work as in HTML. With `multiple` it gives a list.
