@@ -25,8 +25,8 @@ export default {
       options: {
         4: { en: "4: random", es: "4: aleatorio" },
         7: {
-          en: "7: starts with the date, sorts well in databases",
-          es: "7: empieza por la fecha, se ordena bien en bases de datos",
+          en: "7: in order of date",
+          es: "7: en orden de fecha",
         },
       },
     },

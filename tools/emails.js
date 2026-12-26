@@ -18,8 +18,8 @@ export default {
         any: { en: "A mix of the three", es: "Mezcla de los tres" },
         ...Object.fromEntries(DOMAINS.map((d) => [d, { en: d, es: d }])),
         "mail.test": {
-          en: "mail.test: only exists if you create it in your network",
-          es: "mail.test: solo existe si lo creas en tu red",
+          en: "mail.test: in your own network",
+          es: "mail.test: solo en tu red",
         },
         none: { en: "None: only the username", es: "Ninguno: solo el usuario" },
       },

@@ -68,8 +68,8 @@ export default {
         keep: { en: "Keep them", es: "Dejarlas" },
         once: { en: "Keep the first one", es: "Dejar la primera" },
         count: {
-          en: "Count them, most frequent first",
-          es: "Contarlas, las más frecuentes primero",
+          en: "Count, most frequent first",
+          es: "Contar, de más a menos veces",
         },
         only: { en: "Show only the repeated ones", es: "Mostrar solo las repetidas" },
       },

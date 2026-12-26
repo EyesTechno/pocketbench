@@ -72,3 +72,15 @@ test("related tools exist and appear once in each group", () => {
     for (const id of group) assert.ok(Object.hasOwn(tools, id), `"${id}" in tools/related.js is not a tool`);
   }
 });
+
+// A closed list cuts what does not fit without a sign. This is what fits on a computer with a wide font.
+test("the options of a list are short enough to read whole", () => {
+  const MOST_LETTERS = 30;
+  const isOfPlaces = ({ options }) => "Europe/Madrid" in options;
+  for (const [id, { fields = [] }] of Object.entries(tools)) {
+    const lists = fields.filter((field) => field.type === "select" && !isOfPlaces(field));
+    const texts = lists.flatMap(({ options }) => Object.values(options).flatMap(({ en, es }) => [en, es]));
+    const long = texts.filter((text) => text.length > MOST_LETTERS);
+    assert.deepEqual(long, [], id);
+  }
+});

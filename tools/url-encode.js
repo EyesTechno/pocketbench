@@ -42,10 +42,10 @@ export default {
       label: { en: "The text is", es: "El texto es" },
       options: {
         value: { en: "One value of an address", es: "Un valor de una dirección" },
-        form: { en: "A form value (spaces as +)", es: "Un valor de formulario (espacios como +)" },
+        form: { en: "A form value (spaces as +)", es: "De un formulario (espacio = +)" },
         address: {
-          en: "A whole address (keeps / ? & =)",
-          es: "Una dirección completa (conserva / ? & =)",
+          en: "An address (keeps / ? & =)",
+          es: "Una dirección (deja / ? & =)",
         },
       },
     },

@@ -49,7 +49,7 @@ export default {
       type: "select",
       label: { en: "Write as", es: "Escribir como" },
       options: {
-        json: { en: "JSON, JavaScript or Python list", es: "Lista de JSON, JavaScript o Python" },
+        json: { en: "JSON, JavaScript or Python", es: "JSON, JavaScript o Python" },
         sql: { en: "SQL list, for IN (…)", es: "Lista de SQL, para IN (…)" },
         shell: { en: "Shell arguments", es: "Argumentos de consola" },
         regex: { en: "Regular expression", es: "Expresión regular" },

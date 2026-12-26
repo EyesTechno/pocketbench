@@ -26,8 +26,8 @@ export default {
         nie: { en: "NIE: foreign people", es: "NIE: personas extranjeras" },
         cif: { en: "CIF: companies (A and B)", es: "CIF: empresas (A y B)" },
         entity: {
-          en: "CIF: associations, public bodies and other entities",
-          es: "CIF: asociaciones, organismos públicos y otras entidades",
+          en: "CIF: associations and others",
+          es: "CIF: asociaciones y otras",
         },
         any: { en: "A mix of all", es: "Mezcla de todos" },
       },

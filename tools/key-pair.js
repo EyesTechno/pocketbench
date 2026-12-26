@@ -76,7 +76,7 @@ export default {
         p384: { en: "ECDSA P-384 (ES384)", es: "ECDSA P-384 (ES384)" },
         rsa2048: { en: "RSA 2048 bits", es: "RSA de 2048 bits" },
         rsa3072: { en: "RSA 3072 bits", es: "RSA de 3072 bits" },
-        rsa4096: { en: "RSA 4096 bits (takes seconds)", es: "RSA de 4096 bits (tarda segundos)" },
+        rsa4096: { en: "RSA 4096 bits (takes seconds)", es: "RSA de 4096 bits (tarda más)" },
       },
     },
     {

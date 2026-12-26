@@ -49,3 +49,8 @@ test("copes with long texts that have nothing in common", () => {
   const [a, b] = ["a", "b"].map((mark) => Array.from({ length: 20000 }, (_, i) => `${mark}${i}`));
   assert.equal(diffLines(a, b).length, 40000);
 });
+
+test("counts the lines that change, in words that fit any number", () => {
+  const [{ label }] = diff.run({ before: "a", after: "b", context: "3" });
+  assert.deepEqual(label, { en: "Added: 1, removed: 1", es: "Añadidas: 1, quitadas: 1" });
+});
