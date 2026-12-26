@@ -5,7 +5,7 @@ export default {
   about: { en: "SHA-256, SHA-384, SHA-512 and SHA-1 of a text, also as an integrity attribute", es: "SHA-256, SHA-384, SHA-512 y SHA-1 de un texto, también como atributo integrity" },
   category: "security",
   fields: [
-    { id: "text", type: "textarea", label: { en: "Text (line breaks count as LF)", es: "Texto (los saltos de línea cuentan como LF)" }, example: "Hello, world" },
+    { id: "text", type: "textarea", exact: true, label: { en: "Text (line breaks count as LF)", es: "Texto (los saltos de línea cuentan como LF)" }, example: "Hello, world" },
     { id: "format", type: "select", label: { en: "Format", es: "Formato" }, options: { hex: { en: "Hexadecimal", es: "Hexadecimal" }, base64: { en: "Base64", es: "Base64" }, sri: { en: "Integrity attribute (SRI)", es: "Atributo integrity (SRI)" } } },
   ],
   run({ text, format }) {

@@ -127,7 +127,7 @@ function open(id, kept = {}) {
         const bytes = await file.arrayBuffer();
         if (turn !== last) return;
         let text;
-        try { text = new TextDecoder("utf-8", { fatal: true }).decode(bytes); } catch { throw t.binary; }
+        try { text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: !!f.exact }).decode(bytes); } catch { throw t.binary; }
         if (text.includes("\0")) throw t.binary;
         inputs[f.id].value = text; update();
       } catch (e) { status.textContent = typeof e === "string" ? e : e.message; }

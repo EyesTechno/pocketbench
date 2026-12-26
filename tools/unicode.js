@@ -52,7 +52,7 @@ export default {
   name: { en: "Unicode inspector", es: "Inspector Unicode" },
   about: { en: "Find invisible characters and see the code of each one", es: "Encuentra caracteres invisibles y mira el código de cada uno" },
   category: "text",
-  fields: [{ id: "text", type: "textarea", label: { en: "Text", es: "Texto" }, example: "pass\u200bword\u00a0= “p\u0430ypal” 👩‍💻" }],
+  fields: [{ id: "text", type: "textarea", exact: true, label: { en: "Text", es: "Texto" }, example: "pass\u200bword\u00a0= “p\u0430ypal” 👩‍💻" }],
   run({ text }) {
     if (!text) throw fail("Type or paste some text.", "Escribe o pega un texto.");
     const all = [...text], found = hidden(all), strange = new Set(found.map(({ i }) => i)), words = mixed(text);
