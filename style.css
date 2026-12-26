@@ -84,8 +84,19 @@ button {
   padding: 4px 10px;
   min-height: var(--tall);
 }
+/* The arrow of the browser touches the border, so this one takes its place. */
 select {
+  appearance: none;
   max-width: 100%;
+  padding-right: 30px;
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(-45deg, transparent 50%, currentColor 50%);
+  background-position:
+    right 16px center,
+    right 11px center;
+  background-size: 5px 5px;
+  background-repeat: no-repeat;
 }
 button,
 summary,
@@ -1278,7 +1289,7 @@ dialog::backdrop {
     height: 49px;
   }
   footer select {
-    background: var(--deep);
+    background-color: var(--deep);
     border-color: var(--deep-soft);
   }
   footer :focus-visible {
