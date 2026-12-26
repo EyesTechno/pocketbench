@@ -6,7 +6,8 @@ import { pasteButtons, pasteRich } from "./paste.js";
 
 const LARGEST = 2e7; // Bytes of a file that goes in a text field.
 const FROM_HTML = ["min", "max", "step", "accept", "multiple", "inputMode"];
-const IS_OPTIONAL = /\((optional|opcional)\b/;
+
+export const isOptional = (field) => /\(optional\b/.test(field.label.en);
 
 // A text field turns the line breaks of Windows (CRLF) into LF. Where each byte counts, the text of a file is kept as
 // it was until someone edits it.
@@ -144,7 +145,7 @@ export function createFields(tool, { before, update, onEdit, newTurn, result }) 
     // A tool that takes files has a field for them.
     const opener = fileField ? [] : openerFor(field);
     const strip = el("div", { className: "strip" }, label, ...pasteButtonsFor(field), ...opener);
-    const isSmall = !("example" in field) || IS_OPTIONAL.test(field.label.en);
+    const isSmall = !("example" in field) || isOptional(field);
     return el("div", { className: `field textarea${isSmall ? " small" : ""}` }, strip, inputs[field.id]);
   }
 

@@ -1,5 +1,6 @@
 // Runs the tool on screen each time that something changes, and shows what comes out.
 import { el } from "./dom.js";
+import { isOptional } from "./fields.js";
 import { language, t } from "./language.js";
 import { copyFirstOf, messageOf, partsOf, remember } from "./run.js";
 
@@ -57,7 +58,8 @@ export function createRunner(id, tool, { needed, fields, result, newTurn, onAske
     fields.showOnlyNeeded(values);
     const asked = needed.filter((field) => !field.when || field.when(values));
     onAsked(asked);
-    if (asked.length && asked.every((field) => !values[field.id])) return showWaiting();
+    const required = asked.filter((field) => !isOptional(field));
+    if (required.length && required.every((field) => !values[field.id])) return showWaiting();
 
     const slow = setTimeout(() => {
       if (isLast()) showWorking();

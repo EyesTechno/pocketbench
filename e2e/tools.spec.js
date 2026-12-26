@@ -173,3 +173,14 @@ for (const [id, tool] of toolsWithResult) {
     expect(errors).toEqual([]);
   });
 }
+
+test("answers for now and today without a date", async ({ page }) => {
+  await page.goto("/#timestamp");
+  const seconds = page.locator("main pre").nth(1);
+  const now = Math.floor(Date.now() / 1000);
+  await expect.poll(async () => Number(await seconds.textContent())).toBeGreaterThan(now);
+  await page.locator("#field-text").fill("1700000000");
+  await expect(seconds).toHaveText("1700000000");
+  await page.goto("/#week");
+  await expect(page.locator("main pre").first()).toHaveText(/^\d{4}-W\d\d$/);
+});
