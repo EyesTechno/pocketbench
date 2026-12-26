@@ -18,6 +18,10 @@ const LETTER = {
   "?": "?",
 };
 
+// Word changes quotes and dashes: “a”, ‘a’, –d and –name.
+const CURLY_QUOTES = { "“": "”", "‘": "’" };
+const LONG_DASH = /[–—]/;
+
 const LAST_CHARACTER = 0x10ffff;
 // One or more bytes (\x41 or \101), \u00e9, \U0001f600 or a backslash and any other character.
 const ANSI_ESCAPE = /((?:\\x[\da-fA-F]{1,2}|\\[0-7]{1,3})+)|\\u([\da-fA-F]{1,4})|\\U([\da-fA-F]{1,8})|\\([^])/g;
@@ -74,6 +78,12 @@ class Splitter {
       this.#at += 2;
     } else if (character === "'") {
       this.#add(this.#quoted(1, false));
+    } else if (character in CURLY_QUOTES) {
+      this.#add(this.#quoted(1, false, CURLY_QUOTES[character]));
+    } else if (this.#word === null && LONG_DASH.test(character)) {
+      const isLetter = /^.\w(?:[\s=]|$)/.test(this.#text.slice(this.#at, this.#at + 3));
+      this.#add(isLetter ? "-" : "--");
+      this.#at++;
     } else if (character === "$" && this.#text[this.#at + 1] === "'") {
       this.#add(decodeAnsi(this.#quoted(2, true)));
     } else if (character === '"') {
@@ -132,9 +142,8 @@ class Splitter {
   }
 
   // Returns what there is up to the quote that closes, and moves after it.
-  #quoted(length, hasEscapes) {
+  #quoted(length, hasEscapes, quote = this.#text[this.#at + length - 1]) {
     const start = this.#at + length;
-    const quote = this.#text[start - 1];
     let end = start;
     while (end < this.#text.length && this.#text[end] !== quote) {
       end += hasEscapes && this.#text[end] === "\\" ? 2 : 1;

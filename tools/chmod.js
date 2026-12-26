@@ -79,6 +79,14 @@ function applyClause(mode, clause) {
   return changed;
 }
 
+// The permissions of "sudo chmod -R 755 folder" and of a line of ls -l, or the text as it is.
+function findPermissions(text) {
+  const command = /^(?:\$ )?(?:sudo )?chmod\s+(?:-\w+\s+|--\w+\s+)*(\S+)/.exec(text);
+  const [first] = text.split(/\s/);
+  if (command) return command[1];
+  return LISTED.test(first) ? first : text;
+}
+
 function parse(text) {
   const octal = /^(0o)?[0-7]{1,5}$/i.test(text) ? parseInt(text.replace(/^0o/i, ""), 8) : NaN;
   if (octal <= 0o7777) return octal;
@@ -131,7 +139,7 @@ export default {
 
   run({ text }, lang) {
     const words = TEXT[lang];
-    const mode = parse(text.trim());
+    const mode = parse(findPermissions(text.trim()));
     const results = [
       { label: { en: "Number", es: "Número" }, value: writeNumber(mode) },
       {

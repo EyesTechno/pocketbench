@@ -40,11 +40,13 @@ export default {
         "Este texto es demasiado largo: el límite son 2.000.000 de caracteres.",
       );
     }
+    // The CSS of a page comes with its element.
+    const css = text.replace(/^\s*<style[^>]*>([^]*)<\/style>\s*$/i, "$1");
     const { format } = await import("./css-format.js");
     const tab = indent === "tab" ? "\t" : " ".repeat(Number(indent) || 0);
-    const result = format(text, indent === "none" ? null : tab);
+    const result = format(css, indent === "none" ? null : tab);
     if (indent !== "none") return result;
-    const saved = Math.max(0, Math.round((1 - result.length / text.length) * 100));
+    const saved = Math.max(0, Math.round((1 - result.length / css.length) * 100));
     return [{ label: { en: `${saved}% smaller`, es: `${saved} % menos` }, value: result }];
   },
 };

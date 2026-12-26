@@ -204,6 +204,15 @@ function summarize(found, lang) {
   return `${words.browser}: ${browser}\n${words.cdn}: ${shared}`;
 }
 
+// What the header says, also as nginx, Apache or a JavaScript object write it.
+function findDirectives(text) {
+  const value = text
+    .trim()
+    .replace(/^(?:add_header|header\s+(?:always\s+)?set)\s+/i, "")
+    .replace(/^["']?cache-control["']?\s*:?\s*/i, "");
+  return /^(["'])(.*)\1(?:\s+always)?\s*[;,]?$/.exec(value)?.[2] ?? value;
+}
+
 export default {
   name: { en: "Cache-Control explained", es: "Entender Cache-Control" },
   about: {
@@ -221,7 +230,7 @@ export default {
   ],
 
   run({ text }, lang) {
-    const body = text.trim().replace(/^cache-control\s*:/i, "");
+    const body = findDirectives(text);
     // Commas inside quotes belong to the value, as in no-cache="set-cookie, x-id".
     const pieces = body.match(/(?:"[^"]*"|[^,"]|")+/g) || [];
     const parts = pieces.map((piece) => piece.trim()).filter(Boolean);

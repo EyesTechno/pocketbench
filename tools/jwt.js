@@ -165,7 +165,11 @@ function describeDates(payload, lang) {
 
 // The header, the claims and the signature, in Base64.
 function split(text) {
-  const token = text.trim().replace(/^Bearer\s+/i, "");
+  // Also inside a header, in quotes or not: Authorization: Bearer eyJ…
+  const token = text
+    .trim()
+    .replace(/^(?:-H\s+)?["']?(?:(?:authorization["']?\s*:\s*)?["']?bearer\s+)?/i, "")
+    .replace(/["',;]+$/, "");
   const parts = token.replace(/\s/g, "").split(".");
   if (parts.length === 5) {
     throw fail(

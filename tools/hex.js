@@ -8,9 +8,22 @@ const STYLES = {
   escape: (pairs) => pairs.map((pair) => `\\x${pair}`).join(""),
 };
 
+// "00000000: 486f 6c61  Hola" from xxd, hexdump -C or this tool: where it starts, up to 16 bytes and their characters.
+const DUMP_ROW = /^[\da-f]{7,8}(?::\s|\s\s)((?:[\da-f]{2} {0,2}){1,16})/i;
+const DUMP_END = /^[\da-f]{7,8}$/i;
+
+// The bytes of a dump, or the text as it is.
+function withoutPlaces(text) {
+  const rows = text.split(/\r?\n/).filter((row) => row.trim());
+  const isDump = rows.length > 0 && rows.every((row, i) => DUMP_ROW.test(row) || (i > 0 && DUMP_END.test(row)));
+  return isDump ? rows.map((row) => DUMP_ROW.exec(row)?.[1] ?? "").join(" ") : text;
+}
+
 function parse(text) {
   const bytes = [];
-  for (const token of text.replace(/\\x/gi, " ").split(/[\s,:;-]+/)) {
+  for (const token of withoutPlaces(text)
+    .replace(/\\x/gi, " ")
+    .split(/[\s,:;-]+/)) {
     const digits = token.replace(/^0x/i, "");
     if (!digits) continue;
     if (!/^[\da-f]+$/i.test(digits)) {

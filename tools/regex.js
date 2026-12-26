@@ -92,6 +92,16 @@ function explain(message) {
   return en ? fail(en, es) : fail(message, `La expresión no es válida: ${message}`);
 }
 
+// "/\d+/g" as in code looks for the slashes too.
+function noMatches(pattern) {
+  const [, inside] = /^\/(.+)\/[a-z]*$/.exec(pattern) ?? [];
+  if (!inside) return fail("No matches.", "No hay coincidencias.");
+  return fail(
+    `No matches. Write it without the slashes around: ${inside}`,
+    `No hay coincidencias. Escríbela sin las barras de los lados: ${inside}`,
+  );
+}
+
 export default {
   name: { en: "Regular expression tester", es: "Probar expresiones regulares" },
   about: {
@@ -152,7 +162,7 @@ export default {
           "repeticiones, como (a+)+.",
       );
     }
-    if (!count) throw fail("No matches.", "No hay coincidencias.");
+    if (!count) throw noMatches(values.pattern);
     const parts = [{ label: { en: `Matches: ${count}`, es: `Coincidencias: ${count}` }, value: list }];
     if (replaced !== undefined) {
       parts.unshift({ label: { en: "Replaced text", es: "Texto reemplazado" }, value: replaced });

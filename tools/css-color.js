@@ -1,5 +1,7 @@
 import { toHex as bytesToHex } from "./bytes.js";
+import names from "./color-names.js";
 import { fail } from "./fail.js";
+import { cssValue } from "./texts.js";
 
 // Colors as [red, green, blue], where 0 to 1 is what sRGB can show, and other color spaces as their own three numbers.
 export const clamp = (number, max = 1) => Math.min(max, Math.max(0, number));
@@ -105,8 +107,8 @@ export function parseColor(text) {
       `"${shown}" is not a color such as #ff9d73, rgb(255 157 115), hsl(18 100% 73%) or oklch(0.78 0.13 45).`,
       `«${shown}» no es un color como #ff9d73, rgb(255 157 115), hsl(18 100% 73%) u oklch(0.78 0.13 45).`,
     );
-  const input = text.trim().toLowerCase();
-  const digits = HEX.exec(input)?.[1];
+  const input = cssValue(text).toLowerCase();
+  const digits = names.get(input) ?? HEX.exec(input)?.[1];
   if (digits) return parseHex(digits);
 
   const [, space, inside = ""] = FUNCTION.exec(input) || [];

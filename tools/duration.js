@@ -122,7 +122,8 @@ export default {
   ],
 
   run({ text }, lang = "en") {
-    const { isNegative, parts } = read(text.trim());
+    // 1,5 h as in Spanish. With three decimals the comma could be for thousands.
+    const { isNegative, parts } = read(text.trim().replace(/(\d),(\d{1,2})(?!\d)/g, "$1.$2"));
     const months = (parts.Y || 0) * 12 + (parts.M || 0);
     const seconds = round(
       Object.entries(SECONDS).reduce((sum, [unit, length]) => sum + (parts[unit] || 0) * length, 0),

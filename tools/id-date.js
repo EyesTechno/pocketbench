@@ -68,7 +68,12 @@ export default {
   ],
 
   run({ text }) {
-    const id = text.trim().replace(/^ObjectId\(["'](.*)["']\)$/, "$1");
+    const id = text
+      .trim()
+      .replace(/^ObjectId\(["'](.*)["']\)$/, "$1")
+      .replace(/^["'](.*)["'],?$/, "$1")
+      // https://x.com/user/status/1234567890123456789?s=20
+      .replace(/^https?:\/\/\S+\/status(?:es)?\/(\d+)\S*$/, "$1");
     if (/^[\da-f]{8}-/i.test(id)) {
       throw fail("This looks like a UUID: use the UUID inspector.", "Esto parece un UUID: usa Inspeccionar UUID.");
     }

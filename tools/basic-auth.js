@@ -1,6 +1,21 @@
 import { fail } from "./fail.js";
 import { fromBase64, toBase64, utf8 } from "./bytes.js";
 
+const HEADER = /^(?:-H\s+)?["']?(?:(?:proxy-)?authorization["']?\s*:\s*)?["']?basic\s+([^\s:"']+)["',;]*$/i;
+
+const readPair = (base64) => new TextDecoder("utf-8", { fatal: true }).decode(fromBase64(base64));
+
+// The Base64 of a header, or of a text that is only its last part.
+function findBase64(text) {
+  const [, inHeader] = HEADER.exec(text) ?? [];
+  if (inHeader || text.includes(":")) return inHeader;
+  try {
+    return readPair(text).includes(":") ? text : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export default {
   name: { en: "Basic auth header", es: "Cabecera Basic auth" },
   about: {
@@ -21,11 +36,11 @@ export default {
   ],
 
   run({ text }, lang) {
-    const header = text.trim().match(/^(?:(?:proxy-)?authorization:\s*)?basic\s+([^\s:]+)$/i);
-    if (header) {
+    const base64 = findBase64(text.trim());
+    if (base64) {
       let pair;
       try {
-        pair = new TextDecoder("utf-8", { fatal: true }).decode(fromBase64(header[1]));
+        pair = readPair(base64);
       } catch {
         throw fail(
           "The part after “Basic” is not valid Base64 text.",

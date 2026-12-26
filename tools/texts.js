@@ -3,6 +3,13 @@
 // A name that is the same in both languages.
 export const same = (text) => ({ en: text, es: text });
 
+// "teal" from a line of CSS such as "color: teal;".
+export const cssValue = (text) =>
+  text
+    .trim()
+    .replace(/^[\w-]+\s*:\s*/, "")
+    .replace(/\s*;$/, "");
+
 // 7 as "07", for dates and times.
 export const twoDigits = (number) => String(number).padStart(2, "0");
 
