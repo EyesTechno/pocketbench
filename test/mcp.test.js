@@ -152,10 +152,11 @@ test("a value cannot pass for another one", () => {
 
 test("no tool can use the network, files or programs", () => {
   const folder = new URL("../tools/", import.meta.url);
-  for (const name of readdirSync(folder)) {
-    const code = readFileSync(new URL(name, folder), "utf8");
-    for (const [, from] of code.matchAll(/^(?:import|export)\b[^;"']*["']([^"']+)["'];/gm)) assert.match(from, /^\.\/[\w-]+\.js$/, `${name} imports ${from}`);
-    assert.doesNotMatch(code, /\bimport\s*\(|\bprocess\.|\brequire\s*\(|sendBeacon/, name);
+  for (const name of readdirSync(folder, { recursive: true }).filter((file) => file.endsWith(".js"))) {
+    const code = readFileSync(new URL(name.replaceAll("\\", "/"), folder), "utf8");
+    for (const [, from] of code.matchAll(/^(?:import|export)\b[^;"']*["']([^"']+)["'];/gm)) assert.match(from, /^\.\/(vendor\/[\w-]+\/)?[\w-]+\.js$/, `${name} imports ${from}`);
+    // A library loads when its tool runs. It is one of the files here too.
+    assert.doesNotMatch(code.replace(/\bimport\("\.\/vendor\/[\w-]+\/[\w-]+\.js"\)/g, ""), /\bimport\s*\(|\bprocess\.|\brequire\s*\(|sendBeacon/, name);
   }
   assert.match(readFileSync(new URL("../mcp/worker.js", import.meta.url), "utf8"), /delete globalThis/);
   assert.deepEqual(Object.keys(all).filter((id) => !(id in tools)), Object.keys(LEFT_OUT));

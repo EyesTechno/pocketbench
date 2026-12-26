@@ -64,6 +64,8 @@ export default {
   phones: "fake mock dummy telephone mobile cell 555 teléfono móvil número falsos",
   photoData: "exif gps xmp iptc geolocation geotag image imagen imágenes picture pictures photos fotos location privacy privacidad delete strip clean scrub viewer view read ver leer borrar eliminar limpiar quitar remove from an my de una la mi",
   pkce: "oauth code verifier challenge",
+  qr: "generator maker create generate generador generar hacer crear wifi vcard link url para un una de",
+  qrRead: "scanner scan reader decode decoder escanear lector descifrar qr from image imagen screenshot de una un desde",
   randomBytes: "secret api key token generator secreto",
   randomDates: "fake mock dummy birthday birth date of time aleatorias fecha nacimiento cumpleaños",
   ratio: "16:9 resize width height proportion",

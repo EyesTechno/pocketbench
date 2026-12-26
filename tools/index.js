@@ -64,6 +64,8 @@ export { default as people } from "./people.js";
 export { default as phones } from "./phones.js";
 export { default as photoData } from "./photo-data.js";
 export { default as pkce } from "./pkce.js";
+export { default as qrRead } from "./qr-read.js";
+export { default as qr } from "./qr.js";
 export { default as randomBytes } from "./random-bytes.js";
 export { default as randomDates } from "./random-dates.js";
 export { default as ratio } from "./ratio.js";

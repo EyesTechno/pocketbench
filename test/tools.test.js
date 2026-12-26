@@ -7,7 +7,7 @@ import related from "../tools/related.js";
 const both = (text, where) => { for (const lang of ["en", "es"]) assert.ok(text?.[lang], `${where} needs a text in "${lang}"`); };
 
 // These need a browser to open images. test/ covers their other parts, and e2e/ runs them.
-const BROWSER = new Set(["favicon", "imageColors", "imageConvert", "imagesPdf"]);
+const BROWSER = new Set(["favicon", "imageColors", "imageConvert", "imagesPdf", "qrRead"]);
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 
 for (const [id, tool] of Object.entries(tools)) test(`${id} is complete and its example works`, async () => {

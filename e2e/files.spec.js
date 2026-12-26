@@ -153,3 +153,25 @@ test("puts images in a PDF by the numbers in their names", async ({ page }) => {
   expect([...pdf.matchAll(/MediaBox \[0 0 (\S+)/g)].map((m) => m[1])).toEqual(["841.89", "595.28"]);
   expect(pdf.indexOf("FlateDecode")).toBeLessThan(pdf.indexOf("DCTDecode"));
 });
+
+test("makes a QR code and reads it from a photo", async ({ page }) => {
+  await page.goto("/#qr");
+  await expect(page.locator("#field-network")).toBeHidden();
+  await page.locator("#field-type").selectOption("wifi");
+  await expect(page.locator("#field-text")).toBeHidden();
+  await page.locator("#field-network").fill("Casa ñ");
+  await page.locator("#field-key").fill("12;34");
+  await expect(page.locator("pre").last()).toHaveText("WIFI:T:WPA;S:Casa ñ;P:12\\;34;;");
+  const code = await save(page, "PNG");
+  await page.goto("/#qrRead");
+  // Small and turned, in a larger photo.
+  const photo = await page.evaluate(async (data) => {
+    const image = await createImageBitmap(new Blob([new Uint8Array(data)])), canvas = Object.assign(document.createElement("canvas"), { width: 1200, height: 900 }), c = canvas.getContext("2d");
+    c.fillStyle = "#777"; c.fillRect(0, 0, 1200, 900); c.translate(700, 450); c.rotate(0.3); c.drawImage(image, -150, -150, 300, 300);
+    return Array.from(new Uint8Array(await (await new Promise((done) => canvas.toBlob(done, "image/jpeg", 0.8))).arrayBuffer()));
+  }, [...code]);
+  await page.locator("#field-file").setInputFiles({ name: "photo.jpg", mimeType: "image/jpeg", buffer: Buffer.from(photo) });
+  await expect(page.locator("pre")).toHaveText(["WIFI:T:WPA;S:Casa ñ;P:12\\;34;;", "Casa ñ", "12;34", "WPA"]);
+  await page.locator("#field-file").setInputFiles({ name: "a.png", mimeType: "image/png", buffer: await drawn(page, "image/png", 300, 300) });
+  await expect(page.getByRole("status")).toContainText("No QR code found");
+});
