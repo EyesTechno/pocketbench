@@ -67,6 +67,7 @@ test("repeats options as curl does", async () => {
 test("splits the command as a shell does", async () => {
   assert.equal((await sent(`curl a.b \\\n  -d "it's \\"\\$5\\" \\n"`)).body, `it's "$5" \\n`);
   assert.equal((await sent("curl a.b -d $'it\\'s\\n\\u00f1'")).body, "it's\nñ");
+  assert.equal((await sent("curl a.b -d $'\\xc3\\xb1\\303\\261 \\U0001F389 \\ud83c\\udf89 \\101\\e\\a\\q\\\\'")).body, "ññ 🎉 🎉 A\x1b\x07\\q\\");
   assert.equal((await sent("curl a.b -d 'a'\"b\"c\\ d")).body, "abc d");
   // Text cannot leave its string in the code.
   assert.equal((await sent(`curl a.b -d '");alert(1)//\`\${x}\n'`)).body, '");alert(1)//`${x}\n');
