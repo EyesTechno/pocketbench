@@ -13,6 +13,7 @@ The page needs no build. To see it, run `python3 -m http.server` and open http:/
 | `tools/vendor/` | Copies of other projects, or part of their data. Do not edit them: `npm test` compares them with their source |
 | `scripts/addresses/` | Makes the towns, postcodes and address formats of each country from GeoNames, Wikidata and libaddressinput. `update.js` says how |
 | `scripts/phones/` | Makes the phone numbers of each country from the data of libphonenumber. `update.js` says how |
+| `scripts/puml2mermaid/` | Which commit of [puml2mermaid](https://github.com/EyesTechno/puml2mermaid) `tools/vendor/` has. `npm run puml2mermaid` copies the last one |
 | `app.js`, `page/` | The page. Its texts are in `page/text.js` |
 | `page/catalog.js` | What the page knows about each tool before it loads it. `npm run catalog` writes it from `tools/` |
 | `sw.js` | Keeps the page for when there is no connection. It follows the imports, so there is no list of files to update |

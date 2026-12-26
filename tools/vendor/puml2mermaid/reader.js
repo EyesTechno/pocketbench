@@ -1,0 +1,63 @@
+// Goes through the lines of a diagram and applies the first rule that fits each one.
+// A rule is { pattern, read(groups, line, reader) }, and has isFor(line, nextLine) if the pattern is not enough.
+// What no rule understands becomes a loss, so nothing
+// disappears without the user knowing.
+
+export const NOT_UNDERSTOOD = 'not understood';
+// The reason of what only changes how the diagram looks.
+export const STYLING = 'styling';
+
+export class Reader {
+  constructor(lines, losses = []) {
+    this.lines = lines;
+    this.position = 0;
+    this.losses = losses;
+  }
+
+  next() {
+    const line = this.lines[this.position];
+    this.position += 1;
+    return line;
+  }
+
+  /** The lines up to the one that fits `end`, which is read too. Without an end, nothing is taken. */
+  takeUntil(end) {
+    const start = this.position;
+    const length = this.lines.slice(start).findIndex((line) => end.test(line.text));
+    if (length === -1) {
+      this.lose(this.lines[start - 1], 'this block has no end');
+      return [];
+    }
+    this.position = start + length + 1;
+    return this.lines.slice(start, start + length);
+  }
+
+  /** Like takeUntil, with the line that fits `end` too. */
+  takeThrough(end) {
+    const start = this.position;
+    this.takeUntil(end);
+    return this.lines.slice(start, this.position);
+  }
+
+  lose(line, reason) {
+    this.losses.push({ line: line.number, text: line.text, reason });
+  }
+
+  apply(rules) {
+    for (let line = this.next(); line; line = this.next()) {
+      if (!this.applyOne(rules, line)) this.lose(line, NOT_UNDERSTOOD);
+    }
+  }
+
+  applyOne(rules, line) {
+    for (const rule of rules) {
+      const match = line.text.match(rule.pattern);
+      const isForThis = match && (!rule.isFor || rule.isFor(line, this.lines[this.position]));
+      if (isForThis) {
+        rule.read(match.groups ?? {}, line, this);
+        return true;
+      }
+    }
+    return false;
+  }
+}

@@ -23,6 +23,7 @@ test("the first guess is the right tool", () => {
     curl: ["curl -X POST https://example.com"],
     gzip: ["H4sIAAAAAAAAA8tIzcnJBwCGphA2BQAAAA==", "1f8b0800"],
     dockerRun: ["docker run -p 80:80 nginx", "$ sudo docker run nginx"],
+    plantuml: ["@startuml\nA -> B : hi\n@enduml", "@startuml shop\n[*] --> New"],
     dataUrl: ["data:text/plain,hi", 'url("data:image/png;base64,AAAA")'],
     svg: ["<svg viewBox='0 0 1 1'/>"],
     xml: ["<a><b/></a>"],

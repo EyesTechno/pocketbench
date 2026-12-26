@@ -19,6 +19,7 @@
     "test": "node --test test/*.test.js",
     "test:page": "playwright test",
     "catalog": "node scripts/catalog.js > page/catalog.js && prettier --write page/catalog.js",
+    "puml2mermaid": "node scripts/puml2mermaid/update.js",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },

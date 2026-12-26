@@ -1,0 +1,140 @@
+// Turns PlantUML text, which can carry its own markup, into text that is safe anywhere in Mermaid.
+
+/** A space, for the places where Mermaid needs a text. Without it, it would show the id or fail. */
+export const NO_TEXT = '#32;';
+
+const LINE_BREAK = '\u0000';
+
+// Markup that only changes how a text looks: <b>, </color>, <size:12>, <&icon>, <$sprite>, <img:file.png>
+const STYLE_TAG = /<\/?(?:b|i|u|s|w|color|size|font|back|sub|sup|plain|code|img)\b[^<>]*>|<[&$][^<>]*>/gi;
+// At the end of a line it opens nothing, so it is text, as in: List<S>
+const LAST_TAG = /<(?:[biusw]|back|sub|sup|plain|code)>(?=\s*(?:\u0000|$))/gi;
+const LINK = /\[\[(?<url>[^\s\]{]+)(?:\{[^}]*\})?\s*(?<label>[^\]]*)\]\]/g;
+// **bold**, //italic//, __underlined__, --struck--, ""monospaced"" and ~~waved~~
+const PAIRED_MARKS = /(\*\*|(?<!:)\/\/|__|""|~~)(?=\S)(.+?)(?<=\S)\1/g;
+
+// == Heading
+const HEADING = /^=+\s*(?=[\p{L}\p{N}])/u;
+// ~** is not the start of bold text, but two stars.
+const ESCAPED_MARKS = /~(\*\*|\/\/|__|""|--|~~|[<#=|*[-])/g;
+// &#9989; and <U+2713>
+const NUMBERED = /&#(\d{1,7});|<U\+([\dA-F]{1,6})>/gi;
+const SPACE = 0x20;
+const FIRST_LETTER_NOT_ASCII = 0x80;
+const LAST_CHARACTER = 0x10FFFF;
+const PRIVATE_RANGE = 0xE000;
+
+// Mermaid would take these for its own syntax, or for Markdown.
+const SPECIAL = new RegExp([
+  String.raw`[#;"<>{}:%\x60\\@]`,
+  String.raw`(?<![\p{L}\p{N}])_|_(?![\p{L}\p{N}])`, // _word_, but not order_id
+  String.raw`^[-+]|^\*(?=\s)`, // the start of a list
+  String.raw`(?<=^\d+)[.)](?=\s|$)`, // 1. and 1)
+  String.raw`&(?=\w)`, // &amp;
+  String.raw`\$(?=\$)|(?<=\$)\$`, // $$formula$$
+].join('|'), 'gu');
+const NAMED_ENTITIES = { '"': '#quot;', '<': '#lt;', '>': '#gt;' };
+
+const READABLE = {
+  '#38;': '&', '#58;': ':', '#64;': '@', '#95;': '_', '#123;': '{', '#125;': '}', '#quot;': '"',
+};
+// Mermaid 11 undoes the codes of a label with several lines before it looks for Markdown. A space without width
+// (65279) next to the mark avoids it, and in the place of ` there is another accent that looks the same (715).
+const MARKDOWN = /#(?:42|95|126|64|96);|#58;(?=\/\/)|#36;(?=#36;)|&(?=\s)/g;
+const LIST_OR_HEADING = /^(?=#(?:35|43|45|gt);|\d+#(?:41|46);)/;
+const HARMLESS = {
+  '#42;': '#42;#65279;', '#95;': '#95;#65279;', '#126;': '#126;#65279;', '#64;': '#65279;#64;', '#96;': '#715;',
+  '#58;': '#58;#65279;', '#36;': '#36;#65279;', '&': '#38;',
+};
+const PAIRS = ['*', '~']; // *word* and ~word~, but not 0..*
+
+export function escapeText(text) {
+  const escaped = text.replace(SPECIAL, toEntity);
+  return PAIRS.reduce((line, mark) => (line.split(mark).length > 2 ? line.replaceAll(mark, toEntity) : line), escaped);
+}
+
+function toEntity(character) {
+  return NAMED_ENTITIES[character] ?? `#${character.codePointAt(0)};`;
+}
+
+/** Text without markup, escaped for Mermaid, with <br/> for the line breaks. */
+export function toMermaidText(text) {
+  const label = plainLines(text).map(escapeText).join('<br/>').replace(/^(<br\/>)+|(<br\/>)+$/g, '');
+  return label.includes('<br/>') ? avoidMarkdown(label) : label;
+}
+
+function avoidMarkdown(label) {
+  return label.replace(MARKDOWN, (mark) => HARMLESS[mark]).replace(LIST_OR_HEADING, '#65279;');
+}
+
+/** Joins texts for Mermaid, each one in its own lines. */
+export function stackTexts(...texts) {
+  const written = texts.filter(Boolean);
+  if (written.length < 2) return written.join('');
+  return written.map((text) => (text.includes('<br/>') ? text : avoidMarkdown(text))).join('<br/>');
+}
+
+/** The text of a stereotype. `(S,#FF7700) Singleton` also says the letter and the colour of a circle. */
+export function withoutSpot(stereotype) {
+  return stereotype.replace(/^\s*\([^)]*\)/, '').trim();
+}
+
+/**
+ * Text without markup on one line and not escaped, for a title: Mermaid reads it apart from the diagram.
+ * There it takes `<b` for HTML and `&amp;` for a code, so these characters are written in their wide form.
+ */
+export function toPlainText(text) {
+  return plainLines(text).join(' ').trim().replaceAll('<', '＜').replaceAll('>', '＞').replace(/&(?=\w+;)/g, '＆');
+}
+
+function plainLines(text) {
+  return hideEscaped(text)
+    .replace(/\\t/g, ' ')
+    .replace(/\\[nlr]|%newline\(\)|%n\(\)|<br\s*\/?>/g, LINE_BREAK)
+    .replace(LINK, (_, url, label) => label.trim() || url)
+    .replace(LAST_TAG, (tag) => tag.replace(/./g, hideCharacter))
+    .replace(STYLE_TAG, '')
+    .replace(PAIRED_MARKS, '$2')
+    .split(LINE_BREAK)
+    .map((line) => showEscaped(line.trim().replace(HEADING, '')));
+}
+
+/** Moves the characters after a ~, or written with their number, to a private range where they are not markup. */
+function hideEscaped(text) {
+  return text
+    .replace(ESCAPED_MARKS, (_, marks) => marks.replace(/./gu, hideCharacter))
+    .replace(NUMBERED, (written, decimal, hexadecimal) => {
+      const code = decimal ? Number(decimal) : Number.parseInt(hexadecimal, 16);
+      if (code < SPACE || code > LAST_CHARACTER) return written;
+      return code < FIRST_LETTER_NOT_ASCII ? hideCharacter(String.fromCharCode(code)) : String.fromCodePoint(code);
+    })
+    .replace(/\\\\/g, hideCharacter('\\'));
+}
+
+const hideCharacter = (character) => String.fromCodePoint(character.codePointAt(0) + PRIVATE_RANGE);
+
+function showEscaped(text) {
+  return text.replace(/[\uE000-\uE07F]/g, (hidden) => String.fromCodePoint(hidden.codePointAt(0) - PRIVATE_RANGE));
+}
+
+/**
+ * The text of a block in a sequence diagram. Mermaid 11 cuts long words there, even in the middle of a code, so
+ * what is not special in that place stays as it is.
+ */
+export function toBlockText(text) {
+  return toMermaidText(text).replace(/#(?:38;(?!\w+#59;)|(?:58|64|95|123|125|quot);)/g, (code) => READABLE[code]);
+}
+
+/** The lines of a block, such as a long note, as one text. */
+export function joinLines(lines) {
+  return toMermaidText(asOneText(lines));
+}
+
+/** The lines of a block with the mark that PlantUML uses for a line break between them. */
+export function asOneText(lines) {
+  return lines.map((line) => line.text).join('\\n');
+}
+
+export function unquote(text) {
+  return text.replace(/^"(.*)"$/, '$1');
+}
