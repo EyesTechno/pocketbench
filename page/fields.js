@@ -83,6 +83,7 @@ function decode(field, bytes) {
 // and `newTurn` cancels the runs that have not finished.
 export function createFields(tool, { before, update, onEdit, newTurn, result }) {
   const inputs = {};
+  const fileField = tool.fields.find((field) => field.type === "file");
 
   async function open(field, file) {
     if (!file) return;
@@ -113,14 +114,14 @@ export function createFields(tool, { before, update, onEdit, newTurn, result }) 
     return el("div", { className: "line" }, input, ...pasteButtonsFor(field));
   }
 
-  function drawTextArea(field, label) {
-    const input = inputs[field.id];
+  // Reads a text from a file, with a button or when it is dropped there.
+  function openerFor(field) {
     const picker = el("input", { type: "file", hidden: true });
     picker.onchange = () => {
       open(field, picker.files[0]);
       picker.value = "";
     };
-    input.ondrop = (event) => {
+    inputs[field.id].ondrop = (event) => {
       const { files } = event.dataTransfer;
       if (!files.length) return;
       event.preventDefault();
@@ -129,9 +130,15 @@ export function createFields(tool, { before, update, onEdit, newTurn, result }) 
     const openButton = button(t("file"), () => picker.click(), {
       ariaLabel: `${t("file")}: ${field.label[language()]}`,
     });
-    const strip = el("div", { className: "strip" }, label, ...pasteButtonsFor(field), openButton);
+    return [openButton, picker];
+  }
+
+  function drawTextArea(field, label) {
+    // A tool that takes files has a field for them.
+    const opener = fileField ? [] : openerFor(field);
+    const strip = el("div", { className: "strip" }, label, ...pasteButtonsFor(field), ...opener);
     const isSmall = !("example" in field) || IS_OPTIONAL.test(field.label.en);
-    return el("div", { className: `field textarea${isSmall ? " small" : ""}` }, strip, picker, input);
+    return el("div", { className: `field textarea${isSmall ? " small" : ""}` }, strip, inputs[field.id]);
   }
 
   function draw(field) {
@@ -152,7 +159,6 @@ export function createFields(tool, { before, update, onEdit, newTurn, result }) 
     }
   }
 
-  const fileField = tool.fields.find((field) => field.type === "file");
   function receive(files) {
     const input = inputs[fileField.id];
     input.files = files;

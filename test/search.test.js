@@ -58,6 +58,8 @@ test("finds tools by the words people use", () => {
     "minify css": "css",
     "docker compose": "dockerRun",
     composerize: "dockerRun",
+    gunzip: "gzip",
+    descomprimir: "gzip",
     "formatear css": "css",
     percent: "percentages",
     discount: "percentages",
