@@ -12,7 +12,8 @@ export default {
     if (!/^<svg\b[^>]*\sxmlns\s*=/.test(svg)) svg = svg.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"');
     if (typeof DOMParser !== "undefined" && new DOMParser().parseFromString(svg, "image/svg+xml").querySelector("parsererror")) throw fail("This SVG has a mistake: check that every tag and quote is closed.", "Este SVG tiene un error: comprueba que se cierran todas las etiquetas y comillas.");
     svg = svg.replace(/\s*[\r\n]\s*/g, " ");
-    if (!svg.includes("'")) svg = svg.replace(/"/g, "'");
+    // Only the quotes of attributes: the ones in the text are part of the image.
+    if (!svg.includes("'")) svg = svg.replace(/<[\p{L}_][^<>"]*(?:"[^"]*"[^<>"]*)*>/gu, (tag) => tag.replace(/"/g, "'"));
     const uri = `data:image/svg+xml,${svg.toWellFormed().replace(/[^\w\s.,:;=/'!$&*+~@-]|[^\x20-\x7e]/gu, encodeURIComponent).replace(/ {2,}/g, " ")}`;
     const preview = () => Object.assign(document.createElement("img"), { src: uri, alt: "", className: "picture" });
     return [
