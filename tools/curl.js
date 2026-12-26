@@ -97,7 +97,7 @@ export default {
     const words = split(text.trim().replace(/^\$\s+/, ""));
     if (words.shift() !== "curl") throw fail("The command has to start with curl.", "La orden tiene que empezar por curl.");
     const headers = [], form = [], notes = [], es = lang === "es";
-    let body = null, url, method, user, bearer, get = false, head = false, seconds = 0;
+    let body = null, url, method, user, bearer, globs = true, get = false, head = false, seconds = 0;
     const has = (name) => headers.some(([k]) => k.toLowerCase() === name.toLowerCase());
     const later = new Map(), removed = new Set(), cookies = [];
     // curl puts & between the pieces, except before those of --json.
@@ -135,6 +135,7 @@ export default {
       else if (name === "cookie") { if (!v.includes("=")) throw noFile(); cookies.push(v); }
       else if (name === "user-agent") later.set("User-Agent", v);
       else if (name === "referer") later.set("Referer", v);
+      else if (name === "globoff") globs = false;
       else if (name === "get") get = true;
       else if (name === "head") head = true;
       else if (name === "max-time") { seconds = Number(v); if (!(seconds >= 0)) throw fail("--max-time needs a number of seconds.", "--max-time necesita un número de segundos."); }
@@ -144,6 +145,11 @@ export default {
     if (!url) throw fail("The address is missing.", "Falta la dirección.");
     if (body !== null && form.length) throw fail("Use either data or a form, not both.", "Usa datos o un formulario, no los dos.");
     if (!/^[a-z][a-z\d+.-]*:\/\//i.test(url)) url = `http://${url}`;
+    // curl turns {a,b} and [1-3] into several addresses. An IPv6 address and [] stay as they are, and so does what follows a \\.
+    if (globs) {
+      if (/[{}[\]]/.test(url.replace(/\\[{}[\]]|\[\]|(?<=^[^/]*\/\/(?:[^/?#]*@)?)\[[\da-f:.]+(?:%[^\]]*)?\]/gi, ""))) throw fail("curl uses { } and [ ] in an address to make several. Write a single address, or add -g if they are part of it.", "curl usa { } y [ ] en una dirección para crear varias. Escribe una sola, o añade -g si forman parte de ella.");
+      url = url.replace(/\\([{}[\]])/g, "$1");
+    }
     // fetch refuses an address with a password.
     const login = /^([^/]*\/\/)([^/?#]*)@/.exec(url);
     if (login) {
