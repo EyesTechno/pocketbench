@@ -852,6 +852,25 @@ export default {
     ],
     load: () => import("../tools/semver.js"),
   },
+  shareTags: {
+    name: { en: "Meta tags to share a page", es: "Etiquetas para compartir una página" },
+    about: {
+      en: "Write the Open Graph tags that give a link its title, text and image, or check those of a page",
+      es: "Escribe las etiquetas Open Graph que dan a un enlace su título, texto e imagen, o revisa las de una página",
+    },
+    category: "web",
+    takes: [
+      { id: "html", type: "textarea" },
+      { id: "title", type: "text" },
+      { id: "description", type: "text" },
+      { id: "url", type: "text" },
+      { id: "image", type: "text" },
+      { id: "alt", type: "text" },
+      { id: "site", type: "text" },
+      { id: "picture", type: "file", accept: "image/*" },
+    ],
+    load: () => import("../tools/share-tags.js"),
+  },
   slug: {
     name: { en: "Slug maker", es: "Crear slugs" },
     about: {

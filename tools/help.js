@@ -257,6 +257,18 @@ export default {
         "principio. Los volúmenes conservan su nombre, así que lo que ya tienen sigue ahí.",
     },
   },
+  shareTags: {
+    text: {
+      en:
+        "The tags go inside <head>, and the site has to send them: most networks do not run the scripts of a page. They " +
+        "also keep what they saw, so after a change ask for it again in their own page for that. The cards here are " +
+        "close to the real ones, but each network has its own.",
+      es:
+        "Las etiquetas van dentro de <head>, y tiene que enviarlas el sitio: la mayoría de redes no ejecutan los " +
+        "scripts de una página. Además guardan lo que vieron: tras un cambio, pídelo otra vez en la página que tienen " +
+        "para eso. Las tarjetas de aquí se parecen a las reales, pero cada red tiene la suya.",
+    },
+  },
   crop: {
     text: {
       en:
