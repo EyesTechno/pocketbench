@@ -78,6 +78,7 @@ export default {
   spanishId: "nif dni nie cif vat tax id spain fake mock letra documento identidad españa falso empresa",
   spanishIdCheck: "nif dni nie cif vat tax id spain validador comprobar verificar calcular letra documento identidad",
   specificity: "selector weight priority cascade",
+  sql: "query consulta pretty print beautify beautifier minify embellecer mysql postgres postgresql sqlite oracle",
   sshKey: "rsa ed25519 id_rsa authorized_keys fingerprint",
   svg: "data uri icon background image inline",
   testCards: "fake mock credit debit card visa mastercard amex stripe payment cvv cvc tarjeta crédito débito pago falsas",

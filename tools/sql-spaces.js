@@ -1,0 +1,45 @@
+import { WORDS } from "./sql-clauses.js";
+import { split } from "./sql-split.js";
+
+export const isComment = (item) => item?.kind === "comment" || item?.kind === "block";
+
+const VALUE_WORDS = /^(null|true|false|end|current_\w+)$/;
+// Words that are also functions, as in LEFT(name, 3).
+const FUNCTION_WORDS = /^(left|right|all|any|cast)$/;
+
+function endsValue(token) {
+  if (!token || token.kind === "operator" || /^[([,]$/.test(token.value)) return false;
+  return !WORDS.has(token.low) || VALUE_WORDS.test(token.low);
+}
+
+function spaceByRule(earlier, a, b) {
+  if (/^[,;)\].]$/.test(b.value) || /^[([.]$/.test(a.value)) return false;
+  if (a.value === "::" || b.value === "::") return false;
+  if (b.value === "(") {
+    const afterWord = WORDS.has(a.low) && !FUNCTION_WORDS.test(a.low);
+    return b.space || a.kind === "operator" || a.value === "," || afterWord;
+  }
+  if (b.value === "[") return b.space;
+  if (a.value === ",") return true;
+
+  // The minus of -1 goes with its number, but not with another minus: two of them start a comment.
+  const isSign = a.kind === "operator" && /^[-+~@!]$/.test(a.value) && !endsValue(earlier);
+  if (isSign) return b.kind === "operator" || (a.value === "@" && a.space && b.space);
+
+  // Without a rule, what was together stays together.
+  const isUnknown = (a.kind === "mark" && !/^[)\]]$/.test(a.value)) || b.kind === "mark";
+  return isUnknown ? b.space : true;
+}
+
+function staysTheSameTogether(a, b) {
+  const pieces = split(a.value + b.value, false);
+  return pieces?.length === 2 && pieces[0].value === a.value && pieces[1].kind === b.kind;
+}
+
+// Whether there is a space between `a` and `b`. `earlier` is the piece before `a`.
+export function needsSpace(earlier, a, b) {
+  if (!a) return false;
+  if (spaceByRule(earlier, a, b)) return true;
+  // A space that was there stays if both would become another thing without it.
+  return b.space && !isComment(a) && !isComment(b) && !staysTheSameTogether(a, b);
+}
