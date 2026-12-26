@@ -107,3 +107,38 @@ test("removes the camera data of a photo and keeps it upright", async ({ page })
   expect(clean.includes("Phone")).toBe(false);
   expect(clean.length).toBeLessThan(photo.length);
 });
+
+test("makes the icons of a site", async ({ page }) => {
+  await page.goto("/#favicon");
+  await page.locator("#field-file").setInputFiles({ name: "logo.svg", mimeType: "image/svg+xml", buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 10"><rect width="20" height="10" fill="#0000ff"/></svg>') });
+  await page.locator("#field-name").fill('My "site"');
+  await expect(page.locator("pre").first()).toContainText("favicon.svg");
+  await expect(page.locator("pre").last()).toContainText('<link rel="icon" href="/favicon.svg" type="image/svg+xml">');
+  // The .ico opens as an image, with the drawing in the middle.
+  const ico = await save(page, "favicon.ico alone");
+  expect(await page.evaluate(async (data) => {
+    const image = new Image(); image.src = URL.createObjectURL(new Blob([new Uint8Array(data)], { type: "image/x-icon" })); await image.decode();
+    const canvas = Object.assign(document.createElement("canvas"), { width: 16, height: 16 }), c = canvas.getContext("2d"); c.drawImage(image, 0, 0, 16, 16);
+    return [[8, 8], [8, 1]].map(([x, y]) => c.getImageData(x, y, 1, 1).data[3]);
+  }, [...ico])).toEqual([255, 0]);
+  expect((await save(page, "All the icons, in a ZIP")).toString()).toContain('"name": "My \\"site\\""');
+});
+
+test("picks the color of a point with the mouse and the keyboard", async ({ page }) => {
+  await page.goto("/#imageColors");
+  await page.locator("#field-file").setInputFiles({ name: "a.png", mimeType: "image/png", buffer: await drawn(page, "image/png", 100, 50, 'c.fillStyle = "#0000ff"; c.fillRect(width / 2, 0, width / 2, height)') });
+  const color = page.locator("pre").first(), stage = page.getByRole("application");
+  await expect(color).toHaveText("#0000ff\nrgb(0 0 255)\nhsl(240 100% 50%)");
+  await stage.click({ position: { x: 10, y: 10 } });
+  await expect(color).toContainText("#c03010");
+  for (let i = 0; i < 10; i++) await page.keyboard.press("Shift+ArrowRight");
+  await expect(color).toContainText("#0000ff");
+  await page.keyboard.press("Shift+ArrowLeft");
+  await expect(page.locator("output")).toContainText("(");
+  await expect(page.locator("pre").nth(1)).toHaveText(/^#(0000ff|c03010)  50%\n#(0000ff|c03010)  50%$/);
+  // Copy takes the color that is on screen, not the first one.
+  await stage.click({ position: { x: 10, y: 10 } });
+  await page.evaluate(() => { navigator.clipboard.writeText = async (text) => { window.copied = text; }; });
+  await page.getByRole("button", { name: "Copy: Color of the point you choose" }).click();
+  await expect.poll(() => page.evaluate(() => window.copied)).toContain("#c03010");
+});

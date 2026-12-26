@@ -4,8 +4,10 @@ import { search } from "../tools/search.js";
 // Tools that stay on the page, and why.
 export const LEFT_OUT = {
   bezier: "its point is to watch the movement",
+  favicon: "it needs a file, and a browser to open it",
   fileHash: "it needs a file, and this server reads none",
   imageBase64: "it needs a file, and this server reads none",
+  imageColors: "it needs a file, and a screen to point at it",
   imageConvert: "it needs a file, and a browser to open it",
   lorem: "a client writes filler text on its own",
   photoData: "it needs a file, and this server reads none",

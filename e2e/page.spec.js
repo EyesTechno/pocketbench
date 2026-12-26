@@ -487,7 +487,7 @@ test("links to related tools", async ({ page }) => {
   if (await page.getByRole("complementary").isHidden()) await page.getByRole("button", { name: "Show the help" }).click();
   await page.getByRole("navigation", { name: "Related tools" }).getByRole("link", { name: "Contrast checker" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Contrast checker");
-  await expect(page.getByRole("navigation", { name: "Related tools" }).getByRole("link")).toHaveText(["Color converter", "Color scale"]);
+  await expect(page.getByRole("navigation", { name: "Related tools" }).getByRole("link")).toHaveText(["Color converter", "Colors of an image", "Color scale"]);
 });
 
 test("opens the first result with Enter", async ({ page }) => {
