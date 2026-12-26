@@ -72,6 +72,15 @@ function* next([minute, hour, day, month, week], from) {
   }
 }
 
+// What a clock change does to a time of the clock on the wall, given as if it were UTC.
+function change(wall, lang) {
+  const w = new Date(wall), parts = [w.getUTCFullYear(), w.getUTCMonth(), w.getUTCDate(), w.getUTCHours(), w.getUTCMinutes()], date = new Date(...parts);
+  if (date.getHours() !== parts[3] || date.getMinutes() !== parts[4]) return lang === "en" ? "  (skipped: the clock goes forward)" : "  (no existe: el reloj se adelanta)";
+  // The same time comes again later if the clock goes back.
+  const back = new Date(date.getTime() + 864e5).getTimezoneOffset() - new Date(date.getTime() - 864e5).getTimezoneOffset(), again = new Date(date.getTime() + back * 6e4);
+  return back > 0 && again.getHours() === parts[3] && again.getMinutes() === parts[4] ? (lang === "en" ? "  (twice: the clock goes back)" : "  (dos veces: el reloj se atrasa)") : "";
+}
+
 export default {
   name: { en: "Cron expression", es: "Expresión cron" },
   about: { en: "Explain a cron schedule and see its next runs", es: "Explica un horario de cron y mira sus próximas ejecuciones" },
@@ -87,10 +96,10 @@ export default {
     if (parts.length !== 5) throw fail("Type five fields: minute, hour, day, month and day of the week.", "Escribe cinco campos: minuto, hora, día, mes y día de la semana.");
     const fields = parts.map((p, i) => parse(p, FIELDS[i]));
     const local = zone === "local", d = new Date(now);
-    // The wall clock is handled as if it were UTC, and turned back into a real date at the end.
+    // The wall clock is handled as if it were UTC.
     const wall = local ? Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes()) : now;
     const runs = [];
-    for (const t of next(fields, wall)) { runs.push(new Date(t).toISOString().slice(0, 16).replace("T", " ")); if (runs.length === 10) break; }
+    for (const t of next(fields, wall)) { runs.push(new Date(t).toISOString().slice(0, 16).replace("T", " ") + (local ? change(t, lang) : "")); if (runs.length === 10) break; }
     return [
       { label: { en: "Meaning", es: "Significado" }, value: explain(fields, lang) },
       { label: { en: "Next runs", es: "Próximas ejecuciones" }, value: runs.join("\n") || (lang === "en" ? "Never: that date does not exist." : "Nunca: esa fecha no existe.") },
