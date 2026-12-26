@@ -4,7 +4,7 @@ export default [
   ["csv", "json", "jsonLines", "markdownTable"],
   ["yaml", "toml", "xml", "json", "env"],
   ["base64", "hex", "dataUrl"],
-  ["svg", "dataUrl"],
+  ["imageBase64", "dataUrl", "svg"],
   ["url", "urlEncode"],
   ["entities", "escapes"],
   ["certificate", "jwk", "sshKey"],

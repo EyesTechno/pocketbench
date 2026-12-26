@@ -13,5 +13,5 @@ export default defineConfig({
     { name: "firefox", use: { ...devices["Desktop Firefox"], viewport: narrow } },
     { name: "webkit", use: { ...devices["Desktop Safari"], viewport: narrow } },
   ],
-  webServer: { command: `python3 -m http.server ${port}`, url: `http://localhost:${port}`, stderr: "ignore" },
+  webServer: { command: `node e2e/server.js ${port}`, url: `http://localhost:${port}`, stderr: "ignore" },
 });

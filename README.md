@@ -6,7 +6,7 @@ Small developer tools that run entirely in your browser.
 
 Nothing you type leaves the page. Its security policy blocks every network request a tool could make, so it is safe for tokens and private data. No accounts, no tracking. After the first visit it also works without a connection, and the browser can install it as an app.
 
-There are more than 70 tools: JSON, YAML, CSV and other formats, encoding, hashes, tokens and certificates, text, networks, CSS and color, dates and numbers. In English and Spanish.
+There are more than 70 tools: JSON, YAML, CSV and other formats, encoding, images and files, hashes, tokens and certificates, text, networks, CSS and color, dates and numbers. In English and Spanish.
 
 ## Use it from an MCP client
 
@@ -31,7 +31,7 @@ It offers seven tools instead of one for each of the page:
 
 npx downloads it the first time. After that the server runs on your computer, does not connect to anything and reads no files. A tool that takes more than 5 seconds or too much memory is stopped. Your client does see what goes in and out, so do not give it real passwords, keys or tokens. The results can repeat text that you did not write, and that text can try to give orders to the client.
 
-Four tools stay on the page: the easing curve and the SVG to CSS converter need a screen, the file hash needs a file, and a model writes filler text on its own.
+Some tools stay on the page: the easing curve and the SVG to CSS converter need a screen, the ones for images and files need a file, and a model writes filler text on its own.
 
 ## Add a tool
 
@@ -51,10 +51,12 @@ A tool can also have:
 - `again: true`: for random results. A button makes a new one and copies its first part, also from the list if the tool is a favourite, and the page remembers the options.
 - `live`: a function that gets the values and says whether to run again each second.
 
-Fields use the types of HTML inputs, plus `textarea` and `select`. One of type `file` gives the file itself, or null.
+Fields use the types of HTML inputs, plus `textarea` and `select`. One of type `file` gives the file itself, or null, and also takes what is dropped or pasted on the page. `accept` works as in HTML.
 
 A result is a text or a list of parts with `label` and `value`. A part can also have:
 
+- `show`: a shorter text to show in place of a very long `value`. Copy and Download still take it all.
+- `blob`: a file to download in place of the text. If it is a PNG image, Copy copies the image.
 - `preview`: a function that returns an element to show above the text.
 - `mark`: a function that gets each line and its number, and returns `ins` or `del` to color it.
 

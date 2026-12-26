@@ -25,9 +25,20 @@ test("accepts what CSS wraps around it", () => {
   for (const text of ['url("data:,a")', "url( 'data:,a' )", "url(data:,a)", '"data:,a"', "data:,\na"]) assert.equal(run(text).Content, "a", text);
 });
 
+test("finds the type of plain Base64 and offers the file", async () => {
+  const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+  assert.equal(run(png).Type, "image/png");
+  assert.equal(run("aG9sYQ").Type, "text/plain");
+  assert.equal(run("/wD/").Type, "application/octet-stream");
+  assert.match(run(`data:image/jpeg;base64,${png}`).Type, /^image\/jpeg, but the content is image\/png$/);
+  const [image] = dataUrl.run({ text: `<img alt="a" src="data:image/png;base64,${png}">` }, "en");
+  assert.equal(image.file, "file.png");
+  assert.equal(Buffer.from(await image.blob.arrayBuffer()).toString("base64"), png);
+});
+
 test("handles a large address and explains mistakes", () => {
   assert.equal(run(`data:application/zip;base64,${"AAAA".repeat(500000)}`)["Size of the content"], "1500000 bytes");
-  assert.throws(() => run("http://a.com"), /starts with data:/);
+  assert.throws(() => run("http://a.com"), /neither Base64/);
   assert.throws(() => run("data:text/plain"), /comma/);
   assert.throws(() => run("data:;base64,%%%"), /not valid Base64/);
 });
