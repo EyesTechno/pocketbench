@@ -17,7 +17,9 @@
   },
   "scripts": {
     "test": "node --test test/*.test.js",
-    "test:page": "playwright test"
+    "test:page": "playwright test",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "dependencies": {
     "@modelcontextprotocol/server": "^2.6.0"
@@ -27,6 +29,7 @@
     "@modelcontextprotocol/client": "^2.6.0",
     "@playwright/test": "^1.66.1",
     "marked": "18.4.4",
+    "prettier": "3.10.3",
     "qr": "0.7.2"
   }
 }

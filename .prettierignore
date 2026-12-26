@@ -1,0 +1,7 @@
+# Texts and workflows are written by hand.
+*.md
+*.yml
+package-lock.json
+
+# Written by others.
+tools/vendor/

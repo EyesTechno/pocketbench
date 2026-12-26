@@ -26,6 +26,9 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # Once is enough, and git changes the ends of lines on Windows.
+      - if: matrix.os == 'ubuntu-latest'
+        run: npm run format:check
       - run: npm test
   # GitHub often has no free macOS runner and cancels the job, which made good commits look broken.
   # So it runs every week, and by hand before a release.

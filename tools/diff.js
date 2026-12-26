@@ -135,7 +135,6 @@ function writePatch(steps, context) {
   return written.join("");
 }
 
-
 const normalizeBreaks = (text) => text.replace(/\r\n?/g, "\n");
 const withoutExtraSpaces = (line) => line.trim().replace(/\s+/g, " ");
 

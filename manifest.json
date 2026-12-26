@@ -23,10 +23,7 @@
     "entry_point": "mcp/cli.js",
     "mcp_config": {
       "command": "node",
-      "args": [
-        "${__dirname}/mcp/cli.js",
-        "mcp"
-      ]
+      "args": ["${__dirname}/mcp/cli.js", "mcp"]
     }
   },
   "tools": [
@@ -60,11 +57,7 @@
     }
   ],
   "compatibility": {
-    "platforms": [
-      "darwin",
-      "win32",
-      "linux"
-    ],
+    "platforms": ["darwin", "win32", "linux"],
     "runtimes": {
       "node": ">=22"
     }
