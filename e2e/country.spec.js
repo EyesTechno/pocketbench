@@ -138,3 +138,20 @@ test.describe("with a finger", () => {
     await expect(result(page)).toContainText("+39");
   });
 });
+
+test("has only the countries of each tool", async ({ page }) => {
+  await page.goto("/#iban");
+  await field(page).fill("norw");
+  await page.keyboard.press("Enter");
+  await expect(field(page)).toHaveValue("Norway");
+  await expect(result(page)).toContainText(/^NO\d{13}$/);
+  await field(page).fill("sweden");
+  await expect(page.getByText("No country")).toBeVisible();
+
+  await page.goto("/#addresses");
+  await field(page).fill("es");
+  await expect(list(page).getByRole("option")).toHaveCount(2);
+  await expect(marked(page)).toContainText("Spain");
+  await page.keyboard.press("Enter");
+  await expect(result(page)).toContainText(/, \d{5} /);
+});
