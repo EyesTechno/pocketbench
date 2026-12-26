@@ -1,7 +1,7 @@
 import { readBytes } from "./bytes.js";
 import { fail } from "./fail.js";
 import { extension } from "./file-type.js";
-import { openImage, toFile, writeSize } from "./image.js";
+import { keptFormat, openImage, toFile, writeSize } from "./image.js";
 import { picture } from "./picture.js";
 import { zip } from "./zip.js";
 
@@ -48,9 +48,6 @@ export function fit(width, height, most, tallest, vector) {
   return [Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale))];
 }
 
-// The format that each kind of image keeps. The others become PNG, and photos that few browsers can write become JPEG.
-const SAME = { "image/jpeg": "jpeg", "image/webp": "webp", "image/heic": "jpeg", "image/avif": "jpeg" };
-
 function describeSize(before, after) {
   const from = `${before.width} × ${before.height}`;
   const to = `${after.width} × ${after.height}`;
@@ -77,7 +74,7 @@ const ONE_PICTURE = {
 async function convert(file, { format, quality, width, height }, lang) {
   const image = await openImage(file);
   const size = fit(image.width, image.height, Number(width), Number(height), image.vector);
-  const to = format === "same" ? SAME[image.type] || "png" : format;
+  const to = format === "same" ? keptFormat(image.type) : format;
   const type = to === "png8" ? "image/png" : `image/${to}`;
   // JPEG has no transparency.
   const canvas = await image.draw(...size, to === "jpeg" ? "#fff" : undefined);

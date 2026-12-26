@@ -5,7 +5,7 @@ export default [
   ["yaml", "toml", "xml", "json", "env"],
   ["base64", "hex", "dataUrl"],
   ["imageBase64", "dataUrl", "svg"],
-  ["imageConvert", "photoData", "imageBase64", "imagesPdf", "ratio"],
+  ["imageConvert", "crop", "photoData", "imageBase64", "imagesPdf", "ratio"],
   ["url", "urlEncode"],
   ["markdown", "markdownTable", "entities"],
   ["qr", "qrRead", "url"],

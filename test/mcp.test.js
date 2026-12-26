@@ -263,9 +263,9 @@ test("no tool can use the network, files or programs", () => {
     for (const [, from] of code.matchAll(/^(?:import|export)\b[^;"']*["']([^"']+)["'];/gm)) {
       assert.match(from, /^\.\/(vendor\/[\w-]+\/)?[\w-]+\.js$/, `${name} imports ${from}`);
     }
-    // A library loads when its tool runs. It is one of the files here too.
+    // Large code loads when its tool runs. It is always one of the files here, with its name written in full.
     assert.doesNotMatch(
-      code.replace(/\bimport\("\.\/vendor\/[\w-]+\/[\w-]+\.js"\)/g, ""),
+      code.replace(/\bimport\("\.\/(vendor\/[\w-]+\/)?[\w-]+\.js"\)/g, ""),
       /\bimport\s*\(|\bprocess\.|\brequire\s*\(|sendBeacon/,
       name,
     );

@@ -17,6 +17,9 @@ export default {
   cors: "cross origin access-control",
   count: "length word counter characters longitud",
   cron: "crontab schedule job tarea",
+  crop:
+    "cut trim turn rotate flip mirror picture photo foto image imagen jpg jpeg png webp aspect ratio square cuadrada " +
+    "cortar rotar voltear espejo recorte cropper avatar perfil a one una un",
   csp: "security headers",
   csv: "tsv excel spreadsheet table",
   curl: "javascript request http api",

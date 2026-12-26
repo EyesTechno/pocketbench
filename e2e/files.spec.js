@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { allowClipboard, download, PNG } from "./helpers.js";
+import { allowClipboard, colorsAt, download, drawn, PNG } from "./helpers.js";
 
 // What the browser gives when someone drops or pastes a file.
 const transferOf = (page, name) =>
@@ -27,40 +27,9 @@ async function paste(page, name) {
   );
 }
 
-// Draws an image in the page, with its left half in red and what `code` adds, and gives the bytes of its file.
-async function drawn(page, type, width, height, code = "") {
-  const bytes = await page.evaluate(
-    async ([type, width, height, code]) => {
-      const canvas = Object.assign(document.createElement("canvas"), { width, height });
-      const context = canvas.getContext("2d");
-      context.fillStyle = "#c03010";
-      context.fillRect(0, 0, width / 2, height);
-      new Function("context", "width", "height", code)(context, width, height);
-      const blob = await new Promise((done) => canvas.toBlob(done, type, 0.95));
-      return Array.from(new Uint8Array(await blob.arrayBuffer()));
-    },
-    [type, width, height, code],
-  );
-  return Buffer.from(bytes);
-}
-
 const png = (name, buffer) => ({ name, mimeType: "image/png", buffer });
 const jpeg = (name, buffer) => ({ name, mimeType: "image/jpeg", buffer });
 const svg = (name, text) => ({ name, mimeType: "image/svg+xml", buffer: Buffer.from(text) });
-
-// The red, green, blue and alpha of some points of an image, given as [x, y].
-const colorsAt = (page, { bytes, type, width, height, points }) =>
-  page.evaluate(
-    async ({ bytes, type, width, height, points }) => {
-      const image = new Image();
-      image.src = URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type }));
-      await image.decode();
-      const context = Object.assign(document.createElement("canvas"), { width, height }).getContext("2d");
-      context.drawImage(image, 0, 0, width, height);
-      return points.map(([x, y]) => [...context.getImageData(x, y, 1, 1).data]);
-    },
-    { bytes: [...bytes], type, width, height, points },
-  );
 
 test("takes a file dropped or pasted anywhere on the page", async ({ page }) => {
   await page.goto("/#imageBase64");
