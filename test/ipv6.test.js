@@ -29,7 +29,7 @@ test("computes the network", () => {
 });
 
 test("knows special addresses and the reverse name", () => {
-  for (const [text, kind] of [["::1", /loopback/], ["::", /Unspecified/], ["::/0", /more than one/], ["fe80::1", /Link-local/], ["fd12::1", /Private/], ["2606:4700::1111", /^Public/], ["ff02::1", /Multicast/], ["2001:db8::", /Documentation/], ["2001::1", /Teredo/]]) assert.match(run(text).Kind, kind, text);
+  for (const [text, kind] of [["::1", /loopback/], ["::", /Unspecified/], ["::/0", /more than one/], ["fe80::1", /Link-local/], ["fd12::1", /Private/], ["2606:4700::1111", /^Public/], ["ff02::1", /Multicast/], ["2001:db8::", /Documentation/], ["2001::1", /Teredo/], ["2001:2::1", /Network tests/], ["2001:10::1", /protocols/], ["2001:20::1", /^Public/], ["2001::/16", /^More than one/], ["2000::/3", /^More than one/], ["2600::/12", /^Public/]]) assert.match(run(text).Kind, kind, text);
   assert.equal(run("2001:db8::567:89ab")["Name for reverse DNS"], "b.a.9.8.7.6.5.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.0.8.b.d.0.1.0.0.2.ip6.arpa");
 });
 
