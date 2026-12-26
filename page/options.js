@@ -1,6 +1,7 @@
 // The list of options under a field where someone writes. The focus stays in the field, and the arrows only move the
 // mark.
 import { el } from "./dom.js";
+import { prepare } from "./load.js";
 
 const PAGE = 8; // Options that Page Up and Page Down go through.
 export const STEPS = { ArrowDown: 1, ArrowUp: -1, PageDown: PAGE, PageUp: -PAGE };
@@ -18,6 +19,7 @@ export function createOptions(input, name, choose) {
     option.setAttribute("aria-selected", "true");
     input.setAttribute("aria-activedescendant", option.id);
     option.scrollIntoView({ block: "nearest" });
+    if (option.dataset.tool) prepare(option.dataset.tool);
   }
 
   return {

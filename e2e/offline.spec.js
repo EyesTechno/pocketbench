@@ -2,6 +2,7 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname } from "node:path";
 import { expect, test as base } from "@playwright/test";
+import catalog from "../page/catalog.js";
 import { example } from "./helpers.js";
 
 base.use({ serviceWorkers: "allow" });
@@ -13,25 +14,27 @@ const TYPES = {
   ".svg": "image/svg+xml",
   ".webmanifest": "application/manifest+json",
 };
-// Three files that say which version they come from.
+// Files that say which version they come from.
 const MARKS = {
   "page/home.js": [
     'el("h1", { textContent: "Pocketbench" })',
     (version) => `el("h1", { textContent: "Pocketbench ${version}" })`,
   ],
-  "tools/json.js": ["JSON formatter", (version) => `JSON formatter ${version}`],
+  "page/catalog.js": ["JSON formatter", (version) => `JSON formatter ${version}`],
+  "tools/json.js": ['en: "Style"', (version) => `en: "Style ${version}"`],
   "tools/regex-match.js": ["`${match.index}-", (version) => `\`${version}: \${match.index}-`],
 };
 
 // A site that can publish a version, go down or leave requests without an answer.
 const test = base.extend({
   site: async ({}, use) => {
-    const site = { version: "v1", up: true, hangs: () => false, asked: () => {} };
+    const site = { version: "v1", up: true, hangs: () => false, isMissing: () => false, asked: () => {} };
     const server = createServer(async (req, res) => {
       const path = new URL(req.url, "http://x").pathname.slice(1) || "index.html";
       site.asked(path);
       if (!site.up) return req.socket.destroy();
       if (site.hangs(path)) return;
+      if (site.isMissing(path)) return res.writeHead(404).end();
       const { version } = site;
       try {
         let text = await readFile(new URL(`../${path}`, import.meta.url), "utf8");
@@ -53,14 +56,20 @@ const test = base.extend({
   },
 });
 
-// Opens the site and returns the versions of the files that make the list.
+// Opens the site and then a tool, and returns the versions of the page, of the list and of the tool.
 async function visit(page, { url }) {
+  // From one tool to the start page nothing would load.
+  await page.goto("about:blank");
   await page.goto(url);
   const title = await page.getByRole("heading", { level: 1 }).textContent();
-  const tool = await page.locator('main a[href="#json"] strong').first().textContent();
-  return [title.replace("Pocketbench ", ""), tool.replace("JSON formatter ", "")];
+  const name = await page.locator('main a[href="#json"] strong').first().textContent();
+  await page.goto(`${url}#json`);
+  const label = await page.locator("label[for=field-indent]").textContent();
+  return [title.replace("Pocketbench ", ""), name.replace("JSON formatter ", ""), label.replace("Style ", "")];
 }
-const ready = (page) => page.evaluate(() => navigator.serviceWorker.ready.then(() => {}));
+const all = (version) => [version, version, version];
+// Waits until the files come from the saved copy.
+const ready = (page) => page.waitForFunction(() => navigator.serviceWorker.controller);
 
 test("can be installed", async ({ page, browserName }) => {
   await page.goto("/");
@@ -85,7 +94,7 @@ test("can be installed", async ({ page, browserName }) => {
 });
 
 test("opens without a connection and picks up a new version", async ({ page, site }) => {
-  expect(await visit(page, site)).toEqual(["v1", "v1"]);
+  expect(await visit(page, site)).toEqual(all("v1"));
   await ready(page);
   site.up = false;
   await page.goto(`${site.url}?from=link#json`);
@@ -98,9 +107,9 @@ test("opens without a connection and picks up a new version", async ({ page, sit
   await expect(page.locator("pre").first()).toContainText("v1: 0-15");
   site.up = true;
   site.version = "v2";
-  expect(await visit(page, site)).toEqual(["v2", "v2"]);
+  expect(await visit(page, site)).toEqual(all("v2"));
   site.up = false;
-  expect(await visit(page, site)).toEqual(["v2", "v2"]);
+  expect(await visit(page, site)).toEqual(all("v2"));
 });
 
 test("opens the last whole copy when the network does not answer", async ({ page, site }) => {
@@ -109,13 +118,13 @@ test("opens the last whole copy when the network does not answer", async ({ page
   site.version = "v2";
   site.hangs = () => true;
   const start = Date.now();
-  expect(await visit(page, site)).toEqual(["v1", "v1"]);
+  expect(await visit(page, site)).toEqual(all("v1"));
   expect(Date.now() - start).toBeLessThan(8000);
   // Most of the new version arrives, but not all.
   site.hangs = (path) => path === "tools/json.js";
-  expect(await visit(page, site)).toEqual(["v1", "v1"]);
+  expect(await visit(page, site)).toEqual(all("v1"));
   site.hangs = () => false;
-  expect(await visit(page, site)).toEqual(["v2", "v2"]);
+  expect(await visit(page, site)).toEqual(all("v2"));
 });
 
 test("does not mix files when a version goes live halfway through", async ({ page, site }) => {
@@ -125,10 +134,10 @@ test("does not mix files when a version goes live halfway through", async ({ pag
   site.asked = () => {
     if (--left === 0) site.version = "v2";
   };
-  const [title, tool] = await visit(page, site);
-  expect(tool).toBe(title);
+  const versions = await visit(page, site);
+  expect(versions).toEqual(all(versions[0]));
   expect(left).toBeLessThan(0);
-  expect(await visit(page, site)).toEqual(["v2", "v2"]);
+  expect(await visit(page, site)).toEqual(all("v2"));
 });
 
 test("an open page keeps its version when another one gets a newer one", async ({ page, context, site }) => {
@@ -137,11 +146,47 @@ test("an open page keeps its version when another one gets a newer one", async (
   await page.goto(`${site.url}?again#regex`);
   site.version = "v2";
   const other = await context.newPage();
-  expect(await visit(other, site)).toEqual(["v2", "v2"]);
+  expect(await visit(other, site)).toEqual(all("v2"));
   // Its worker had not loaded yet.
   await example(page).click();
   await expect(page.locator("pre").first()).toContainText("v1: 0-15");
   await other.goto(`${site.url}#regex`);
   await example(other).click();
   await expect(other.locator("pre").first()).toContainText("v2: 0-15");
+});
+
+test("the first visit saves every tool", async ({ page, site }) => {
+  await page.goto(`${site.url}#json`);
+  await ready(page);
+  site.up = false;
+  for (const [id, { name }] of Object.entries(catalog)) {
+    if (id === "documents") continue; // A page of its own, which needs a connection.
+    await page.goto(`${site.url}#${id}`);
+    await expect(page.locator("h1")).toContainText(name.en);
+    await expect(page.locator("main form")).toBeVisible();
+  }
+});
+
+test("a page keeps its version from the first visit, although it has not loaded every tool", async ({
+  page,
+  context,
+  site,
+}) => {
+  await page.goto(site.url);
+  await ready(page);
+  site.version = "v2";
+  const other = await context.newPage();
+  expect(await visit(other, site)).toEqual(all("v2"));
+  await page.locator('main a[href="#json"]').first().click();
+  await expect(page.locator("label[for=field-indent]")).toHaveText("Style v1");
+});
+
+test("a version without one of its tools does not replace the last whole copy", async ({ page, site }) => {
+  await visit(page, site);
+  await ready(page);
+  site.version = "v2";
+  site.isMissing = (path) => path === "tools/uuid.js";
+  expect(await visit(page, site)).toEqual(all("v1"));
+  site.isMissing = () => false;
+  expect(await visit(page, site)).toEqual(all("v2"));
 });

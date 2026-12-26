@@ -13,6 +13,7 @@ The page needs no build. To see it, run `python3 -m http.server` and open http:/
 | `tools/vendor/` | Copies of other projects, or part of their data. Do not edit them: `npm test` compares them with their source |
 | `scripts/phones/` | Makes the phone numbers of each country from the data of libphonenumber. `update.js` says how |
 | `app.js`, `page/` | The page. Its texts are in `page/text.js` |
+| `page/catalog.js` | What the page knows about each tool before it loads it. `npm run catalog` writes it from `tools/` |
 | `sw.js` | Keeps the page for when there is no connection. It follows the imports, so there is no list of files to update |
 | `mcp/` | The MCP server. `mcp/catalog.js` says which tools it offers |
 | `test/` | Tests that run in Node.js |
@@ -36,7 +37,7 @@ The rest is by hand. `tools/sql.js` and the `tools/sql-*.js` files are good exam
 A tool is one file in `tools/`: its texts, its fields and a `run` function that takes the values and the language (`en` or `es`) and returns the result. The page draws the rest.
 
 1. Copy a small one, such as `tools/json.js`, and change it. Every text goes in English and Spanish.
-2. Add it to `tools/index.js`.
+2. Add it to `tools/index.js` and run `npm run catalog`, so that the page can list it and find it. Run it again if you change its name, its description or its fields.
 3. Add its tests in `test/<name>.test.js`. `npm test` already checks that its texts are complete and that its example works.
 4. If it helps people, add it to these files:
    - `tools/keywords.js`: other words to find it by.
@@ -44,6 +45,8 @@ A tool is one file in `tools/`: its texts, its fields and a `run` function that 
    - `tools/help.js`: something good to know about it, or more examples.
 5. The MCP server offers it by itself. If it only makes sense on a screen, add it to `LEFT_OUT` in `mcp/catalog.js`.
 6. Run `npm run format` and `npm test`.
+
+The page loads the code of a tool when someone opens it or points at it, so nothing in `app.js` or `page/` imports a tool. `npm test` fails if `page/catalog.js` is not up to date.
 
 A tool can also have:
 

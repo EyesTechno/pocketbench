@@ -1,9 +1,15 @@
 // A favourite generator works from the start page, with the options of the last time.
 import { firstValue } from "../tools/first-value.js";
-import * as tools from "../tools/index.js";
 import { button, el, showIf } from "./dom.js";
 import { language, name, t } from "./language.js";
-import { chosen, generate, messageOf, partsOf, select, turns } from "./run.js";
+import { load } from "./load.js";
+import { chosen, copyFirstOf, messageOf, partsOf, select, turns } from "./run.js";
+
+async function make(id) {
+  const { tool } = await load(id);
+  const values = Object.fromEntries(tool.fields.map((field) => [field.id, firstValue(field)]));
+  return tool.run({ ...values, ...chosen(id, tool) }, language());
+}
 
 export function drawQuick(id) {
   const status = el("p", { role: "status" });
@@ -14,8 +20,8 @@ export function drawQuick(id) {
     const isLast = newTurn();
     status.textContent = "";
     try {
-      const values = Object.fromEntries(tools[id].fields.map((field) => [field.id, firstValue(field)]));
-      const { result, copied } = generate(id, { ...values, ...chosen(id) });
+      const result = make(id);
+      const copied = copyFirstOf(result);
       const [{ label, value }] = partsOf(await result);
       if (!isLast()) return;
       const pre = el("pre", { tabIndex: 0, role: "group", ariaLabel: label[language()], textContent: value });
@@ -34,5 +40,6 @@ export function drawQuick(id) {
   }
 
   const start = button(t("again"), run, { ariaLabel: `${t("again")}: ${name(id)}` });
+  start.dataset.tool = id;
   return el("div", { className: "quick" }, start, status, out);
 }

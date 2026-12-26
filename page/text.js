@@ -74,6 +74,7 @@ export default {
     ownPage: "Open on its own page",
     opening: "Opening…",
     offline: "This tool did not open. It is a page of its own and needs a connection.",
+    notLoaded: "This tool did not load. Check your connection and try again. If it goes on, reload the page.",
     retry: "Try again",
     noCountry: "No country matches.",
     oneCountry: "1 country",
@@ -158,6 +159,8 @@ export default {
     ownPage: "Abrir en su propia página",
     opening: "Abriendo…",
     offline: "Esta herramienta no se ha abierto. Es una página aparte y necesita conexión.",
+    notLoaded:
+      "Esta herramienta no se ha cargado. Comprueba la conexión y reinténtalo. Si sigue igual, recarga la página.",
     retry: "Reintentar",
     noCountry: "Ningún país coincide.",
     oneCountry: "1 país",
