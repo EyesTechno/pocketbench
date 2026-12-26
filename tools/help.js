@@ -200,6 +200,16 @@ export default {
         "lee SCSS ni Less. Al minificar solo quedan los comentarios que empiezan por /*!.",
     },
   },
+  gzip: {
+    text: {
+      en:
+        "Servers send text in gzip, so the size after the arrow is close to what a visitor downloads. When it opens " +
+        "something, it finds the format by itself. It does not read ZIP or Brotli.",
+      es:
+        "Los servidores envían los textos en gzip, así que el tamaño tras la flecha se acerca a lo que descarga un " +
+        "visitante. Al abrir algo, averigua el formato. No lee ZIP ni Brotli.",
+    },
+  },
   dockerRun: {
     text: {
       en:

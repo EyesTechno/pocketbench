@@ -6,7 +6,7 @@ import { messageOf, select, write } from "./run.js";
 const SHORT = 200; // Up to these characters, a text is quicker to copy than to download.
 const MOST_MARKED = 20000; // Lines.
 const TIME_TO_SAVE = 60000; // Milliseconds.
-const HAS_NO_TEXT = /^(image\/|application\/(pdf|zip)$)/;
+const HAS_NO_TEXT = /^(image\/|application\/(pdf|zip|gzip|zlib)$)/;
 
 function download(file, content) {
   const link = el("a", { href: URL.createObjectURL(new Blob([content])), download: file });

@@ -21,6 +21,7 @@ test("the first guess is the right tool", () => {
     jwk: ["-----BEGIN PUBLIC KEY-----\nMIIB"],
     sshKey: ["ssh-ed25519 AAAAC3Nz me@host"],
     curl: ["curl -X POST https://example.com"],
+    gzip: ["H4sIAAAAAAAAA8tIzcnJBwCGphA2BQAAAA==", "1f8b0800"],
     dockerRun: ["docker run -p 80:80 nginx", "$ sudo docker run nginx"],
     dataUrl: ["data:text/plain,hi", 'url("data:image/png;base64,AAAA")'],
     svg: ["<svg viewBox='0 0 1 1'/>"],

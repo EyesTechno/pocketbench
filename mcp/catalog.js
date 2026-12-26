@@ -36,6 +36,7 @@ const HELP = {
 // The page starts these with a guess or a sample, which here would go unnoticed.
 const ASK = {
   clamp: ["low", "high"],
+  gzip: ["text"],
   ratio: ["width", "height"],
   timezones: ["from", "to"],
   transfer: ["size", "unit", "speed", "rate"],
@@ -64,7 +65,9 @@ function helpOf(id, field) {
 
 // The inputs of a tool, as a client has to know them.
 export function inputs(id) {
-  return tools[id].fields.map((field) => {
+  // A tool can take a file or a text, and this server reads no files.
+  const fields = tools[id].fields.filter(({ type }) => type !== "file");
+  return fields.map((field) => {
     const options = field.type === "select" && !isOpen(field) ? Object.keys(field.options) : undefined;
     const mustAsk = !!ASK[id]?.includes(field.id);
     const required = mustAsk || ("example" in field && !field.when && !isOptional(id, field));

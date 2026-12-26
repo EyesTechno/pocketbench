@@ -35,6 +35,7 @@ export { default as escapes } from "./escapes.js";
 export { default as fileHash } from "./file-hash.js";
 export { default as favicon } from "./favicon.js";
 export { default as gitignore } from "./gitignore.js";
+export { default as gzip } from "./gzip.js";
 export { default as hash } from "./hash.js";
 export { default as hex } from "./hex.js";
 export { default as hmac } from "./hmac.js";

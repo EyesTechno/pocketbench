@@ -24,6 +24,7 @@ export default [
   ["csp", "hash", "cors"],
   ["curl", "basicAuth"],
   ["dockerRun", "yaml", "env"],
+  ["gzip", "base64", "transfer"],
   ["cacheControl", "httpStatus", "cors", "cookies"],
   ["cidr", "ipRanges", "ipv6"],
   ["byteUnits", "transfer"],
