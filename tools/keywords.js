@@ -21,6 +21,9 @@ export default {
     "cut trim turn rotate flip mirror picture photo foto image imagen jpg jpeg png webp aspect ratio square cuadrada " +
     "cortar rotar voltear espejo recorte cropper avatar perfil a one una un",
   csp: "security headers",
+  css:
+    "pretty print beautify beautifier minify minifier compress uglify indent stylesheet style embellecer comprimir " +
+    "estilos hoja formatter formateador",
   csv: "tsv excel spreadsheet table",
   curl: "javascript request http api",
   dataUrl: "uri base64 decode decoder decodificar png jpg jpeg gif svg pdf picture photo foto convert convertir",

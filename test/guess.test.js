@@ -24,6 +24,12 @@ test("the first guess is the right tool", () => {
     dataUrl: ["data:text/plain,hi", 'url("data:image/png;base64,AAAA")'],
     svg: ["<svg viewBox='0 0 1 1'/>"],
     xml: ["<a><b/></a>"],
+    css: [
+      "a{color:red}",
+      "/* x */\n.card > a:hover {\n  color: red;\n}",
+      "@media (min-width: 1px) {}",
+      ":root { --a: 1px }",
+    ],
     url: ["https://example.com/a?b=1"],
     uuidInspect: ["01890a5d-ac96-774b-bcce-b302099a8057"],
     idDate: ["01ARZ3NDEKTSV4RRFFQ69G5FAV", "507f1f77bcf86cd799439011"],

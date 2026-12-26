@@ -190,6 +190,16 @@ export default {
         "servidor MCP: github.com/EyesTechno/unbinary.",
     },
   },
+  css: {
+    text: {
+      en:
+        "The result is compared with the original in this browser, and you only get it if both do the same. It does " +
+        "not read SCSS or Less. Minified, only the comments that start with /*! stay.",
+      es:
+        "El resultado se compara con el original en este navegador, y solo lo recibes si los dos hacen lo mismo. No " +
+        "lee SCSS ni Less. Al minificar solo quedan los comentarios que empiezan por /*!.",
+    },
+  },
   crop: {
     text: {
       en:
