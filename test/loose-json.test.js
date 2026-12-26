@@ -16,6 +16,8 @@ No \\\\n's!", hexadecimal: 0xdecaf, leadingDecimalPoint: .8675309, andTrailing: 
 
 test("reads Python", () => {
   assert.deepEqual(run("{'a': True, 'b': None, 'c': (1, 'x'), 'd': False}  # done"), { a: true, b: null, c: [1, "x"], d: false });
+  assert.deepEqual(run("['\\U0001F389\\xf1', '\\X41']"), ["🎉ñ", "X41"]);
+  assert.throws(() => run("'\\U00110000'"), /1:12/);
 });
 
 test("leaves strict JSON as it is", () => {

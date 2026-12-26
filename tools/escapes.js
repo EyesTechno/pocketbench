@@ -16,7 +16,7 @@ const LANGUAGES = {
   js: {
     // </script would end a script inside HTML, and U+2028 broke strings before 2019.
     escape: (text) => `'${text.replace(/[\\']/g, "\\$&").replace(/\n/g, "\\n").replace(/\r/g, "\\r").replace(/\t/g, "\\t").replace(/[\0-\x1f\x7f\u2028\u2029]|\p{Cs}/gu, code).replace(/<\/(?=script)/gi, "<\\/")}'`,
-    unescape: (text) => unquote(text.trim(), "'\"`").replace(/\\(?:u\{([0-9a-f]+)\}|u([0-9a-f]{4})|x([0-9a-f]{2})|(\r\n|[^]|$))/gi, (whole, point, unit, byte, c) => {
+    unescape: (text) => unquote(text.trim(), "'\"`").replace(/\\(?:u\{([0-9a-fA-F]+)\}|u([0-9a-fA-F]{4})|x([0-9a-fA-F]{2})|(\r\n|[^]|$))/g, (whole, point, unit, byte, c) => {
       if (point) { if (parseInt(point, 16) > 0x10ffff) throw broken(whole); return String.fromCodePoint(parseInt(point, 16)); }
       if (unit || byte) return String.fromCharCode(parseInt(unit || byte, 16));
       if (c === "" || /[ux1-9]/.test(c)) throw broken(whole);

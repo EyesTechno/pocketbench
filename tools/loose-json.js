@@ -25,8 +25,8 @@ function convert(text) {
       if (c === mark) { at++; return out; }
       if (c === "$" && text[at + 1] !== "{") { out += c; at++; continue; }
       if (c !== "\\") throw wrong();
-      const code = match(/\\(?:u\{[0-9a-f]{1,6}\}|u[0-9a-f]{4}|x[0-9a-f]{2})/iy);
-      if (code) { const n = parseInt(code.replace(/[^0-9a-f]/gi, ""), 16); if (n > 0x10ffff) throw wrong(); out += code[2] === "{" || code[3] === "{" ? String.fromCodePoint(n) : String.fromCharCode(n); continue; }
+      const code = match(/\\(?:u\{[0-9a-fA-F]{1,6}\}|u[0-9a-fA-F]{4}|x[0-9a-fA-F]{2}|U[0-9a-fA-F]{8})/y); // \U is from Python.
+      if (code) { const n = parseInt(code.replace(/[^0-9a-f]/gi, ""), 16); if (n > 0x10ffff) throw wrong(); out += code[2] === "{" || code[1] === "U" ? String.fromCodePoint(n) : String.fromCharCode(n); continue; }
       if (/[ux1-9]/.test(text[at + 1] ?? "u")) throw wrong();
       const next = match(/\\(?:\r\n|[^])/y).slice(1);
       out += /[\r\n\u2028\u2029]/.test(next) ? "" : ESCAPES[next] ?? next;
