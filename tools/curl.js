@@ -108,13 +108,19 @@ export default {
     }
     if (!url) throw fail("The address is missing.", "Falta la dirección.");
     if (body !== null && form.length) throw fail("Use either data or a form, not both.", "Usa datos o un formulario, no los dos.");
+    if (!/^[a-z][a-z\d+.-]*:\/\//i.test(url)) url = `http://${url}`;
+    // fetch refuses an address with a password.
+    const login = /^([^/]*\/\/)([^/?#]*)@/.exec(url);
+    if (login) {
+      url = login[1] + url.slice(login[0].length);
+      if (user === undefined && login[2]) try { user = decodeURIComponent(login[2]); } catch { user = login[2]; }
+    }
     // curl joins the cookies; of any other repeated option it keeps the last one. A token wins over a password.
     if (cookies.length) later.set("Cookie", cookies.join(";"));
     if (bearer !== undefined) later.set("Authorization", `Bearer ${bearer}`);
     else if (user !== undefined) later.set("Authorization", `Basic ${utf8(user.includes(":") ? user : `${user}:`)}`);
     // Values written by hand in -H win over the ones other options add.
     for (const [k, v] of later) if (!has(k)) headers.push([k, v]);
-    if (!/^[a-z][a-z\d+.-]*:\/\//i.test(url)) url = `http://${url}`;
     if (get && body !== null) {
       const hash = url.indexOf("#"), base = hash < 0 ? url : url.slice(0, hash);
       url = base + (base.includes("?") ? "&" : "?") + body + (hash < 0 ? "" : url.slice(hash)); body = null;

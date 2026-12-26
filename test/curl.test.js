@@ -39,6 +39,14 @@ test("reads headers and passwords", async () => {
   assert.match(curl.run({ text: "curl a.b -b a=1" }), /^\/\/ Browsers ignore/);
 });
 
+test("moves a password in the address to a header", async () => {
+  const { url, headers } = await sent("curl 'https://us%40er:p%3Aw@a.b/c@d?e=f@g'");
+  assert.equal(url, "https://a.b/c@d?e=f@g");
+  assert.equal(headers.Authorization, `Basic ${btoa("us@er:p:w")}`);
+  assert.equal((await sent("curl ada@a.b")).headers.Authorization, `Basic ${btoa("ada:")}`);
+  assert.equal((await sent("curl a.b/@x")).headers, undefined);
+});
+
 test("repeats options as curl does", async () => {
   assert.deepEqual((await sent("curl a.b -b a=1 -b 'b=2; c=3' -A one -A two -e http://x -e http://y")).headers, { Cookie: "a=1;b=2; c=3", "User-Agent": "two", Referer: "http://y" });
   assert.equal((await sent("curl a.b -u a:b -u c:d")).headers.Authorization, `Basic ${btoa("c:d")}`);
