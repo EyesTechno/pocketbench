@@ -7,6 +7,7 @@ const back = (text) => decodeURIComponent(uri(text).slice("data:image/svg+xml,".
 
 test("writes an address that decodes to the same image", () => {
   assert.equal(uri('<svg xmlns="http://www.w3.org/2000/svg"><path fill="#f00"/></svg>'), "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cpath fill='%23f00'/%3E%3C/svg%3E");
+  assert.equal(back('<svg xmlns="x"><text a="1>2">Say "hi"</text></svg>'), `<svg xmlns='x'><text a='1>2'>Say "hi"</text></svg>`);
   for (const inner of ["<text>100% ñ 🎉 (a) {b}</text>", "<text font-family=\"'A'\">it's</text>"]) {
     const text = `<svg xmlns='http://www.w3.org/2000/svg'>${inner}</svg>`;
     assert.equal(back(text), text);
