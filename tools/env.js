@@ -1,4 +1,5 @@
 import { fail } from "./fail.js";
+import { isLongNumber, parseJson } from "./parse-json.js";
 
 const KEY = /^[\w.-]+$/;
 
@@ -26,9 +27,8 @@ function read(text) {
 }
 
 function write(text) {
-  let data;
-  try { data = JSON.parse(text); } catch (e) { throw fail(`Not valid JSON: ${e.message}`, `No es un JSON válido: ${e.message}`); }
-  if (!data || typeof data !== "object" || Array.isArray(data)) throw fail('The JSON has to be an object, such as {"PORT": 80}.', 'El JSON tiene que ser un objeto, como {"PORT": 80}.');
+  const data = parseJson(text);
+  if (!data || typeof data !== "object" || Array.isArray(data) || isLongNumber(data)) throw fail('The JSON has to be an object, such as {"PORT": 80}.', 'El JSON tiene que ser un objeto, como {"PORT": 80}.');
   return Object.entries(data).map(([key, v]) => {
     if (!KEY.test(key)) throw fail(`"${key}" cannot be a variable name.`, `«${key}» no puede ser el nombre de una variable.`);
     const value = v === null ? "" : typeof v === "object" ? JSON.stringify(v) : String(v);

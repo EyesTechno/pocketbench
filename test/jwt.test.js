@@ -20,6 +20,11 @@ test("accepts a Bearer header, line breaks and Unicode", async () => {
   assert.equal(JSON.parse((await read(`Bearer ${text.slice(0, 20)}\n${text.slice(20)}\n`)).Claims).name, "Íñigo 🎉");
 });
 
+test("keeps long numbers exact", async () => {
+  assert.equal((await read(token('{"id":12345678901234567891}'))).Claims, '{\n  "id": 12345678901234567891\n}');
+  await assert.rejects(read(token("12345678901234567891")), /claims/);
+});
+
 test("marks future dates and leaves out impossible ones", async () => {
   const later = Math.floor(Date.now() / 1000) + 3600;
   const dates = (await read(token({ exp: later, nbf: later, iat: 1e300 })))["Dates (UTC)"].split("\n");
