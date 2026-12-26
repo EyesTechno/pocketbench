@@ -117,9 +117,10 @@ export default {
         add(v, name === "json" ? "" : "&");
         if (name === "json") later.set("Content-Type", "application/json").set("Accept", "application/json");
       } else if (name === "data-urlencode") {
-        const m = /^([^=@]*)([=@])([^]*)$/.exec(v);
-        if (m?.[2] === "@") throw noFile();
-        const coded = encodeURIComponent(m ? m[3] : v).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
+        // The first = separates the name, even after an @. Without any =, what follows an @ is a file.
+        const m = /^([^=]*)=([^]*)$/.exec(v);
+        if (!m && v.includes("@")) throw noFile();
+        const coded = encodeURIComponent(m ? m[2] : v).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
         add(m?.[1] ? `${m[1]}=${coded}` : coded);
       } else if (name === "form" || name === "form-string") {
         const at = v.indexOf("=");
