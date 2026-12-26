@@ -34,7 +34,8 @@ jobs:
   # So it runs every week, and by hand before a release.
   macos:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
-    runs-on: macos-latest
+    # GitHub often has no free arm64 Mac, and then macos-latest fails without starting.
+    runs-on: macos-15-intel
     timeout-minutes: 10
     steps: *steps
   page:
