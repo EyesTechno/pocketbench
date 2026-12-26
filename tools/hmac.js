@@ -18,7 +18,7 @@ export default {
   about: { en: "Sign a message with a key, or check the signature of a webhook", es: "Firma un mensaje con una clave o comprueba la firma de un webhook" },
   category: "security",
   fields: [
-    { id: "text", type: "textarea", exact: true, label: { en: "Message (line breaks count as LF)", es: "Mensaje (los saltos de línea cuentan como LF)" }, example: "what do ya want for nothing?" },
+    { id: "text", type: "textarea", exact: true, label: { en: "Message (line breaks count as LF, except in a file you open)", es: "Mensaje (los saltos de línea cuentan como LF, salvo en un archivo que abras)" }, example: "what do ya want for nothing?" },
     { id: "key", type: "text", label: { en: "Key", es: "Clave" }, example: "Jefe" },
     { id: "format", type: "select", label: { en: "Key format", es: "Formato de la clave" }, options: { text: { en: "Text", es: "Texto" }, hex: same("Hexadecimal"), base64: same("Base64") } },
     { id: "algorithm", type: "select", label: { en: "Hash", es: "Hash" }, options: { "SHA-256": same("SHA-256"), "SHA-384": same("SHA-384"), "SHA-512": same("SHA-512"), "SHA-1": same("SHA-1") } },

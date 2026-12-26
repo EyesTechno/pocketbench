@@ -7,7 +7,7 @@ export default {
   name: { en: "MD5 and CRC-32", es: "MD5 y CRC-32" },
   about: { en: "Checksums of a text, to compare files and cache keys", es: "Sumas de comprobación de un texto, para comparar archivos y claves de caché" },
   category: "security",
-  fields: [{ id: "text", type: "textarea", label: { en: "Text (line breaks count as LF)", es: "Texto (los saltos de línea cuentan como LF)" }, example: "Hello, world" }],
+  fields: [{ id: "text", type: "textarea", exact: true, label: { en: "Text (line breaks count as LF, except in a file you open)", es: "Texto (los saltos de línea cuentan como LF, salvo en un archivo que abras)" }, example: "Hello, world" }],
   run({ text }, lang) {
     const bytes = utf8(text);
     return [
