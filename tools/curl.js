@@ -54,6 +54,28 @@ function options(words) {
   return list;
 }
 
+// Reads value;type=...;filename=... from -F. Quotes keep a ; inside the value.
+function part(text) {
+  let at = 0;
+  const word = () => {
+    const quoted = /\s*"((?:\\[^]|[^"\\])*)"[^;]*/y;
+    quoted.lastIndex = at;
+    const m = quoted.exec(text), end = m ? quoted.lastIndex : (text.indexOf(";", at) + 1 || text.length + 1) - 1, raw = text.slice(at, end);
+    at = end + 1;
+    return m ? m[1].replace(/\\(["\\])/g, "$1") : raw;
+  };
+  const out = { value: word() };
+  while (at < text.length) {
+    const m = /^\s*(type|filename|headers|encoder)=/i.exec(text.slice(at));
+    if (m) { at += m[0].length; out[m[1].toLowerCase()] = word(); } else {
+      // What follows a type, such as charset=utf-8, belongs to it. curl drops anything else.
+      const more = word();
+      if (out.type) out.type += `;${more}`;
+    }
+  }
+  return out;
+}
+
 const utf8 = (s) => btoa(Array.from(new TextEncoder().encode(s), (b) => String.fromCharCode(b)).join(""));
 
 export default {
@@ -94,7 +116,10 @@ export default {
         const at = v.indexOf("=");
         if (at < 1) throw fail(`"${v}" is not a form field such as name=value.`, `«${v}» no es un campo del tipo nombre=valor.`);
         if (name === "form" && /^[@<]/.test(v.slice(at + 1))) throw noFile();
-        form.push([v.slice(0, at), v.slice(at + 1)]);
+        const field = name === "form" ? part(v.slice(at + 1)) : { value: v.slice(at + 1) };
+        if (field.headers !== undefined || field.encoder !== undefined) throw fail("fetch cannot add headers or an encoder to a form field.", "fetch no puede añadir cabeceras ni un codificador a un campo de formulario.");
+        if (field.type && field.filename === undefined) notes.push(es ? `fetch añade filename="blob" al campo ${v.slice(0, at)}: solo así puede llevar un tipo.` : `fetch adds filename="blob" to the field ${v.slice(0, at)}: it is the only way to give it a type.`);
+        form.push([v.slice(0, at), field]);
       } else if (name === "user") user = v;
       else if (name === "oauth2-bearer") bearer = v;
       else if (name === "cookie") { if (!v.includes("=")) throw noFile(); cookies.push(v); }
@@ -145,7 +170,7 @@ export default {
     if (seconds) lines.push(`  signal: AbortSignal.timeout(${Math.round(seconds * 1000)}),`);
     return [
       ...notes.map((n) => `// ${n}`),
-      ...(form.length ? ["const form = new FormData();", ...form.map(([k, v]) => `form.append(${q(k)}, ${q(v)});`), ""] : []),
+      ...(form.length ? ["const form = new FormData();", ...form.map(([k, { value, type, filename }]) => `form.append(${q(k)}, ${type || filename !== undefined ? `new Blob([${q(value)}]${type ? `, { type: ${q(type)} }` : ""})` : q(value)}${filename === undefined ? "" : `, ${q(filename)}`});`), ""] : []),
       lines.length ? `const response = await fetch(${q(url)}, {\n${lines.join("\n")}\n});` : `const response = await fetch(${q(url)});`,
       ...(method.toUpperCase() === "HEAD" ? ["console.log(response.status, [...response.headers]);"] : ["console.log(response.status, await response.text());"]),
     ].join("\n");
