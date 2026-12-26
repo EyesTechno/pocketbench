@@ -1,8 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
+import help from "../tools/help.js";
 import { iban } from "../tools/index.js";
-import { ACCOUNTS } from "../tools/iban-accounts.js";
+import { ACCOUNTS, RANDOM_CHECK } from "../tools/iban-accounts.js";
 import { COMPLETE, ibanCheck } from "../tools/iban-checks.js";
 import REGISTRY from "./iban-registry.js";
 
@@ -67,11 +68,19 @@ test("IBAN: creates valid ones, all different, as the registry says", () => {
   }
 });
 
-test("IBAN: says which countries are not here", () => {
-  const missing = Object.keys(REGISTRY).filter((country) => !Object.hasOwn(ACCOUNTS, country));
-  assert.deepEqual(missing, ["CR", "DK", "FO", "GL", "IS", "RU", "SE"]);
+test("IBAN: has every country of the registry", () => {
+  assert.deepEqual(Object.keys(ACCOUNTS).toSorted(), Object.keys(REGISTRY).toSorted());
   assert.ok(iban.about.en.includes(`${Object.keys(ACCOUNTS).length} countries`));
   assert.ok(iban.about.es.includes(`${Object.keys(ACCOUNTS).length} países`));
+});
+
+test("IBAN: says which check digits are not right", () => {
+  const names = new Intl.DisplayNames("en", { type: "region" });
+  for (const country of RANDOM_CHECK) assert.ok(help.iban.text.en.includes(names.of(country)), country);
+});
+
+test("IBAN: in Iceland, without the number of a person", () => {
+  for (const id of create("IS", 100)) assert.match(id, /0{10}$/);
 });
 
 test("IBAN: in Spain and Germany, at a bank that does not exist", () => {

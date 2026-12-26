@@ -19,9 +19,9 @@ function createIban(country) {
 export default {
   name: { en: "Test IBAN generator", es: "Generar IBAN de prueba" },
   about: {
-    en: "Accounts of 82 countries with the right check digits, at a bank with a made-up code, only to test software",
+    en: "Accounts of 89 countries with the right check digits, at a bank with a made-up code, only to test software",
     es:
-      "Cuentas de 82 países con los dígitos de control correctos, de un banco con un código inventado, solo para " +
+      "Cuentas de 89 países con los dígitos de control correctos, de un banco con un código inventado, solo para " +
       "probar programas",
   },
   category: "generate",

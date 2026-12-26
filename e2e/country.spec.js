@@ -145,7 +145,7 @@ test("has only the countries of each tool", async ({ page }) => {
   await page.keyboard.press("Enter");
   await expect(field(page)).toHaveValue("Norway");
   await expect(result(page)).toContainText(/^NO\d{13}$/);
-  await field(page).fill("sweden");
+  await field(page).fill("japan");
   await expect(page.getByText("No country")).toBeVisible();
 
   await page.goto("/#addresses");
