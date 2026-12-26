@@ -159,3 +159,12 @@ test("has the same list on a phone", async ({ page }) => {
   await list.getByRole("button", { name: "Close" }).click();
   await expect(open).toBeFocused();
 });
+
+test("shows the tool on screen in the list when the page opens", async ({ page }) => {
+  await page.setViewportSize({ width: page.viewportSize().width, height: 620 });
+  await page.goto("/#pkce");
+  if (!isWide(page)) await page.getByRole("button", { name: "Tools", exact: true }).click();
+  const link = page.locator('.tree a[href="#pkce"][aria-current]').last();
+  await expect(link).toBeInViewport({ ratio: 1 });
+  expect(await page.evaluate(() => scrollY)).toBe(0);
+});
