@@ -180,6 +180,8 @@ test("keeps what was typed in each tool, and only in memory", async ({ page }) =
   await page.locator("#field-text").fill('["private"]');
   await page.locator("#field-indent").selectOption("0");
   await page.goto("/#uuid");
+  // Changing the tool closes the search, so it has to be on screen before the search opens.
+  await expect(page.locator("h1")).toHaveText("UUID generator");
   // The previous tool is the first one in the search.
   await page.keyboard.press("Control+k");
   await expect(page.locator("#found [aria-selected=true]")).toContainText("JSON formatter");
