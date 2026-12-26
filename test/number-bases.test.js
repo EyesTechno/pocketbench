@@ -41,7 +41,6 @@ test("shows two's complement for a fixed size", () => {
 
 test("rejects anything else", () => {
   for (const [text, base] of [
-    ["ff"],
     ["1.5"],
     ["1,000"],
     ["0x"],
@@ -55,4 +54,8 @@ test("rejects anything else", () => {
     assert.throws(() => run(text, base), /not a whole number/, text);
   }
   assert.throws(() => run("1".repeat(4097)), /at most/);
+});
+
+test("says how to write a hexadecimal number without its prefix", () => {
+  assert.throws(() => run("FF"), /write 0xff or choose its base/);
 });

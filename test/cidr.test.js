@@ -79,3 +79,7 @@ test("rejects anything else", () => {
   for (const text of ["10.0.0.0/33", "10.0.0.0/-1", "10.0.0.0/x"]) assert.throws(() => run(text), /\/0 to \/32/, text);
   assert.throws(() => run("10.0.0.0/255.0.255.0"), /valid mask/);
 });
+
+test("sends an IPv6 address to its tool", () => {
+  for (const text of ["2001:db8::1", "::1/64"]) assert.throws(() => run(text), /Open it with IPv6/, text);
+});

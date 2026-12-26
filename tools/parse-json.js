@@ -1,4 +1,4 @@
-import { fail } from "./fail.js";
+import { jsonError } from "./json-error.js";
 
 // The digits that matter in a number and its power of ten: 0.120, 12e-2 and 1.2E-1 are all "12e-2".
 function digits(text) {
@@ -33,8 +33,8 @@ export const isRecord = (value) => isTree(value) && !Array.isArray(value);
 export function parseJson(text) {
   try {
     return JSON.parse(text, exact);
-  } catch (e) {
-    throw fail(`Not valid JSON: ${e.message}`, `No es un JSON válido: ${e.message}`);
+  } catch {
+    throw jsonError(text);
   }
 }
 

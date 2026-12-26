@@ -1,11 +1,17 @@
 import { fail } from "./fail.js";
 
 const wrong = () => fail("Type an address such as 192.168.1.0/24.", "Escribe una dirección como 192.168.1.0/24.");
+const wrongKind = () =>
+  fail(
+    "This is an IPv6 address. Open it with IPv6 addresses and networks.",
+    "Esta dirección es IPv6. Ábrela con Direcciones y redes IPv6.",
+  );
 
 export const show = (number) => [24, 16, 8, 0].map((shift) => (number >>> shift) & 255).join(".");
 const mask = (bits) => (bits ? (-1 << (32 - bits)) >>> 0 : 0);
 
 export function address(text) {
+  if (/^[\da-f:.]*:[\da-f:.]*:[\da-f:.]*$/i.test(text)) throw wrongKind();
   const parts = text.split(".");
   // Some programs read 010 as 8, so numbers with leading zeros are not accepted.
   if (parts.length !== 4 || !parts.every((part) => /^(0|[1-9]\d{0,2})$/.test(part) && part <= 255)) throw wrong();

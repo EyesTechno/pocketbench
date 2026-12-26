@@ -53,6 +53,45 @@ function inWorker(values) {
   });
 }
 
+// Each browser words the same mistake in its own way, and always in English.
+const MISTAKES = [
+  [
+    /unterminated (?:group|parenthetical)|missing \)/i,
+    "A ( never closes. For a normal one, write \\(.",
+    "Un ( no se cierra. Para uno normal, escribe \\(.",
+  ],
+  [
+    /unterminated character class|missing terminating \]/i,
+    "A [ never closes. For a normal one, write \\[.",
+    "Un [ no se cierra. Para uno normal, escribe \\[.",
+  ],
+  [
+    /unmatched/i,
+    "There is a ) without its (. For a normal one, write \\).",
+    "Hay un ) sin su (. Para uno normal, escribe \\).",
+  ],
+  [
+    /nothing to repeat/i,
+    "There is nothing to repeat before *, +, ? or {}. For a normal one, write \\ before it.",
+    "No hay nada que repetir antes de *, +, ? o {}. Para uno normal, escribe \\ delante.",
+  ],
+  [
+    /\\ at end/i,
+    "The last \\ has nothing after it. For a normal one, write two.",
+    "La última \\ no tiene nada detrás. Para una normal, escribe dos.",
+  ],
+  [
+    /flag/i,
+    "The flags can be d, g, i, m, s, u, v and y, each one once, and not u and v together.",
+    "Los modificadores pueden ser d, g, i, m, s, u, v e y, cada uno una vez, y no u y v a la vez.",
+  ],
+];
+
+function explain(message) {
+  const [, en, es] = MISTAKES.find(([pattern]) => pattern.test(message)) ?? [];
+  return en ? fail(en, es) : fail(message, `La expresión no es válida: ${message}`);
+}
+
 export default {
   name: { en: "Regular expression tester", es: "Probar expresiones regulares" },
   about: {
@@ -98,7 +137,7 @@ export default {
     try {
       new RegExp(values.pattern, values.flags);
     } catch (e) {
-      throw fail(e.message, `La expresión no es válida: ${e.message}`);
+      throw explain(e.message);
     }
     const { count, slowest, list, replaced } = await (typeof Worker === "undefined"
       ? matchRegex(values)
