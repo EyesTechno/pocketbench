@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { expectAccessible } from "./helpers.js";
 
 const background = (page) => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-const LIGHT = "rgb(234, 240, 237)";
+const LIGHT = "rgb(240, 240, 242)";
 const DARK = "rgb(28, 28, 31)";
 
 test("changes between light and dark, and remembers it", async ({ page }) => {

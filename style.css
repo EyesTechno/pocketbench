@@ -2,21 +2,21 @@
    rounded more than a tool would be. */
 :root {
   color-scheme: light dark;
-  --desk: light-dark(#eaf0ed, #1c1c1f);
+  --desk: light-dark(#f0f0f2, #1c1c1f);
   --panel: light-dark(#ffffff, #242428);
-  --head: light-dark(#f5f8f6, #2a2a2f);
-  --ink: light-dark(#12302f, #e4e2e0);
-  --soft: light-dark(#4b6663, #aeacb2);
-  --line: light-dark(#cbd8d3, #3a3a41);
-  --edge: light-dark(#728b86, #7b7a83);
+  --head: light-dark(#f8f8f9, #2a2a2f);
+  --ink: light-dark(#29292e, #e4e2e0);
+  --soft: light-dark(#5f5e66, #aeacb2);
+  --line: light-dark(#d8d8dd, #3a3a41);
+  --edge: light-dark(#85848d, #7b7a83);
   --accent: light-dark(#b3401f, #f0a585);
   --on-accent: light-dark(#ffffff, #1c1c1f);
-  --deep: light-dark(#12302f, #161618);
-  --deep-ink: light-dark(#e0ede8, #e4e2e0);
-  --deep-soft: light-dark(#9db5ae, #aeacb2);
-  --deep-line: light-dark(#2c4c4a, #303036);
-  --mark: light-dark(#ff9d73, #f0a585);
-  --on-mark: light-dark(#12302f, #1c1c1f);
+  --deep: light-dark(#2c2c31, #161618);
+  --deep-ink: #e4e2e0;
+  --deep-soft: #aeacb2;
+  --deep-line: light-dark(#45454d, #303036);
+  --mark: #f0a585;
+  --on-mark: #1c1c1f;
   --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
   --tall: 32px;
 }
@@ -629,7 +629,7 @@ del {
   text-decoration: none;
 }
 ins {
-  background: light-dark(#d3f0db, #29425e);
+  background: light-dark(#d6e6f8, #29425e);
 }
 del {
   background: light-dark(#fbdcd3, #5b332d);
