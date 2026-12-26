@@ -75,6 +75,11 @@ test("removes the headers that -H leaves empty", async () => {
   assert.deepEqual((await sent("curl a.b --json '{}' -H Accept: -H content-type: -H 'Content-Type: a/b'")).headers, { "Content-Type": "a/b" });
 });
 
+test("does not send a pattern of addresses as one address", async () => {
+  for (const url of ["a.b/{x,y}", "a.b/[1-3]", "a.b/?q={x}", "a.b/?a[0]=1", "http://a.b/[::1]"]) assert.throws(() => curl.run({ text: `curl '${url}'` }), /add -g/, url);
+  for (const [text, url] of [["-g 'a.b/{x,y}?a[0]=1'", "http://a.b/{x,y}?a[0]=1"], ["'a.b/?a[]=1&b=\\{x\\}'", "http://a.b/?a[]=1&b={x}"], ["'http://[::1]:80/x'", "http://[::1]:80/x"], ["'http://[fe80::1%25en0]/'", "http://[fe80::1%25en0]/"], ["-G a.b -d 'q={1,2}'", "http://a.b?q={1,2}"]]) assert.equal((await sent(`curl ${text}`)).url, url);
+});
+
 test("splits the command as a shell does", async () => {
   assert.equal((await sent(`curl a.b \\\n  -d "it's \\"\\$5\\" \\n"`)).body, `it's "$5" \\n`);
   assert.equal((await sent("curl a.b -d $'it\\'s\\n\\u00f1'")).body, "it's\nñ");
