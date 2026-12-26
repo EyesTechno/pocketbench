@@ -20,6 +20,12 @@ test("explains what is wrong and where", () => {
   for (const [text, error] of [["<a>\n<b></a>", /Line 2: <\/a> closes <b>, opened on line 2/], ["<a>", /<a>, opened on line 1, never closes/], ["<a></a></b>", /<\/b> was never opened/], ["<a>\n<b x=1/></a>", /Line 2: this tag is not valid: <b x=1/], ["<a/><b/>", /one main element/], ["hello", /one main element/], ["<a>1 < 2</a>", /not valid/], ["<a><!-- x</a>", /not valid/]]) assert.throws(() => run(text), error, text);
 });
 
+test("finds what an XML reader rejects", () => {
+  for (const [text, error] of [["<a>\nR&D</a>", /Line 2: write & as &amp;/], ["<a>&copy 1</a>", /write & as/], ['<a b="x&y"/>', /write & as/], ["<a>&nbsp;</a>", /does not know &nbsp;/], ["<a>&#0;</a>", /does not know &#0;/], ["<a>&#xD800;</a>", /does not know/], ['<a b="1" c="2" b="3"/>', /attribute b twice/], ["<a>]]></a>", /\]\]&gt;/], ["<a><!-- a -- b --></a>", /cannot contain --/], ["<a>\n\x01</a>", /Line 2: .*U\+0001/]]) assert.throws(() => run(text), error, text);
+  for (const text of ["<a>&amp;&lt;&#233;&#x1F389;</a>", "<a><![CDATA[R&D ]]></a>", "<a><!-- R&D - --></a>", '<!DOCTYPE a [<!ENTITY x "y">]><a>&x;</a>', "<a>🎉\u0085</a>"]) assert.ok(run(text), text);
+  assert.throws(() => run(`<a>${"&".repeat(200000)}</a>`), /write & as/);
+});
+
 test("copes with long and broken documents", () => {
   const items = '<i a="1">x</i>'.repeat(50000);
   assert.equal(run(`<a>${items}</a>`).split("\n").length, 50002);
