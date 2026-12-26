@@ -66,6 +66,15 @@ test("repeats options as curl does", async () => {
   assert.equal((await sent("curl a.b --oauth2-bearer t -u a:b")).headers.Authorization, "Bearer t");
 });
 
+test("removes the headers that -H leaves empty", async () => {
+  const { headers, body } = await sent("curl a.b -d x=ñ -H 'Content-Type:'");
+  assert.equal(headers, undefined);
+  assert.equal(new Request("http://a.b", { method: "POST", body }).headers.get("content-type"), null);
+  assert.equal(new TextDecoder().decode(body), "x=ñ");
+  assert.equal((await sent("curl a.b -u a:b -A x -e y -b c=1 -H authorization: -H User-Agent: -H Referer: -H Cookie:")).headers, undefined);
+  assert.deepEqual((await sent("curl a.b --json '{}' -H Accept: -H content-type: -H 'Content-Type: a/b'")).headers, { "Content-Type": "a/b" });
+});
+
 test("splits the command as a shell does", async () => {
   assert.equal((await sent(`curl a.b \\\n  -d "it's \\"\\$5\\" \\n"`)).body, `it's "$5" \\n`);
   assert.equal((await sent("curl a.b -d $'it\\'s\\n\\u00f1'")).body, "it's\nñ");
