@@ -7,9 +7,12 @@ const values = (text) => timestamp.run({ text }).map((r) => r.value);
 test("reads seconds, milliseconds and dates", () => {
   const same = ["2023-11-14T22:13:20.000Z", "1700000000", "1700000000000"];
   for (const text of ["1700000000", "1700000000000", "2023-11-14T22:13:20Z"]) assert.deepEqual(values(text), same);
+  for (const text of ["2023-11-14 22:13:20 UTC", "2023-11-14T23:13:20+01:00", "Tue, 14 Nov 2023 22:13:20 GMT", "Tue Nov 14 2023 23:13:20 GMT+0100 (CET)"]) assert.deepEqual(values(text), same, text);
+  assert.deepEqual(values("1700000000.1239"), ["2023-11-14T22:13:20.124Z", "1700000000", "1700000000124"]);
+  assert.equal(values("2024-02-29")[0], "2024-02-29T00:00:00.000Z");
   assert.equal(values("0")[0], "1970-01-01T00:00:00.000Z");
 });
 
 test("rejects anything else", () => {
-  for (const text of ["hello", "99999999999999999999"]) assert.throws(() => values(text), /Type a timestamp/);
+  for (const text of ["hello", "2026-02-30", "2026-04-31T10:00:00Z", "31 Feb 2026", "1/2", "01/02/2026", "version 1.5", "12:30", "1.5.2", "99999999999999999999"]) assert.throws(() => values(text), /Type a timestamp/);
 });

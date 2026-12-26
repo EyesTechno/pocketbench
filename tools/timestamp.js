@@ -1,4 +1,5 @@
 import { fail } from "./fail.js";
+import { readDate } from "./read-date.js";
 
 export default {
   name: { en: "Unix timestamp", es: "Fecha Unix" },
@@ -8,7 +9,7 @@ export default {
   run({ text }) {
     const input = text.trim(), n = Number(input);
     // Numbers of 12 digits or more are milliseconds; shorter ones are seconds.
-    const date = /^-?\d+$/.test(input) ? new Date(Math.abs(n) >= 1e11 ? n : n * 1000) : new Date(input);
+    const date = new Date(/^-?\d+(?:\.\d+)?$/.test(input) ? Math.round(Math.abs(n) >= 1e11 ? n : n * 1000) : readDate(input));
     if (Number.isNaN(date.getTime())) throw fail("Type a timestamp or a date such as 2026-01-31.", "Escribe una marca de tiempo o una fecha como 2026-01-31.");
     return [
       { label: { en: "ISO date (UTC)", es: "Fecha ISO (UTC)" }, value: date.toISOString() },

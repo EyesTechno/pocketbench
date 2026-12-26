@@ -1,4 +1,5 @@
 import { fail } from "./fail.js";
+import { readDate } from "./read-date.js";
 
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 const same = (name) => ({ en: name, es: name });
@@ -53,7 +54,7 @@ export default {
     if (![6, 7, 8].includes(digits)) throw fail("The code has 6, 7 or 8 digits.", "El código tiene 6, 7 u 8 cifras.");
     if (!Number.isInteger(period) || period < 1 || period > 3600) throw fail("Each code lasts from 1 to 3600 seconds.", "Cada código dura entre 1 y 3600 segundos.");
     if (!["SHA-1", "SHA-256", "SHA-512"].includes(options.algorithm)) throw fail("The hash must be SHA-1, SHA-256 or SHA-512.", "El hash debe ser SHA-1, SHA-256 o SHA-512.");
-    const moment = time.trim(), now = !moment ? Date.now() / 1000 : /^\d+$/.test(moment) ? Number(moment) : Date.parse(moment) / 1000;
+    const moment = time.trim(), now = !moment ? Date.now() / 1000 : /^\d+(?:\.\d+)?$/.test(moment) ? Number(moment) : readDate(moment) / 1000;
     if (!(now >= 0 && now < 1e12)) throw fail("The moment is not valid.", "El momento no es válido.");
     const key = await crypto.subtle.importKey("raw", base32(secret), { name: "HMAC", hash: options.algorithm }, false, ["sign"]);
     const counter = Math.floor(now / period), [current, next] = await Promise.all([counter, counter + 1].map((n) => code(key, n, digits)));
