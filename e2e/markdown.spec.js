@@ -19,7 +19,9 @@ test("a hostile document shows its text and does nothing else", async ({ page })
   await expect(view).toContainText("seven");
   await expect(view.getByText("Image: pixel")).toBeVisible();
   const seen = await view.evaluate((box) => ({
-    tags: [...new Set(Array.from(box.querySelectorAll("*"), (e) => e.localName))].filter((tag) => /script|svg|math|style|iframe|form|input|button|base|meta/.test(tag)),
+    tags: [...new Set(Array.from(box.querySelectorAll("*"), (e) => e.localName))].filter((tag) =>
+      /script|svg|math|style|iframe|form|input|button|base|meta/.test(tag),
+    ),
     attributes: [...new Set(Array.from(box.querySelectorAll("*")).flatMap((e) => e.getAttributeNames()))].sort(),
     links: Array.from(box.querySelectorAll("a"), (a) => a.href),
   }));

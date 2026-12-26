@@ -1,5 +1,5 @@
-import { test, expect } from "@playwright/test";
-import AxeBuilder from "@axe-core/playwright";
+import { expect, test } from "@playwright/test";
+import { expectAccessible, finder, isWide } from "./helpers.js";
 
 // The real page is in the repository of unbinary. This one has only what pocketbench needs from it.
 const unbinary = (lang) => `<!DOCTYPE html>
@@ -23,7 +23,6 @@ async function serveUnbinary(page) {
 }
 
 const frameOf = (page) => page.frameLocator("#guest");
-const searchBox = (page) => page.getByRole("combobox", { name: "Find a tool" });
 
 test("opens the page that compares documents only when someone goes to it", async ({ page }) => {
   const site = await serveUnbinary(page);
@@ -32,13 +31,13 @@ test("opens the page that compares documents only when someone goes to it", asyn
   expect(site.requests).toEqual([]);
 
   await page.keyboard.press("Control+k");
-  await searchBox(page).fill("docx");
+  await finder(page).fill("docx");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { level: 1, name: "Compare documents" })).toBeVisible();
   await expect(frameOf(page).getByRole("heading")).toHaveText("unbinary en");
   await expect(page.locator("#status")).toBeEmpty();
   expect(site.requests).toEqual(["/unbinary/?embed&lang=en"]);
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await expectAccessible(page);
 });
 
 test("keeps the files when someone goes to another tool and back", async ({ page }) => {
@@ -47,7 +46,10 @@ test("keeps the files when someone goes to another tool and back", async ({ page
   const chosen = frameOf(page).locator("#before");
   await chosen.setInputFiles({ name: "a.docx", mimeType: "", buffer: Buffer.from("a") });
 
-  for (const [address, field] of [["/#json", "#field-text"], ["/#", "#anything"]]) {
+  for (const [address, field] of [
+    ["/#json", "#field-text"],
+    ["/#", "#anything"],
+  ]) {
     await page.goto(address);
     await expect(page.locator(field)).toBeVisible();
     await expect(page.locator("#guest")).toBeHidden();
@@ -75,7 +77,7 @@ test("opens the search from inside the frame", async ({ page }) => {
   await expect(page.locator("#status")).toBeEmpty();
   await frameOf(page).locator("#before").focus();
   await page.keyboard.press("Control+k");
-  await expect(searchBox(page)).toBeFocused();
+  await expect(finder(page)).toBeFocused();
 });
 
 // Firefox and Safari count a download from a frame as something that opens in it, so the policy of this page rules it.
@@ -99,13 +101,13 @@ test("has only one thing to scroll", async ({ page }) => {
   await serveUnbinary(page);
   await page.goto("/#documents");
   await expect(frameOf(page).locator("#files")).toBeVisible();
-  const isWide = page.viewportSize().width >= 900;
-  const frameScrolls = () => page.locator("#guest").evaluate((frame) => {
-    return frame.contentDocument.documentElement.scrollHeight > frame.clientHeight;
-  });
-  await expect.poll(frameScrolls).toBe(isWide);
+  const frameScrolls = () =>
+    page.locator("#guest").evaluate((frame) => {
+      return frame.contentDocument.documentElement.scrollHeight > frame.clientHeight;
+    });
+  await expect.poll(frameScrolls).toBe(isWide(page));
   const pageScrolls = await page.evaluate(() => document.documentElement.scrollHeight > innerHeight);
-  expect(pageScrolls).toBe(!isWide);
+  expect(pageScrolls).toBe(!isWide(page));
 });
 
 test("says that it needs a connection, and tries again", async ({ page }) => {

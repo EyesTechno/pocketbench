@@ -1,27 +1,64 @@
 // Runs the generators and copies what they make.
 import * as tools from "../tools/index.js";
-import { both, language, load, save } from "./base.js";
+import { inBoth, language } from "./language.js";
+import { loadObject, save } from "./remembered.js";
 
 // The options chosen in each generator, so that a favourite one is ready to use. Never a text that someone typed.
 const OPTIONS = ["select", "number", "checkbox"];
-const readOptions = () => { try { return Object(JSON.parse(load("options"))); } catch { return {}; } };
-export function chosen(id) {
-  const saved = tools[id].again && Object.hasOwn(readOptions(), id) ? Object(readOptions()[id]) : {};
-  return Object.fromEntries(tools[id].fields.filter((f) => OPTIONS.includes(f.type) && Object.hasOwn(saved, f.id) && typeof saved[f.id] === (f.type === "checkbox" ? "boolean" : "string") && (!f.options || Object.hasOwn(f.options, saved[f.id]))).map((f) => [f.id, saved[f.id]]));
+const optionsOf = (id) => tools[id].fields.filter((field) => OPTIONS.includes(field.type));
+
+// What was saved could be from another version of the tool.
+function isValid(field, value) {
+  if (typeof value !== (field.type === "checkbox" ? "boolean" : "string")) return false;
+  return !field.options || Object.hasOwn(field.options, value);
 }
-export const remember = (id, values) => save("options", JSON.stringify({ ...readOptions(), [id]: Object.fromEntries(tools[id].fields.filter((f) => OPTIONS.includes(f.type)).map((f) => [f.id, values[f.id]])) }));
 
-export const partsOf = (result) => (typeof result === "string" ? [{ label: both("result"), value: result }] : result);
+export function chosen(id) {
+  const all = loadObject("options");
+  if (!tools[id].again || !Object.hasOwn(all, id)) return {};
+  const saved = Object(all[id]);
+  const valid = optionsOf(id).filter((field) => Object.hasOwn(saved, field.id) && isValid(field, saved[field.id]));
+  return Object.fromEntries(valid.map((field) => [field.id, saved[field.id]]));
+}
 
-// Copies a text, or the promise of one. Safari only allows it if it starts in the click itself, so nothing can be awaited before calling this.
+export function remember(id, values) {
+  const options = Object.fromEntries(optionsOf(id).map((field) => [field.id, values[field.id]]));
+  save("options", JSON.stringify({ ...loadObject("options"), [id]: options }));
+}
+
+export const partsOf = (result) => (typeof result === "string" ? [{ label: inBoth("result"), value: result }] : result);
+
+// Copies a text, or the promise of one. Safari only allows it if it starts in the click itself, so nothing can be
+// awaited before calling this.
 export async function write(text) {
   if (typeof text === "string") return navigator.clipboard.writeText(text);
   if (!window.ClipboardItem || !navigator.clipboard.write) return navigator.clipboard.writeText(await text);
-  return navigator.clipboard.write([new ClipboardItem({ "text/plain": text.then((s) => new Blob([s], { type: "text/plain" })) })]);
+  const blob = text.then((string) => new Blob([string], { type: "text/plain" }));
+  return navigator.clipboard.write([new ClipboardItem({ "text/plain": blob })]);
 }
+
 // Runs a generator and copies its first result. `copied` says whether it could.
 export function generate(id, values) {
-  const result = tools[id].run(values, language()), first = (r) => partsOf(r)[0].value;
-  return { result, copied: write(result instanceof Promise ? result.then(first) : first(result)).then(() => true, () => false) };
+  const result = tools[id].run(values, language());
+  const first = (made) => partsOf(made)[0].value;
+  const copying = write(result instanceof Promise ? result.then(first) : first(result));
+  const copied = copying.then(
+    () => true,
+    () => false,
+  );
+  return { result, copied };
 }
-export const select = (pre) => getSelection().selectAllChildren(pre);
+
+export const select = (element) => getSelection().selectAllChildren(element);
+
+// The message of an error that a tool explains, or of one that nobody expected.
+export const messageOf = (error) => error.text?.[language()] || error.message;
+
+// A run can finish after a newer one. Each call starts a turn and returns a function that says if it is still the last.
+export function turns() {
+  let last = 0;
+  return () => {
+    const mine = ++last;
+    return () => mine === last;
+  };
+}
