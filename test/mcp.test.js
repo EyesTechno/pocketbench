@@ -120,7 +120,7 @@ for (const [id, tool] of Object.entries(tools)) {
       parts.map((part) => part.label.en),
     );
     // Random or tied to the moment.
-    if (!tool.again && !["totp", "certificate", "cron"].includes(id)) {
+    if (!tool.again && !["bcrypt", "totp", "certificate", "cron"].includes(id)) {
       assert.deepEqual(
         results.map((result) => result.value),
         parts.map((part) => part.value),

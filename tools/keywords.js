@@ -4,6 +4,7 @@ export default {
   base64: "btoa atob convert convertir",
   basicAuth: "authorization login header",
   bezier: "transition timing function animation transición",
+  bcrypt: "password hash verify check htpasswd blowfish salt contraseña comprobar verificar",
   byteUnits: "megabytes gigabytes kilobytes mebibytes megas gigas",
   cacheControl: "max-age etag cdn header",
   cases: "camelcase pascalcase snakecase kebabcase uppercase lowercase capitalize mayúsculas minúsculas",

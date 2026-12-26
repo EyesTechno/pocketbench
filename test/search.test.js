@@ -102,6 +102,8 @@ test("finds the tools for images and files by what people want to do", () => {
     "markdown a html": "markdown",
     "md viewer": "markdown",
     "markdown preview": "markdown",
+    bcrypt: "bcrypt",
+    htpasswd: "bcrypt",
     "sql formatter": "sql",
     "formatear sql": "sql",
     "beautify query": "sql",
