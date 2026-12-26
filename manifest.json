@@ -1,0 +1,72 @@
+{
+  "$schema": "https://raw.githubusercontent.com/modelcontextprotocol/mcpb/main/schemas/mcpb-manifest-v0.3.schema.json",
+  "manifest_version": "0.3",
+  "name": "pocketbench",
+  "display_name": "Pocketbench",
+  "version": "0.1.0",
+  "description": "Exact hashes, networks, time zones, cron, certificates and other small developer tools, offline",
+  "long_description": "Five tools for what is easy to get wrong by heart, and two to find and run the rest: formats, encodings, tokens, dates, CSS and text. Everything runs on your computer: it does not connect to anything and reads no files.",
+  "author": {
+    "name": "EyesTechno",
+    "url": "https://github.com/EyesTechno"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/EyesTechno/pocketbench.git"
+  },
+  "homepage": "https://eyestechno.github.io/pocketbench/",
+  "documentation": "https://github.com/EyesTechno/pocketbench#use-it-from-an-mcp-client",
+  "support": "https://github.com/EyesTechno/pocketbench/issues",
+  "license": "MIT",
+  "server": {
+    "type": "node",
+    "entry_point": "mcp/cli.js",
+    "mcp_config": {
+      "command": "node",
+      "args": [
+        "${__dirname}/mcp/cli.js",
+        "mcp"
+      ]
+    }
+  },
+  "tools": [
+    {
+      "name": "hash",
+      "description": "SHA-256, SHA-384, SHA-512 and SHA-1 of a text"
+    },
+    {
+      "name": "cidr",
+      "description": "Range, mask and size of an IPv4 network, and how to split it"
+    },
+    {
+      "name": "timezones",
+      "description": "Converts a date and time from one time zone to another"
+    },
+    {
+      "name": "cron",
+      "description": "Explains a cron expression and lists its next runs"
+    },
+    {
+      "name": "certificate",
+      "description": "Reads PEM certificates, chains and requests"
+    },
+    {
+      "name": "find_tool",
+      "description": "Finds the tool that does something and explains its inputs"
+    },
+    {
+      "name": "run_tool",
+      "description": "Runs any of the other tools, by name"
+    }
+  ],
+  "compatibility": {
+    "platforms": [
+      "darwin",
+      "win32",
+      "linux"
+    ],
+    "runtimes": {
+      "node": ">=22"
+    }
+  }
+}

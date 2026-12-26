@@ -58,4 +58,12 @@ A result is a text or a list of parts with `label` and `value`. A part can also 
 - `preview`: a function that returns an element to show above the text.
 - `mark`: a function that gets each line and its number, and returns `ins` or `del` to color it.
 
+## Release a version
+
+1. Put the version in `package.json`, `package-lock.json`, `manifest.json` and `server.json`, also in its address. `npm test` fails if one is different.
+2. Write what is new in `.github/release-notes/v<version>.md`. Without that file, the release lists the pull requests.
+3. When it is merged and the tests pass, push the tag `v<version>` on that commit. The `Release` workflow tries the bundle of the MCP server on each system, creates the release and publishes it to the [MCP Registry](https://registry.modelcontextprotocol.io).
+
+A published version cannot be changed or published again. To fix something, release another one.
+
 Released under the MIT License.

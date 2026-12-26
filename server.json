@@ -1,0 +1,22 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.EyesTechno/pocketbench",
+  "title": "Pocketbench",
+  "description": "Exact hashes, networks, time zones, cron, certificates and other small developer tools, offline",
+  "version": "0.1.0",
+  "websiteUrl": "https://eyestechno.github.io/pocketbench/",
+  "repository": {
+    "url": "https://github.com/EyesTechno/pocketbench",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "mcpb",
+      "identifier": "https://github.com/EyesTechno/pocketbench/releases/download/v0.1.0/pocketbench.mcpb",
+      "version": "0.1.0",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}
