@@ -20,7 +20,7 @@ function prefix(text) {
 
 const KINDS = [
   ["0.0.0.0/8", "This network", "Esta red"], ["10.0.0.0/8", "Private", "Privada"], ["100.64.0.0/10", "Shared by a provider (CGNAT)", "Compartida por un proveedor (CGNAT)"], ["127.0.0.0/8", "This computer (loopback)", "Este equipo (loopback)"],
-  ["169.254.0.0/16", "Link-local", "De enlace local"], ["172.16.0.0/12", "Private", "Privada"], ["192.0.2.0/24", "Documentation", "Documentación"], ["192.168.0.0/16", "Private", "Privada"], ["198.18.0.0/15", "Network tests", "Pruebas de red"],
+  ["169.254.0.0/16", "Link-local", "De enlace local"], ["172.16.0.0/12", "Private", "Privada"], ["192.0.0.9/32", "Public", "Pública"], ["192.0.0.10/32", "Public", "Pública"], ["192.0.0.0/24", "Reserved for protocols", "Reservada para protocolos"], ["192.0.2.0/24", "Documentation", "Documentación"], ["192.168.0.0/16", "Private", "Privada"], ["198.18.0.0/15", "Network tests", "Pruebas de red"],
   ["198.51.100.0/24", "Documentation", "Documentación"], ["203.0.113.0/24", "Documentation", "Documentación"], ["224.0.0.0/4", "Multicast", "Multicast"], ["240.0.0.0/4", "Reserved", "Reservada"],
 ];
 const TEXT = {
@@ -28,12 +28,9 @@ const TEXT = {
   es: { public: "Pública", mixed: "De más de un tipo", yes: "Sí, está en esta red.", no: "No, no está en esta red.", more: (n) => `… y ${n} más` },
 };
 function kind(first, last, lang) {
-  for (const [range, en, es] of KINDS) {
-    const [base, bits] = range.split("/"), start = address(base), end = start + 2 ** (32 - bits) - 1;
-    if (first >= start && last <= end) return { en, es }[lang];
-    if (first <= end && last >= start) return TEXT[lang].mixed;
-  }
-  return TEXT[lang].public;
+  const ranges = KINDS.map(([range, en, es]) => { const [base, bits] = range.split("/"), start = address(base); return { start, end: start + 2 ** (32 - bits) - 1, en, es }; });
+  const whole = ranges.find(({ start, end }) => first >= start && last <= end);
+  return whole ? whole[lang] : TEXT[lang][ranges.some(({ start, end }) => first <= end && last >= start) ? "mixed" : "public"];
 }
 
 export default {

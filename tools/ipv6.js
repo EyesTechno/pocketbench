@@ -35,7 +35,10 @@ export function compress(n) {
 
 const KINDS = [
   ["::1", 128, "This computer (loopback)", "Este equipo (loopback)"], ["::", 128, "Unspecified", "Sin especificar"], ["::ffff:0:0", 96, "IPv4 address inside IPv6", "Dirección IPv4 dentro de IPv6"], ["64:ff9b::", 96, "Translation from IPv4 (NAT64)", "Traducción desde IPv4 (NAT64)"],
-  ["2001:db8::", 32, "Documentation", "Documentación"], ["3fff::", 20, "Documentation", "Documentación"], ["2001::", 32, "Teredo tunnel", "Túnel Teredo"], ["2002::", 16, "6to4 tunnel", "Túnel 6to4"],
+  ["2001:db8::", 32, "Documentation", "Documentación"], ["3fff::", 20, "Documentation", "Documentación"], ["2001::", 32, "Teredo tunnel", "Túnel Teredo"], ["2001:2::", 48, "Network tests", "Pruebas de red"],
+  // The rest of 2001::/23 is for protocols, except for these.
+  ...[["2001:1::1", 128], ["2001:1::2", 128], ["2001:1::3", 128], ["2001:3::", 32], ["2001:4:112::", 48], ["2001:20::", 28], ["2001:30::", 28]].map((range) => [...range, "Public", "Pública"]),
+  ["2001::", 23, "Reserved for protocols", "Reservada para protocolos"], ["2002::", 16, "6to4 tunnel", "Túnel 6to4"],
   ["2000::", 3, "Public", "Pública"], ["fc00::", 7, "Private (unique local)", "Privada (local única)"], ["fe80::", 10, "Link-local", "De enlace local"], ["ff00::", 8, "Multicast", "Multicast"],
 ];
 
@@ -52,7 +55,8 @@ export default {
     if (bits !== undefined && !(/^\d{1,3}$/.test(bits.trim()) && Number(bits) <= 128)) throw fail("The prefix goes from /0 to /128.", "El prefijo va de /0 a /128.");
     const size = bits === undefined ? 128 : Number(bits), host = 2n ** BigInt(128 - size) - 1n;
     const first = n & (ALL ^ host), last = n | host;
-    const kind = KINDS.find(([base, prefix]) => size >= prefix && first >> BigInt(128 - prefix) === parse(base) >> BigInt(128 - prefix)) || [0, 0, "Reserved, or more than one kind", "Reservada, o de más de un tipo"];
+    let kind = KINDS.find(([base, prefix]) => size >= prefix && first >> BigInt(128 - prefix) === parse(base) >> BigInt(128 - prefix)) || [0, 0, "Reserved, or more than one kind", "Reservada, o de más de un tipo"];
+    if (kind[2] === "Public" && KINDS.some(([base, , en]) => en !== "Public" && parse(base) >= first && parse(base) <= last)) kind = [0, 0, "More than one kind", "De más de un tipo"];
     return [
       { label: { en: "Short form", es: "Forma corta" }, value: compress(n) },
       { label: { en: "Full form", es: "Forma completa" }, value: groupsOf(n).join(":") },

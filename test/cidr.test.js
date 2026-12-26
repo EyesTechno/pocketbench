@@ -19,7 +19,7 @@ test("handles the largest and the smallest networks", () => {
 });
 
 test("knows special networks", () => {
-  for (const [text, kind] of [["8.8.8.8", "Public"], ["172.31.255.255", "Private"], ["172.32.0.0", "Public"], ["100.127.0.1", "Shared by a provider (CGNAT)"], ["127.0.0.1", "This computer (loopback)"], ["239.1.1.1", "Multicast"], ["172.0.0.0/8", "More than one kind"]]) assert.equal(run(text).Kind, kind, text);
+  for (const [text, kind] of [["8.8.8.8", "Public"], ["172.31.255.255", "Private"], ["172.32.0.0", "Public"], ["100.127.0.1", "Shared by a provider (CGNAT)"], ["127.0.0.1", "This computer (loopback)"], ["239.1.1.1", "Multicast"], ["172.0.0.0/8", "More than one kind"], ["192.0.0.1", "Reserved for protocols"], ["192.0.0.0/24", "Reserved for protocols"], ["192.0.0.9", "Public"], ["192.0.0.0/16", "More than one kind"]]) assert.equal(run(text).Kind, kind, text);
 });
 
 test("checks if an address is inside", () => {
