@@ -41,6 +41,16 @@ export default {
         "conservan los enlaces, los marcadores, los formularios y las capas, y el resultado dice lo que no.",
     },
   },
+  keyPair: {
+    text: {
+      en:
+        "The private key has no passphrase. For SSH, save it in ~/.ssh, run chmod 600 on it, and add a passphrase " +
+        "with ssh-keygen -p -f and its name. The public key is the one to give to servers and to GitHub.",
+      es:
+        "La clave privada no tiene contraseña. Para SSH, guárdala en ~/.ssh, ejecuta chmod 600 sobre ella y ponle " +
+        "una contraseña con ssh-keygen -p -f y su nombre. La pública es la que se da a los servidores y a GitHub.",
+    },
+  },
   jwt: {
     text: {
       en:

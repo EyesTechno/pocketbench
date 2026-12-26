@@ -607,6 +607,17 @@ export default {
     ],
     load: () => import("../tools/jwt.js"),
   },
+  keyPair: {
+    name: { en: "Key pair generator", es: "Generar par de claves" },
+    about: {
+      en: "Create a public and a private key for SSH, or in PEM to sign tokens",
+      es: "Crea una clave pública y una privada para SSH, o en PEM para firmar tokens",
+    },
+    category: "security",
+    again: true,
+    takes: [],
+    load: () => import("../tools/key-pair.js"),
+  },
   lines: {
     name: { en: "Line tools", es: "Ordenar líneas" },
     about: {

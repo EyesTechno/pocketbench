@@ -59,6 +59,7 @@ export { default as jsonTypes } from "./json-types.js";
 export { default as json } from "./json.js";
 export { default as jwk } from "./jwk.js";
 export { default as jwt } from "./jwt.js";
+export { default as keyPair } from "./key-pair.js";
 export { default as lines } from "./lines.js";
 export { default as list } from "./list.js";
 export { default as looseJson } from "./loose-json.js";

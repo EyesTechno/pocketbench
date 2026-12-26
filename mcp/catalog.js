@@ -14,6 +14,7 @@ export const LEFT_OUT = {
   imageColors: "it needs a file, and a screen to point at it",
   imageConvert: "it needs a file, and a browser to open it",
   imagesPdf: "it needs files, and a browser to open them",
+  keyPair: "a private key should not go through a client",
   lorem: "a client writes filler text on its own",
   pdfPages: "it needs files, and this server reads none",
   photoData: "it needs a file, and this server reads none",
