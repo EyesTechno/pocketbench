@@ -297,12 +297,20 @@ test("does not move the list of tools when a tool opens", async ({ page }) => {
   }
   await expect(side.locator("#side-recent li")).toHaveCount(5);
   // A recent tool stays in its row, wherever it is opened from.
-  const rows = side.locator("#side-recent a"), state = () => rows.evaluateAll((all) => all.map((a) => [a.hash, a.getBoundingClientRect().top]));
+  const rows = side.locator("#side-recent a");
+  // Finds and measures the rows in one step: the page can draw them again between two.
+  const state = () => page.evaluate(() => [...document.querySelectorAll("#side-recent a")].map((a) => [a.hash, a.getBoundingClientRect().top]));
+  const isOpen = (hash) => expect(page.locator(`#side-recent a[href="${hash}"]`)).toHaveAttribute("aria-current", "page");
   const before = await state();
-  for (const open of [() => rows.nth(2).click(), () => rows.nth(1).click(), () => page.goto(`/${before[4][0]}`)]) { await open(); expect(await state()).toEqual(before); }
-  await expect(rows.nth(4)).toHaveAttribute("aria-current", "page");
+  const ways = [[2, () => rows.nth(2).click()], [1, () => rows.nth(1).click()], [4, () => page.goto(`/${before[4][0]}`)]];
+  for (const [row, open] of ways) {
+    await open();
+    await isOpen(before[row][0]);
+    expect(await state()).toEqual(before);
+  }
   // A new one takes the row of the one used longest ago, and the others stay.
   await page.goto("/#slug");
+  await isOpen("#slug");
   const after = await state();
   expect(after.filter(([hash], i) => hash !== before[i][0]).map(([hash]) => hash)).toEqual(["#slug"]);
   expect(after.map(([, top]) => top)).toEqual(before.map(([, top]) => top));
