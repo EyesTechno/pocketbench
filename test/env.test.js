@@ -14,6 +14,7 @@ test("reads a .env file", () => {
 });
 
 test("writes a .env file that reads back the same", () => {
+  assert.equal(env.run({ text: '{"ID":12345678901234567891}', to: "env" })[0].value, "ID=12345678901234567891");
   assert.equal(dotenv({ PORT: 3000, ON: true, NONE: null, NAME: "Ada L", URL: "https://a.b/c" }), "PORT=3000\nON=true\nNONE=\nNAME='Ada L'\nURL=https://a.b/c");
   const data = { A: "a'b\"c\\d$e", B: "two\nlines", C: " space ", D: "#x", E: "\\n", F: "back\\", G: "it's \\n $x\n\r\t", H: "`" };
   assert.deepEqual(json(dotenv(data)), data);

@@ -1,11 +1,12 @@
 import { fail } from "./fail.js";
 import { fromBase64, utf8 } from "./bytes.js";
+import { isLongNumber, parseJson } from "./parse-json.js";
 
 const decode = (part) => {
   if (!/^[\w-]+$/.test(part)) throw new Error("not base64url");
   const bytes = Uint8Array.from(atob(part.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
-  const data = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
-  if (data === null || typeof data !== "object" || Array.isArray(data)) throw new Error("not an object");
+  const data = parseJson(new TextDecoder("utf-8", { fatal: true }).decode(bytes));
+  if (data === null || typeof data !== "object" || Array.isArray(data) || isLongNumber(data)) throw new Error("not an object");
   return data;
 };
 const TEXT = {
