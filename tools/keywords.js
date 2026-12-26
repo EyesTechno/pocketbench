@@ -40,6 +40,7 @@ export default {
   imageBase64: "png jpg jpeg gif svg webp pdf picture photo foto embed inline incrustar encode encoder codificar convert convertir data uri",
   imageColors: "picker eyedropper cuentagotas pick dominant extract extraer colour colours hex pixel paleta de una un from an a picture foto sacar",
   imageConvert: "to a jpg jpeg svg gif heic avif picture photo foto image imagen shrink reduce reducir tamaño size peso weight optimize optimizar tinypng resizer converter compressor scale cambiar achicar",
+  imagesPdf: "jpg jpeg png webp image imagen picture photo foto to a convert convertir join merge unir juntar combine scan document documento escanear",
   ipRanges: "cidr merge aggregate firewall",
   ipv6: "ip address subnet",
   json: "pretty print beautify minify validate lint validar embellecer",
