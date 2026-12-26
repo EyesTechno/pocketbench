@@ -57,6 +57,7 @@ export default {
   lorem: "placeholder dummy filler text",
   markdownTable: "csv excel format md",
   names: "fake mock dummy faker random full name first last surname nombre apellido al azar aleatorios falsos",
+  markdown: "md to html viewer render renderer convert convertir a editor github gfm readme visor",
   numberBases: "binary octal hex decimal radix convert",
   passphrase: "diceware password words xkcd memorable wordlist contraseña clave",
   password: "generator strong secure generador",
