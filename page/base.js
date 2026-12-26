@@ -35,7 +35,7 @@ export const button = (text, onclick, props = {}) => el("button", { type: "butto
 
 const ICONS = {
   side: "M2.5 3.5h11v9h-11zM6.5 3.5v9", find: "M7 11.5a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM10.5 10.5l3.5 3.5", close: "M4 4l8 8M12 4l-8 8",
-  star: "M8 2l1.8 3.9 4.2.5-3.1 2.9.8 4.2L8 11.4l-3.7 2.1.8-4.2L2 6.4l4.2-.5z", send: "M2.5 8h10M8.5 4l4 4-4 4", save: "M8 2.5v8M4.5 7L8 10.5 11.5 7M3 13.5h10", help: "M2.5 3.5h11v9h-11zM9.5 3.5v9",
+  star: "M8 2l1.8 3.9 4.2.5-3.1 2.9.8 4.2L8 11.4l-3.7 2.1.8-4.2L2 6.4l4.2-.5z", send: "M2.5 8h10M8.5 4l4 4-4 4", save: "M8 2.5v8M4.5 7L8 10.5 11.5 7M3 13.5h10", undo: "M6 3L2.5 6.5 6 10M3 6.5h6.5a3.5 3.5 0 0 1 0 7H6", help: "M2.5 3.5h11v9h-11zM9.5 3.5v9",
 };
 export function icon(id) {
   const [svg, path] = ["svg", "path"].map((tag) => document.createElementNS("http://www.w3.org/2000/svg", tag));

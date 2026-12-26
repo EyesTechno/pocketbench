@@ -47,7 +47,9 @@ svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width:
 .missing { padding: 10px 12px; border-left: 3px solid var(--accent); background: var(--panel); }
 .paste { background: var(--panel); border: 1px solid var(--edge); border-radius: 3px; }
 .paste:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
-.paste label { display: block; padding: 10px 12px 0; font-weight: 650; }
+.paste .top { display: flex; align-items: start; gap: 6px; padding: 6px 6px 0 12px; }
+.paste label { flex: 1; padding: 6px 0; font-weight: 650; }
+.paste p:not(:empty) { padding: 0 12px 8px; color: var(--soft); }
 .paste textarea { display: block; width: 100%; border: 0; background: none; padding: 8px 12px; resize: vertical; outline: none; }
 .guesses:not(:empty) { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line); background: var(--head); }
 .guesses button:first-of-type { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
@@ -86,6 +88,9 @@ form { display: flex; flex-direction: column; background: var(--panel); }
 .strip { display: flex; align-items: center; gap: 6px 10px; min-height: 40px; padding: 3px 6px 3px 12px; background: var(--head); border-bottom: 1px solid var(--line); }
 .strip label { flex: 1; }
 .strip button { flex: none; }
+/* A button does not move when the one to undo appears and the label needs more lines. */
+.field .strip { align-items: start; }
+.field .strip label { padding: calc((var(--tall) - 20px) / 2) 0; }
 .strip h2 { max-width: 100%; }
 .strip button { margin-left: auto; }
 label { font-weight: 650; font-size: 13px; }
@@ -95,6 +100,9 @@ label { font-weight: 650; font-size: 13px; }
 .compare .field textarea { max-height: 20vh; min-height: 90px; }
 .field textarea:focus-visible, .out pre:focus-visible { outline-offset: -2px; }
 .field:not(.textarea, .checkbox) { display: grid; gap: 4px; }
+.line { display: flex; gap: 6px; }
+.line input { flex: 1; min-width: 0; }
+.line button { flex: none; }
 .main .field:not(.textarea) { padding: 10px 12px; }
 .main .field input { width: 100%; font-family: var(--mono); }
 .main .file input { padding: 10px; min-height: 60px; border-style: dashed; font-family: inherit; }
