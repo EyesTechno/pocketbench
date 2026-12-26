@@ -45,7 +45,7 @@ export default {
         form: { en: "A form value (spaces as +)", es: "Un valor de formulario (espacios como +)" },
         address: {
           en: "A whole address (keeps / ? & =)",
-          es: "Una dirección completa (conserva / ? & =)",
+          es: "Una dirección (conserva / ? & =)",
         },
       },
     },

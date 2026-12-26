@@ -54,8 +54,8 @@ export default {
       label: { en: "Its base", es: "Su base" },
       options: {
         auto: {
-          en: "From its prefix (0x, 0b, 0o), or decimal",
-          es: "Según su prefijo (0x, 0b, 0o), o decimal",
+          en: "Decimal, or its prefix (0x…)",
+          es: "Decimal, o su prefijo (0x…)",
         },
         10: { en: "Decimal", es: "Decimal" },
         16: { en: "Hexadecimal", es: "Hexadecimal" },

@@ -193,8 +193,8 @@ export default {
     return [
       {
         label: {
-          en: `${added} added, ${removed} removed`,
-          es: `${added} añadidas, ${removed} quitadas`,
+          en: `Added: ${added}, removed: ${removed}`,
+          es: `Añadidas: ${added}, quitadas: ${removed}`,
         },
         value: `--- before\n+++ after\n${patch}`,
         // The first two lines are the names of the texts.

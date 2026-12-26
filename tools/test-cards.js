@@ -28,7 +28,7 @@ const ERRORS = {
   declined: { en: "Fails: declined", es: "Falla: rechazada" },
   funds: { en: "Fails: not enough money", es: "Falla: sin fondos" },
   expired: { en: "Fails: expired card", es: "Falla: tarjeta caducada" },
-  cvc: { en: "Fails: wrong security code", es: "Falla: código de seguridad incorrecto" },
+  cvc: { en: "Fails: wrong security code", es: "Falla: código incorrecto (CVC)" },
   processing: { en: "Fails: processing error", es: "Falla: error al procesarla" },
 };
 
@@ -71,11 +71,11 @@ export default {
         number: { en: "Only the number", es: "Solo el número" },
         csv: {
           en: "CSV, with date and security code",
-          es: "CSV, con fecha y código de seguridad",
+          es: "CSV, con fecha y código",
         },
         json: {
           en: "JSON, with date and security code",
-          es: "JSON, con fecha y código de seguridad",
+          es: "JSON, con fecha y código",
         },
       },
     },

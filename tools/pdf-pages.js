@@ -170,7 +170,7 @@ export default {
       options: {
         one: { en: "One PDF", es: "Un PDF" },
         page: { en: "A PDF for each page", es: "Un PDF por página" },
-        range: { en: "A PDF for each range, such as 1-3, 4-6", es: "Un PDF por rango, como 1-3, 4-6" },
+        range: { en: "A PDF per range: 1-3, 4-6", es: "Un PDF por rango: 1-3, 4-6" },
       },
     },
     {

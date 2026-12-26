@@ -136,11 +136,11 @@ export default {
       options: {
         same: { en: "The same format", es: "El mismo formato" },
         jpeg: { en: "JPEG", es: "JPEG" },
-        webp: { en: "WebP: usually the smallest", es: "WebP: normalmente el que menos ocupa" },
+        webp: { en: "WebP: usually the smallest", es: "WebP: suele ocupar menos" },
         png: { en: "PNG", es: "PNG" },
         png8: {
-          en: "PNG with 256 colors: much smaller",
-          es: "PNG con 256 colores: ocupa mucho menos",
+          en: "PNG, 256 colors: much smaller",
+          es: "PNG de 256 colores: más ligero",
         },
       },
     },

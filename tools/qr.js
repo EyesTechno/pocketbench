@@ -126,7 +126,7 @@ export default {
       type: "select",
       label: { en: "Security", es: "Seguridad" },
       options: {
-        WPA: { en: "WPA, WPA2 or WPA3 (the usual one)", es: "WPA, WPA2 o WPA3 (lo normal)" },
+        WPA: { en: "WPA, WPA2 or WPA3", es: "WPA, WPA2 o WPA3" },
         WEP: { en: "WEP (old)", es: "WEP (antigua)" },
         nopass: { en: "No password", es: "Sin contraseña" },
       },
@@ -183,8 +183,8 @@ export default {
         low: { en: "7%, for a smaller code", es: "7 %, para un código más pequeño" },
         quartile: { en: "25%", es: "25 %" },
         high: {
-          en: "30%, to print it or put a logo on it",
-          es: "30 %, para imprimirlo o ponerle un logo encima",
+          en: "30%, to print or add a logo",
+          es: "30 %, para imprimir o con logo",
         },
       },
     },

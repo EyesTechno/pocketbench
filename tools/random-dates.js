@@ -20,7 +20,7 @@ const FORMATS = {
   },
   unix: {
     hasTime: true,
-    name: { en: "Unix timestamp, in seconds", es: "Marca de tiempo Unix, en segundos" },
+    name: { en: "Unix timestamp, in seconds", es: "Fecha Unix, en segundos" },
     write: (date) => String(date / 1000),
   },
   day: {
