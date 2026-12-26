@@ -264,3 +264,20 @@ test("opens the first result with Enter", async ({ page }) => {
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("UUID");
 });
+
+test("each category of the list has its number after its name", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  const overlaps = await page.locator(".tree .title > :first-child").evaluateAll((titles) =>
+    titles
+      .filter((title) => {
+        const [name, total] = title.children;
+        // The letters can take more room than their box.
+        const letters = document.createRange();
+        letters.selectNodeContents(name);
+        return total.getBoundingClientRect().left < letters.getBoundingClientRect().right;
+      })
+      .map((title) => title.textContent),
+  );
+  expect(overlaps).toEqual([]);
+});

@@ -866,7 +866,7 @@ footer {
   gap: 4px;
   font-weight: 500;
 }
-.numbers {
+.crop .numbers {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 110px));
   gap: 8px;
