@@ -52,6 +52,14 @@ test("reads anchors, aliases and merged keys", () => {
   assert.throws(() => read(bomb), /too many values/);
 });
 
+test("merges only a plain << key", () => {
+  for (const key of ['"<<"', "'<<'", "!!str <<"]) for (const text of [`a: 1\n${key}: {b: 2}`, `{a: 1, ${key}: {b: 2}}`]) assert.deepEqual(read(text), { a: 1, "<<": { b: 2 } }, text);
+  assert.deepEqual(read('[{<<: {b: 2}}, "<<": {b: 2}]'), [{ b: 2 }, { "<<": { b: 2 } }]);
+  assert.deepEqual(read('<<: {"<<": 1, c: {"x": 1}}\nd: 2'), { "<<": 1, c: { x: 1 }, d: 2 });
+  const data = { "<<": { a: 1 }, b: 2 };
+  assert.deepEqual(read(run(data)), data);
+});
+
 test("explains what is wrong, with its line", () => {
   for (const [text, error] of [
     ["a: 1\n  b: 2", /Line 2: .*not aligned/], ["a:\n    b: 1\n  c: 2", /Line 3: .*indentation/], ["a: b: c", /Line 1: .*second ": "/], ["a: 1\na: 2", /Line 2: .*"a" appears twice/], ["a:\n\tb: 1", /Line 2: tabs/],

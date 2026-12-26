@@ -149,8 +149,9 @@ export function parseYaml(source) {
   }
   const scalar = (value, tag) => (tag === "!!str" ? value : resolve(value));
 
-  function put(map, key, value) {
-    if (key === "<<" && (isMap(value) || (Array.isArray(value) && value.length && value.every(isMap)))) {
+  // In quotes, or with !!str, "<<" is a normal key.
+  function put(map, key, value, literal) {
+    if (key === "<<" && !literal && (isMap(value) || (Array.isArray(value) && value.length && value.every(isMap)))) {
       // The keys written in the map itself win over the merged ones.
       map.merged.push(...[value].flat());
       return;
@@ -176,13 +177,13 @@ export function parseYaml(source) {
       if (at >= text.length || marker()) { at = start; throw wrong(`${c} never closes.`, `${c} no se cierra.`); }
       if (text[at] === close) { at++; return done(c === "[" ? list : finish(map)); }
       if (text[at] === "?" && isEnd(text[at + 1])) throw wrong('keys with "? " are not supported.', 'las claves con "? " no se admiten.');
-      const first = at, json = "\"'[{".includes(text[at]), key = text[at] === ":" && !starts(at, true) ? null : flow(), end = at, source = json ? key : text.slice(first, end).replace(/^(?:[&!]\S*\s+)+/, ""), id = json || !/^\*|\n/.test(source) ? source : String(key);
+      const first = at, json = "\"'[{".includes(text[at]), key = text[at] === ":" && !starts(at, true) ? null : flow(), end = at, written = text.slice(first, end), literal = json || /^\*|!!str\s/.test(written), source = json ? key : written.replace(/^(?:[&!]\S*\s+)+/, ""), id = json || !/^\*|\n/.test(source) ? source : String(key);
       skip();
       if (text[at] === ":" && (json || isEnd(text[at + 1]) || ",[]{}".includes(text[at + 1])) && !(c === "[" && text.slice(first, at).includes("\n"))) {
         at++; skip();
         if (key !== null && typeof key === "object" && !JSON.isRawJSON?.(key)) throw wrong("a key cannot be a list or a map.", "una clave no puede ser una lista ni un mapa.");
         const value = ",]}".includes(text[at] ?? "x") ? null : flow();
-        if (c === "{") put(map, id, value); else { const one = newMap(); put(one, id, value); list.push(finish(one)); }
+        if (c === "{") put(map, id, value, literal); else { const one = newMap(); put(one, id, value, literal); list.push(finish(one)); }
         skip();
       } else if (c === "[") list.push(key); else put(map, id, null);
       if (text[at] === ",") at++; else if (at < text.length && text[at] !== close) throw wrong(`a comma or ${close} is missing.`, `falta una coma o ${close}.`);
@@ -190,16 +191,19 @@ export function parseYaml(source) {
   }
 
   // Reads "key:" if there is one here. Otherwise stays in place and returns undefined.
+  let literal = false; // How the last key was written.
   function key() {
     const start = at;
-    let id, done = (v) => v;
-    if (text[at] === "&" || text[at] === "!") ({ done } = properties());
+    let id, tag, done = (v) => v;
+    if (text[at] === "&" || text[at] === "!") ({ tag, done } = properties());
+    const exact = tag === "!!str" || "\"'*".includes(text[at] ?? "x");
     if (text[at] === '"' || text[at] === "'") { const from = at; try { id = quoted(); } catch { /* not a key */ } if (text.slice(from, at).includes("\n")) id = undefined; }
     else if (text[at] === "*") { const label = /^\*[^\s,[\]{}]+(?=[ \t]+:(?:\s|$))/.exec(text.slice(at, at + 200)); if (label) id = String(alias()); }
     else if (starts(at)) { const end = plainEnd(at); id = text.slice(at, end); at = end; }
     while (id !== undefined && isSpace(text[at])) at++;
     if (id === undefined || text[at] !== ":" || !isEnd(text[at + 1])) { at = start; return undefined; }
     at++;
+    literal = exact;
     return done(id);
   }
 
@@ -264,9 +268,9 @@ export function parseYaml(source) {
       if (text[at] === "?" && isEnd(text[at + 1])) throw wrong('keys with "? " are not supported.', 'las claves con "? " no se admiten.');
       const from = at, id = key();
       if (id === undefined) throw wrong('a key followed by ": " was expected.', 'se esperaba una clave seguida de ": ".');
-      const after = at;
+      const after = at, exact = literal;
       const v = value(col, true), back = at;
-      at = from; put(out, id, v); at = Math.max(back, after);
+      at = from; put(out, id, v, exact); at = Math.max(back, after);
     } while (more(col));
     return finish(out);
   }
