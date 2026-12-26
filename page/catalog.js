@@ -70,10 +70,10 @@ export default {
     load: () => import("../tools/cache-control.js"),
   },
   cases: {
-    name: { en: "Case converter", es: "Convertir nombres" },
+    name: { en: "Case converter", es: "Convertir mayúsculas y minúsculas" },
     about: {
-      en: "Write names in camelCase, snake_case, kebab-case and others",
-      es: "Escribe nombres en camelCase, snake_case, kebab-case y otros",
+      en: "Write a text in uppercase or lowercase, or a name in camelCase, snake_case and others",
+      es: "Pasa un texto a mayúsculas o minúsculas, o un nombre a camelCase, snake_case y otros",
     },
     category: "text",
     takes: [{ id: "text", type: "textarea" }],
