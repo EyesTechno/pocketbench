@@ -53,6 +53,12 @@ function readWeek(input) {
   return firstMonday(year) + ((week - 1) * 7 + day - 1) * DAY;
 }
 
+// The day of the calendar on the wall, not the one of UTC.
+function today() {
+  const now = new Date();
+  return iso(dateToTime(now.getFullYear(), now.getMonth() + 1, now.getDate()));
+}
+
 export default {
   name: { en: "Week number", es: "Número de semana" },
   about: {
@@ -64,13 +70,13 @@ export default {
     {
       id: "text",
       type: "text",
-      label: { en: "Date or week", es: "Fecha o semana" },
+      label: { en: "Date or week (optional: today)", es: "Fecha o semana (opcional: hoy)" },
       example: "2027-01-01",
     },
   ],
 
   run({ text }, lang = "en") {
-    const input = text.trim();
+    const input = text.trim() || today();
     if (!DATE.test(input) && !WEEK.test(input)) throw bad();
     const time = DATE.test(input) ? readDate(input) : readWeek(input);
     const calendarYear = new Date(time).getUTCFullYear();

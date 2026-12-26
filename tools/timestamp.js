@@ -22,15 +22,18 @@ export default {
     {
       id: "text",
       type: "text",
-      label: { en: "Timestamp or ISO date", es: "Marca de tiempo o fecha ISO" },
+      label: { en: "Timestamp or ISO date (optional: now)", es: "Marca de tiempo o fecha ISO (opcional: ahora)" },
       example: "1700000000",
     },
   ],
 
+  live: ({ text }) => !text.trim(),
+
   run({ text }) {
     const input = text.trim();
     const isNumber = /^-?\d+(?:\.\d+)?$/.test(input);
-    const date = new Date(isNumber ? toMilliseconds(Number(input)) : readDate(input));
+    const typed = isNumber ? toMilliseconds(Number(input)) : readDate(input);
+    const date = new Date(input ? typed : Date.now());
 
     if (Number.isNaN(date.getTime())) {
       throw fail(
