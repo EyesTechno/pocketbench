@@ -36,6 +36,15 @@ test("warns about mistakes in the text", () => {
   assert.match(run("scripts-src 'self'")["What it allows"], /do not know/);
 });
 
+test("reads several headers and tells which one only reports", () => {
+  const out = run("Content-Security-Policy: default-src 'self'\r\ncontent-security-policy-report-only: script-src 'none', img-src *");
+  assert.equal(out["Policy 1: What it allows"], "default-src: Anything without its own rule\n  this site");
+  assert.match(out["Policy 2: What it allows"], /^script-src: JavaScript\n {2}nothing$/);
+  assert.doesNotMatch(out["Policy 1: To review"], /Report-Only/);
+  for (const n of [2, 3]) assert.match(out[`Policy ${n}: To review`], /^Report-Only: .*blocks nothing/);
+  assert.match(run("default-src 'self';\n  script-src 'none'")["What it allows"], /default-src[^]*script-src/);
+});
+
 test("reads a <meta> tag and several policies", async () => {
   const page = await readFile(new URL("../index.html", import.meta.url), "utf8");
   const tag = page.match(/<meta http-equiv="Content-Security-Policy".*?>/)[0];
