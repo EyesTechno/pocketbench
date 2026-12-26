@@ -11,7 +11,7 @@ export default [
   ["markdown", "htmlToMarkdown", "markdownTable", "entities"],
   ["qr", "qrRead", "url"],
   ["entities", "escapes"],
-  ["certificate", "jwk", "sshKey"],
+  ["certificate", "jwk", "sshKey", "keyPair"],
   ["jwt", "jwk", "base64"],
   ["hash", "checksum", "fileHash", "hmac"],
   ["bcrypt", "password", "basicAuth", "hash"],

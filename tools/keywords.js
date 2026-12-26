@@ -77,6 +77,8 @@ export default {
   jwk: "rsa ecdsa public private key convert",
   jwt: "token bearer json web token verify oidc",
   lines: "dedupe duplicates unique remove shuffle reverse duplicadas únicas",
+  keyPair:
+    "ssh-keygen rsa ed25519 ecdsa pem openssl generate create github crear generar pública privada public private",
   list: "sql in join array quote comma",
   looseJson: "repair broken json5 python dict single quotes reparar",
   lorem: "placeholder dummy filler text",

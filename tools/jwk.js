@@ -1,5 +1,6 @@
-import { digest, fromBase64, toBase64, toBase64Url, utf8 } from "./bytes.js";
+import { digest, fromBase64, toBase64Url, utf8 } from "./bytes.js";
 import { fail } from "./fail.js";
+import { writePem } from "./key-formats.js";
 
 // What the browser can read. The hash is only needed to import: it is not part of the key.
 const KINDS = [
@@ -36,11 +37,6 @@ async function load(format, data, isPrivate) {
     }
   }
   throw unsupported();
-}
-
-async function writePem(format, type, key) {
-  const body = toBase64(new Uint8Array(await crypto.subtle.exportKey(format, key)));
-  return `-----BEGIN ${type}-----\n${body.match(/.{1,64}/g).join("\n")}\n-----END ${type}-----`;
 }
 
 const writeJson = (value) => JSON.stringify(value, null, 2);

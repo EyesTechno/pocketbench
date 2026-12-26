@@ -104,6 +104,8 @@ test("finds the tools for images and files by what people want to do", () => {
     "markdown preview": "markdown",
     bcrypt: "bcrypt",
     htpasswd: "bcrypt",
+    "ssh key generator": "keyPair",
+    "generar clave ssh": "keyPair",
     "sql formatter": "sql",
     "formatear sql": "sql",
     "beautify query": "sql",
