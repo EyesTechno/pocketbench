@@ -4,7 +4,6 @@ import assert from "node:assert/strict";
 import {
   addresses,
   emails,
-  iban,
   names,
   passphrase,
   people,
@@ -13,7 +12,6 @@ import {
   testCards,
 } from "../tools/index.js";
 
-import { ibanCheck, spanishCheck } from "../tools/iban.js";
 import { below, distinct } from "../tools/random.js";
 import { parseCsv } from "../tools/csv-parse.js";
 import english from "../tools/words-en.js";
@@ -32,31 +30,6 @@ test("draws numbers without favouring any", () => {
     distinct(3, (again) => (turn++ < 4 ? "a" : `b${again}`)),
     ["a", "b3", "b0"],
   );
-});
-
-test("IBAN: agrees with the published examples", () => {
-  assert.equal(ibanCheck("ES", "21000418450200051332"), "91");
-  assert.equal(spanishCheck("21000418", "0200051332"), "45");
-  assert.equal(ibanCheck("DE", "370400440532013000"), "89");
-  assert.equal(ibanCheck("GB", "WEST12345698765432"), "82");
-  assert.equal(ibanCheck("FR", "20041010050500013M02606"), "14");
-});
-
-test("IBAN: creates valid ones at a bank that does not exist", () => {
-  const valid = (id) =>
-    BigInt((id.slice(4) + id.slice(0, 4)).replace(/[A-Z]/g, (c) => c.charCodeAt(0) - 55)) % 97n === 1n;
-  for (const [country, shape] of [
-    ["ES", /^ES\d{2}0000\d{16}$/],
-    ["DE", /^DE\d{2}00000000\d{10}$/],
-  ]) {
-    const list = lines(iban.run({ country, count: "1000", spaces: false }));
-    unique(list);
-    for (const id of list) {
-      assert.match(id, shape);
-      assert.ok(valid(id), id);
-    }
-  }
-  assert.match(iban.run({ country: "ES", count: "1", spaces: true }), /^ES\d\d( \d{4}){5}$/);
 });
 
 test("cards: public numbers that pass the Luhn check, with a future date", () => {
@@ -139,11 +112,11 @@ test("people: the fields go together", () => {
 });
 
 test("addresses: one line, CSV or JSON", () => {
-  const make = (language, format) => addresses.run({ language, format, count: "300" }, "en");
-  for (const line of lines(make("es", "line"))) assert.match(line, /^.+ \d+(, \d\.º [A-D])?, \d{5} \p{Lu}.+$/u);
-  for (const line of lines(make("auto", "line"))) assert.match(line, /^\d+ .+, [A-Z]{2} \d{5}$/);
-  assert.equal(JSON.parse(make("en", "json")).length, 300);
-  for (const { cells } of parseCsv(make("es", "csv"), ",")) assert.equal(cells.length, 5);
+  const make = (country, format) => addresses.run({ country, format, count: "300" });
+  for (const line of lines(make("ES", "line"))) assert.match(line, /^.+ \d+(, \d\.º [A-D])?, \d{5} \p{Lu}.+$/u);
+  for (const line of lines(make("US", "line"))) assert.match(line, /^\d+ .+, [A-Z]{2} \d{5}$/);
+  assert.equal(JSON.parse(make("US", "json")).length, 300);
+  for (const { cells } of parseCsv(make("ES", "csv"), ",")) assert.equal(cells.length, 5);
 });
 
 test("dates: inside the range, both ends included", () => {

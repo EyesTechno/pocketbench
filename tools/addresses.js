@@ -1,8 +1,11 @@
-import { amount, howMany, LANGUAGE, languageOf, toCsv, toJson } from "./random.js";
+import { amount, howMany, toCsv, toJson } from "./random.js";
 import { address, RECORDS } from "./people-data.js";
 
+// The language of the streets and towns of each country.
+const LANGUAGES = { US: "en", ES: "es" };
+
 function write({ address: street, city, region, postcode }, country) {
-  if (country === "en") return `${street}, ${city}, ${region} ${postcode}`;
+  if (country === "US") return `${street}, ${city}, ${region} ${postcode}`;
   // A city can have the same name as its province.
   return region === city ? `${street}, ${postcode} ${city}` : `${street}, ${postcode} ${city} (${region})`;
 }
@@ -18,13 +21,11 @@ export default {
   file: ({ format }) => (format === "line" ? undefined : `addresses.${format}`),
   fields: [
     {
-      ...LANGUAGE,
+      id: "country",
+      type: "country",
       label: { en: "Country", es: "País" },
-      options: {
-        auto: { en: "United States, for this language", es: "España, por el idioma" },
-        en: { en: "United States", es: "Estados Unidos" },
-        es: { en: "Spain", es: "España" },
-      },
+      countries: Object.keys(LANGUAGES),
+      value: "US",
     },
     {
       id: "format",
@@ -35,9 +36,8 @@ export default {
     howMany(1000),
   ],
 
-  run({ language, format, count }, lang) {
-    const country = languageOf(language, lang);
-    const rows = Array.from({ length: amount(count, 1000) }, () => address(country));
+  run({ country, format, count }) {
+    const rows = Array.from({ length: amount(count, 1000) }, () => address(LANGUAGES[country]));
     if (format === "json") return toJson(rows);
     if (format === "csv") return toCsv(rows);
     return rows.map((row) => write(row, country)).join("\n");
