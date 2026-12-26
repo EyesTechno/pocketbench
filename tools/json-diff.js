@@ -38,6 +38,7 @@ const read = (text, en, es) => { try { return parseJson(text); } catch (e) { thr
 export default {
   name: { en: "JSON diff", es: "Comparar JSON" },
   about: { en: "See what changed between two JSON documents, ignoring the order of keys", es: "Mira qué cambia entre dos JSON, sin importar el orden de las claves" },
+  layout: "compare",
   category: "data",
   fields: [
     { id: "before", type: "textarea", label: { en: "Before", es: "Antes" }, example: '{"name":"Ada","born":1815,"tags":["math","code"]}' },

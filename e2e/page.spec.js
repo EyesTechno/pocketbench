@@ -4,10 +4,14 @@ import { test, expect } from "@playwright/test";
 import { AxeBuilder } from "@axe-core/playwright";
 import * as tools from "../tools/index.js";
 
+const finder = (page) => page.getByRole("combobox", { name: "Find a tool" });
+const isWide = (page) => page.viewportSize().width >= 900;
+
 test("finds a tool and uses it", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("searchbox").fill("json");
-  await page.getByRole("link", { name: "JSON formatter" }).click();
+  await page.getByRole("button", { name: "Find a tool" }).click();
+  await finder(page).fill("json");
+  await page.getByRole("option", { name: /^JSON formatter/ }).click();
   await page.getByLabel("JSON", { exact: true }).fill("[1]");
   await expect(page.locator("pre")).toHaveText("[\n  1\n]");
   await page.getByLabel("JSON", { exact: true }).fill("[1");
@@ -39,12 +43,24 @@ test("goes to the search with the keyboard", async ({ page }) => {
   await text.pressSequentially("a/b");
   await expect(text).toHaveValue("a/b");
   await page.keyboard.press("Control+k");
-  await expect(page.getByRole("searchbox")).toBeFocused();
-  await page.goBack();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Base64");
+  await expect(finder(page)).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#field-text")).toBeFocused();
+  await page.getByRole("heading", { level: 1 }).click();
   await page.keyboard.press("/");
-  await expect(page.getByRole("searchbox")).toBeFocused();
-  await expect(page.getByRole("searchbox")).toHaveValue("");
+  await expect(finder(page)).toBeFocused();
+  await expect(finder(page)).toHaveValue("");
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.keyboard.type("zzzz");
+  await expect(page.getByText("No tool matches.")).toBeVisible();
+  await finder(page).fill("json");
+  await expect(page.locator("#found [aria-selected=true]")).toContainText("JSON");
+  const second = await page.locator("#found [role=option]").nth(1).textContent();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.locator("#found [aria-selected=true]")).toHaveText(second);
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowUp");
+  await expect(page.locator("#found [aria-selected=true]")).toHaveText(await page.locator("#found [role=option]").last().textContent());
 });
 
 test("downloads a result", async ({ page }) => {
@@ -106,16 +122,15 @@ test("uses the real line breaks of a file where each byte counts", async ({ page
 
 test("moves the focus to the new page", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: /^Base64 Encode/ }).press("Enter");
+  await page.getByRole("main").getByRole("link", { name: /^Base64 Encode/ }).press("Enter");
   await expect(page.getByRole("heading", { level: 1, name: "Base64" })).toBeFocused();
-  await page.keyboard.press("Tab");
-  await expect(page.getByLabel("Text", { exact: true }).or(page.getByRole("button", { name: "Open a file: Text" })).and(page.locator(":focus"))).toBeVisible();
   await page.goBack();
   await expect(page.getByRole("heading", { level: 1, name: "Pocketbench" })).toBeFocused();
-  await page.getByRole("searchbox").fill("json");
-  await expect(page.getByRole("status")).toContainText("tool");
-  await page.getByRole("searchbox").fill("zzzz");
-  await expect(page.getByRole("status")).toHaveText("No tool matches.");
+  // Someone who chooses with the keyboard wants to write.
+  await page.keyboard.press("/");
+  await page.keyboard.type("base64");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#field-text")).toBeFocused();
 });
 
 for (const colorScheme of ["light", "dark"]) test(`has no accessibility problems on the list, ${colorScheme}`, async ({ page }) => {
@@ -124,12 +139,16 @@ for (const colorScheme of ["light", "dark"]) test(`has no accessibility problems
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 });
 
-test("groups the tools by category until you search", async ({ page }) => {
+test("offers every tool, by category", async ({ page }) => {
+  const total = Object.keys(tools).length;
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 2, name: "Dates and time" })).toBeVisible();
-  await expect(page.getByRole("listitem")).toHaveCount(Object.keys(tools).length);
-  await page.getByRole("searchbox").fill("json");
-  await expect(page.getByRole("heading", { level: 2 })).toHaveCount(0);
+  await expect(page.getByText(`${total} tools.`)).toBeVisible();
+  const all = page.getByRole("main").locator("details");
+  await all.filter({ hasText: "Dates and time" }).locator("summary").click();
+  await expect(page.getByRole("main").getByRole("link", { name: "Week number" }).or(all.getByRole("link", { name: "Cron expression" })).first()).toBeVisible();
+  await expect(all.locator("a")).toHaveCount(total);
+  await page.keyboard.press("/");
+  await expect(page.locator("#found [role=option] strong")).toHaveCount(total + 2); // And two actions.
 });
 
 test("keeps favourites at the top", async ({ page }) => {
@@ -139,12 +158,137 @@ test("keeps favourites at the top", async ({ page }) => {
   await expect(star).toHaveAttribute("aria-pressed", "true");
   await page.goto("/");
   await page.reload();
+  const list = page.getByRole("main").getByRole("list").first();
   await expect(page.getByRole("heading", { level: 2 }).first()).toHaveText("Favourites");
-  await expect(page.getByRole("list").first().getByRole("link")).toHaveText([/^JSON formatter/]);
-  await page.getByRole("list").first().getByRole("link").click();
+  await expect(list.getByRole("link")).toHaveText([/^JSON formatter/]);
+  await list.getByRole("link").click();
   await star.click();
   await page.goBack();
   await expect(page.getByRole("heading", { name: "Favourites" })).toHaveCount(0);
+});
+
+test("keeps what was typed in each tool, and only in memory", async ({ page }) => {
+  await page.goto("/#json");
+  await page.locator("#field-text").fill('["private"]');
+  await page.locator("#field-indent").selectOption("0");
+  await page.goto("/#uuid");
+  // The previous tool is the first one in the search.
+  await page.keyboard.press("Control+k");
+  await expect(page.locator("#found [aria-selected=true]")).toContainText("JSON formatter");
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#field-text")).toHaveValue('["private"]');
+  await expect(page.locator("pre")).toHaveText('["private"]');
+  expect(await page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }, location.href, history.state]))).not.toContain("private");
+  await page.getByRole("button", { name: "Clear", exact: true }).click();
+  await expect(page.locator("#field-text")).toHaveValue("");
+  await page.locator("#field-text").fill("[2]");
+  await page.reload();
+  await expect(page.locator("#field-text")).toHaveValue("");
+});
+
+test("sends a result to another tool, and gives back what was there", async ({ page }) => {
+  await page.goto("/#base64");
+  await page.locator("#field-text").fill("mine");
+  await page.goto("/#json");
+  await page.locator("#field-text").fill("[1]");
+  await page.getByRole("button", { name: "Send to another tool: Result" }).click();
+  const search = page.getByRole("combobox", { name: "Send this result to" });
+  // A result with several lines does not fit in a field of one, and a file is not a text.
+  await search.fill("color converter");
+  await expect(page.getByText("No tool matches.")).toBeVisible();
+  await search.fill("file hash");
+  await expect(page.getByRole("option", { name: /^File hash/ })).toHaveCount(0);
+  await search.fill("base64");
+  await page.getByRole("option", { name: /^Base64 ?Encode/ }).click();
+  await expect(page.locator("#field-text")).toHaveValue("[\n  1\n]");
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.locator("#field-text")).toHaveValue("mine");
+  await expect(page.getByRole("button", { name: "Undo" })).toHaveCount(0);
+});
+
+test("says which tools can open a text", async ({ page }) => {
+  await page.goto("/");
+  const field = page.getByLabel("Paste a text or drop a file to see which tools can open it");
+  await field.fill("SGVsbG8sIHdvcmxkIQ==");
+  await page.getByRole("group", { name: "Open it with" }).getByRole("button", { name: "Base64" }).click();
+  await expect(page.locator("#field-mode")).toHaveValue("decode");
+  await expect(page.locator("pre")).toHaveText("Hello, world!");
+});
+
+test("resizes the panels with the keyboard and the pointer, and remembers it", async ({ page }) => {
+  test.skip(!isWide(page), "The panels are one under the other");
+  const bar = page.getByRole("separator", { name: "Resize the panels" }), form = page.locator("form");
+  for (const [id, side] of [["json", "width"], ["diff", "height"]]) {
+    await page.goto(`/#${id}`);
+    const start = (await form.boundingBox())[side];
+    await bar.press("ArrowRight");
+    await expect(bar).toHaveAttribute("aria-valuenow", "52");
+    expect((await form.boundingBox())[side]).toBeGreaterThan(start);
+    const { x, y, width, height } = await bar.boundingBox(), at = [x + width / 2, y + height / 2];
+    await page.mouse.move(...at); await page.mouse.down();
+    await page.mouse.move(at[0] - 100, at[1] - 60); await page.mouse.up();
+    const small = (await form.boundingBox())[side];
+    expect(small).toBeLessThan(start);
+    await page.reload();
+    expect((await form.boundingBox())[side]).toBeCloseTo(small, 0);
+    await bar.press("Home");
+    await expect(bar).toHaveAttribute("aria-valuenow", "20");
+    await bar.dblclick();
+    await expect(bar).toHaveAttribute("aria-valuenow", "50");
+  }
+});
+
+test("hides the list and the help, and remembers it", async ({ page }) => {
+  test.skip(!isWide(page), "There is no list at the side");
+  await page.goto("/#json");
+  const side = page.getByRole("navigation", { name: "Tools" }), json = side.locator("details").getByRole("link", { name: "JSON formatter" });
+  await expect(json).toHaveAttribute("aria-current", "page");
+  await page.keyboard.press("Control+b");
+  await expect(json).toHaveCount(0);
+  await expect(side.getByRole("button", { name: "Show the list of tools" })).toHaveAttribute("aria-expanded", "false");
+  await page.reload();
+  await expect(json).toHaveCount(0);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await page.getByRole("button", { name: "Show the list of tools" }).click();
+  await expect(json).toBeVisible();
+  const help = page.getByRole("complementary", { name: "Help" });
+  if (await help.isHidden()) await page.getByRole("button", { name: "Show the help" }).click();
+  await expect(help).toBeVisible();
+  await page.getByRole("button", { name: "Hide the help" }).click();
+  await expect(help).toBeHidden();
+  await page.goto("/#uuid");
+  await expect(help).toBeHidden();
+});
+
+test("shows the text and its result at once, without scrolling the page", async ({ page }) => {
+  const long = JSON.stringify(Array.from({ length: 200 }, (_, i) => i));
+  await page.goto("/#json");
+  await page.locator("#field-text").fill(long);
+  await expect(page.locator("#field-text")).toBeInViewport({ ratio: 0.9 });
+  await expect(page.getByRole("button", { name: "Copy: Result" })).toBeInViewport({ ratio: 1 });
+  if (isWide(page)) expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0);
+});
+
+test("lists the examples of the help", async ({ page }) => {
+  await page.setViewportSize({ width: 1400, height: 800 });
+  await page.goto("/#cron");
+  await page.getByRole("complementary").getByRole("button", { name: "Every 15 minutes" }).click();
+  await expect(page.locator("#field-text")).toHaveValue("*/15 * * * *");
+  await expect(page.locator("pre").first()).not.toBeEmpty();
+});
+
+test("fits a window at 200% zoom and a very wide one", async ({ page }) => {
+  // Zoom leaves the page half of its width and height.
+  for (const [width, height] of [[640, 360], [960, 400], [1000, 700], [2560, 1300]]) {
+    await page.setViewportSize({ width, height });
+    for (const id of ["", "json", "diff", "password"]) {
+      await page.goto(`/#${id}`);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${id} at ${width}`).toBeLessThanOrEqual(0);
+      const last = page.locator(id ? "form .foot" : "main details").last();
+      await last.scrollIntoViewIfNeeded();
+      await expect(last).toBeInViewport();
+    }
+  }
 });
 
 // A real Chrome allows it after a click. The one of the tests has to be told.
@@ -200,9 +344,9 @@ test("generates and copies with one click or key", async ({ page, browserName })
 test("copies test data one per line, in the language of the page", async ({ page, browserName }) => {
   await allowCopying(page, browserName);
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 2 }).first()).toHaveText("Generators and test data");
   await page.getByLabel("Language").selectOption("es");
-  await page.getByRole("searchbox").fill("nombres");
+  await page.keyboard.press("Control+k");
+  await page.getByRole("combobox", { name: "Buscar herramienta" }).fill("nombres");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Generar nombres");
   await page.getByRole("button", { name: "Generar y copiar" }).click();
@@ -260,7 +404,7 @@ test("uses a favourite generator from the list, with its last options", async ({
   expect(await page.evaluate(() => JSON.stringify({ ...localStorage }))).not.toContain("bbb");
   await page.goto("/");
   await page.reload();
-  const card = page.getByRole("list").first().getByRole("listitem");
+  const card = page.getByRole("main").getByRole("list").first().getByRole("listitem");
   await card.getByRole("button", { name: "Generate and copy: UUID generator" }).click();
   await expect(card.getByRole("status")).toHaveText("New result copied");
   const text = await card.locator("pre").textContent();
@@ -332,26 +476,18 @@ test("keeps a two-step code up to date without moving the focus", async ({ page 
 
 test("links to related tools", async ({ page }) => {
   await page.goto("/#color");
+  if (await page.getByRole("complementary").isHidden()) await page.getByRole("button", { name: "Show the help" }).click();
   await page.getByRole("navigation", { name: "Related tools" }).getByRole("link", { name: "Contrast checker" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Contrast checker");
-  await expect(page.getByRole("navigation").getByRole("link")).toHaveText(["Color converter", "Color scale"]);
+  await expect(page.getByRole("navigation", { name: "Related tools" }).getByRole("link")).toHaveText(["Color converter", "Color scale"]);
 });
 
 test("opens the first result with Enter", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("searchbox").fill("guid");
+  await page.keyboard.press("/");
+  await finder(page).fill("guid");
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("UUID");
-});
-
-test("jumps to a category", async ({ page }) => {
-  await page.goto("/");
-  await page.getByRole("navigation", { name: "Categories" }).getByRole("button", { name: "CSS and color" }).click();
-  const title = page.getByRole("heading", { level: 2, name: "CSS and color" });
-  await expect(title).toBeInViewport();
-  await expect(title).toBeFocused();
-  await page.getByRole("searchbox").fill("json");
-  await expect(page.getByRole("navigation")).toHaveCount(0);
 });
 
 for (const [id, tool] of Object.entries(tools)) test(`${id} works and fits the screen`, async ({ page }) => {

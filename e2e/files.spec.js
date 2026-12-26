@@ -19,6 +19,13 @@ test("takes a file dropped or pasted anywhere on the page", async ({ page }) => 
   await expect(page.locator("pre")).toHaveCount(0);
 });
 
+test("says which tools can open a file", async ({ page }) => {
+  await page.goto("/");
+  await page.locator("h1").dispatchEvent("drop", { dataTransfer: await files(page, "a.png") });
+  await page.getByRole("group", { name: "Open it with" }).getByRole("button", { name: "Image to Base64" }).click();
+  await expect(page.getByRole("img", { name: "a.png" })).toBeVisible();
+});
+
 test("turns Base64 back into the same file", async ({ page }) => {
   await page.goto("/#dataUrl");
   await page.locator("#field-text").fill(PNG);
