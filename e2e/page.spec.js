@@ -197,6 +197,29 @@ test("generates and copies with one click or key", async ({ page, browserName })
   expect((await pasted(page)).split("\n")).toHaveLength(3);
 });
 
+test("copies test data one per line, in the language of the page", async ({ page, browserName }) => {
+  await allowCopying(page, browserName);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 2 }).first()).toHaveText("Generators and test data");
+  await page.getByLabel("Language").selectOption("es");
+  await page.getByRole("searchbox").fill("nombres");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Generar nombres");
+  await page.getByRole("button", { name: "Generar y copiar" }).click();
+  await expect(page.getByRole("status")).toHaveText("Nuevo resultado copiado");
+  const names = (await pasted(page)).split("\n");
+  expect(names).toHaveLength(10);
+  for (const name of names) expect(name.split(" ")).toHaveLength(3);
+  await page.goto("/#people");
+  await page.locator("#field-format").selectOption("csv");
+  await page.locator("#field-count").fill("1000");
+  await page.getByRole("button", { name: "Generar y copiar" }).click();
+  await expect(page.getByRole("status")).toHaveText("Nuevo resultado copiado");
+  expect((await pasted(page)).trim().split("\n")).toHaveLength(1001);
+  const [file] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: /^Descargar/ }).click()]);
+  expect(file.suggestedFilename()).toBe("people.csv");
+});
+
 test("copies the format chosen, and not a verifier that was typed", async ({ page, browserName }) => {
   await allowCopying(page, browserName);
   await page.goto("/#randomBytes");

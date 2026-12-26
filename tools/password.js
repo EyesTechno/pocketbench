@@ -1,14 +1,8 @@
 import { fail } from "./fail.js";
+import { below, strength } from "./random.js";
 
 const SETS = { lower: "abcdefghijklmnopqrstuvwxyz", upper: "ABCDEFGHIJKLMNOPQRSTUVWXYZ", digits: "0123456789", symbols: "!#$%&()*+,-./:;<=>?@[]^_{|}~" };
 const ALIKE = /[Il1|O0o]/g;
-
-// A fair number below the limit: values that would favour the first ones are drawn again.
-function below(limit) {
-  const top = 2 ** 32 - (2 ** 32 % limit), value = new Uint32Array(1);
-  do crypto.getRandomValues(value); while (value[0] >= top);
-  return value[0] % limit;
-}
 
 function log2(big) {
   const bits = big.toString(2), shift = Math.max(0, bits.length - 53);
@@ -29,7 +23,7 @@ function combinations(sizes, length) {
 export default {
   name: { en: "Password generator", es: "Generar contraseñas" },
   about: { en: "Create strong random passwords and see their strength", es: "Crea contraseñas aleatorias y seguras, y mira su fortaleza" },
-  category: "security",
+  category: "generate",
   again: true,
   fields: [
     { id: "length", type: "number", label: { en: "Length", es: "Longitud" }, value: "20", min: 4, max: 256, step: 1 },
@@ -55,10 +49,9 @@ export default {
       }
     };
     const bits = Math.floor(log2(combinations(sets.map((s) => s.length), length)));
-    const level = bits < 50 ? { en: "weak", es: "débil" } : bits < 75 ? { en: "fair", es: "aceptable" } : { en: "strong", es: "fuerte" };
     return [
       { label: count === 1 ? { en: "Password", es: "Contraseña" } : { en: "Passwords", es: "Contraseñas" }, value: Array.from({ length: count }, create).join("\n") },
-      { label: { en: "Strength", es: "Fortaleza" }, value: `${bits} bits: ${level[lang]}` },
+      strength(bits, lang),
     ];
   },
 };

@@ -67,19 +67,20 @@ for (const [id, tool] of Object.entries(tools)) test(`run_tool gives the same as
   const expected = await tool.run(shown, "en"), parts = typeof expected === "string" ? [{ label: { en: "Result" }, value: expected }] : expected;
   assert.deepEqual(results.map((r) => r.label), parts.map((p) => p.label.en));
   // Random or tied to the moment.
-  if (!["password", "pkce", "randomBytes", "totp", "uuid", "certificate", "cron"].includes(id)) assert.deepEqual(results.map((r) => r.value), parts.map((p) => p.value));
+  if (!tool.again && !["totp", "certificate", "cron"].includes(id)) assert.deepEqual(results.map((r) => r.value), parts.map((p) => p.value));
 });
 
 test("find_tool understands a sentence, in English or Spanish", async () => {
   const cases = {
     hmac: "verify the signature of a GitHub webhook", jwt: "check whether a JWT signature is valid", semver: "does version 1.4.2 satisfy ^1.2.0", dates: "how many weekdays between two dates",
     checksum: "md5 hashes of this text", idDate: "creation date of a discord snowflake id", specificity: "which css selector wins", unicode: "find invisible characters in a string", yaml: "convertir yaml a json",
+    spanishId: "generate a fake spanish DNI", spanishIdCheck: "is this NIF valid", emails: "random emails for testing", testCards: "a test credit card number",
   };
   for (const [id, need] of Object.entries(cases)) assert.equal(find(need, 3)[0], id, need);
   assert.match(text(await call("find_tool", { need: "compare two JSON documents" })), /^jsonDiff: [^]*\n- before \(string, required\)/);
   assert.match(text(await call("find_tool", { need: "cors", limit: 1 })), /^cors: [^]*"GET" "HEAD"/);
   assert.equal(text(await call("find_tool", { need: "json documents", limit: 2 })).split("\n\n").length, 2);
-  assert.match(text(await call("find_tool", { need: "weather in Dublin" })), /^No tool does that\. There are: base64, /);
+  assert.match(text(await call("find_tool", { need: "weather in Dublin" })), /^No tool does that\. There are: \w+, /);
 });
 
 test("a wrong input says how to put it right", async () => {

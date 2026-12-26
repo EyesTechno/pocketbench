@@ -1,5 +1,6 @@
 // The groups of the list, in the order they appear. A tool names one in `category`.
 export default {
+  generate: { en: "Generators and test data", es: "Generadores y datos de prueba" },
   data: { en: "Data and formats", es: "Datos y formatos" },
   encode: { en: "Encoding", es: "Codificación" },
   images: { en: "Images and files", es: "Imágenes y archivos" },
