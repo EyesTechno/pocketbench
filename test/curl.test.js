@@ -21,6 +21,8 @@ test("sends data as curl does", async () => {
   const form = { "Content-Type": "application/x-www-form-urlencoded" };
   assert.deepEqual(await sent("curl https://a.b -d x=1 -d y=2"), { url: "https://a.b", method: "POST", headers: form, body: "x=1&y=2" });
   assert.equal((await sent("curl -G a.b/?q=1#top -d x=1 --data-urlencode 'n=a b&c'")).url, "http://a.b/?q=1&x=1&n=a%20b%26c#top");
+  assert.equal((await sent("curl a.b --data-urlencode user@x=1 --data-urlencode a=b@c=d --data-urlencode =e")).body, "user@x=1&a=b%40c%3Dd&e");
+  for (const text of ["@x", "a@x"]) assert.throws(() => curl.run({ text: `curl a.b --data-urlencode ${text}` }), /cannot read a file/);
   assert.equal((await sent("curl a.b --data-raw @x")).body, "@x");
   const json = await sent(`curl a.b --json '{"a": [1, "b c"]}'`);
   assert.equal(json.body, '{"a":[1,"b c"]}');
