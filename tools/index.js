@@ -68,6 +68,7 @@ export { default as markdown } from "./markdown.js";
 export { default as numberBases } from "./number-bases.js";
 export { default as passphrase } from "./passphrase.js";
 export { default as password } from "./password.js";
+export { default as pdfPages } from "./pdf-pages.js";
 export { default as people } from "./people.js";
 export { default as percentages } from "./percentages.js";
 export { default as phones } from "./phones.js";

@@ -698,6 +698,16 @@ export default {
     takes: [],
     load: () => import("../tools/password.js"),
   },
+  pdfPages: {
+    name: { en: "Merge, split and turn PDF", es: "Unir, dividir y girar PDF" },
+    about: {
+      en: "Put several PDF files in one, take out, reorder or turn their pages, or split them, without an upload",
+      es: "Junta varios PDF en uno, saca, reordena o gira sus páginas, o divídelos, sin subirlos a ningún sitio",
+    },
+    category: "images",
+    takes: [{ id: "files", type: "file", accept: "application/pdf,.pdf", multiple: true }],
+    load: () => import("../tools/pdf-pages.js"),
+  },
   people: {
     name: { en: "Test people", es: "Personas de prueba" },
     about: {

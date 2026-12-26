@@ -15,6 +15,7 @@ export const LEFT_OUT = {
   imageConvert: "it needs a file, and a browser to open it",
   imagesPdf: "it needs files, and a browser to open them",
   lorem: "a client writes filler text on its own",
+  pdfPages: "it needs files, and this server reads none",
   photoData: "it needs a file, and this server reads none",
   qrRead: "it needs a file, and a browser to open it",
   svg: "it needs a browser to check the image and show it",

@@ -6,6 +6,7 @@ export default [
   ["base64", "hex", "dataUrl"],
   ["imageBase64", "dataUrl", "svg"],
   ["imageConvert", "crop", "photoData", "imageBase64", "imagesPdf", "ratio"],
+  ["pdfPages", "imagesPdf"],
   ["url", "urlEncode"],
   ["markdown", "htmlToMarkdown", "markdownTable", "entities"],
   ["qr", "qrRead", "url"],

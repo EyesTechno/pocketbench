@@ -31,6 +31,16 @@ export default {
       },
     ],
   },
+  pdfPages: {
+    text: {
+      en:
+        "Nothing is drawn again, so text, fonts and pictures stay as they were. Links, bookmarks, forms and layers " +
+        "stay too, and the result says what does not.",
+      es:
+        "No se vuelve a dibujar nada, así que el texto, las fuentes y las imágenes quedan como estaban. También se " +
+        "conservan los enlaces, los marcadores, los formularios y las capas, y el resultado dice lo que no.",
+    },
+  },
   jwt: {
     text: {
       en:

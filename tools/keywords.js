@@ -94,6 +94,9 @@ export default {
   phones:
     "fake mock dummy telephone mobile cell landline 555 country calling code prefix teléfono móvil fijo número falsos " +
     "país prefijo",
+  pdfPages:
+    "combine join concatenate rotate extract delete remove pages reorder sort separate ilovepdf smallpdf pdftk qpdf " +
+    "combinar juntar separar rotar extraer borrar quitar eliminar páginas ordenar",
   photoData:
     "exif gps xmp iptc geolocation geotag image imagen imágenes picture pictures photos fotos location " +
     "privacy privacidad delete strip clean scrub viewer view read ver leer borrar eliminar limpiar quitar " +
