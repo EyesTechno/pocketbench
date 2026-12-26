@@ -15,7 +15,7 @@ function resolve(text) {
   if (/^(?:false|False|FALSE)$/.test(text)) return false;
   if (/^[-+]?\d+$/.test(text)) return parseJson(text.replace(/^\+/, "").replace(/^(-?)0+(?=\d)/, "$1"));
   if (/^0o[0-7]+$|^0x[\da-f]+$/i.test(text)) return parseJson(String(BigInt(text)));
-  if (/^[-+]?(?:\.\d+|\d+(?:\.\d*)?)(?:e[-+]?\d+)?$/i.test(text)) return Number(text);
+  if (/^[-+]?(?:\.\d+|\d+(?:\.\d*)?)(?:e[-+]?\d+)?$/i.test(text)) return parseJson(text.replace(/^\+/, "").replace(/^(-?)0+(?=\d)/, "$1").replace(/^(-?)\./, "$10.").replace(/\.(?!\d)/, ""));
   if (/^(?:[-+]?\.inf|\.nan)$/i.test(text)) throw fail(`JSON has no way to write ${text}.`, `JSON no tiene forma de escribir ${text}.`);
   return text;
 }
