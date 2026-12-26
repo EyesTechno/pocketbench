@@ -23,6 +23,7 @@ export default [
   ["uuidInspect", "idDate", "timestamp"],
   ["csp", "hash", "cors"],
   ["curl", "basicAuth"],
+  ["dockerRun", "yaml", "env"],
   ["cacheControl", "httpStatus", "cors", "cookies"],
   ["cidr", "ipRanges", "ipv6"],
   ["byteUnits", "transfer"],

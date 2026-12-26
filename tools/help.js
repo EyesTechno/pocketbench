@@ -200,6 +200,16 @@ export default {
         "lee SCSS ni Less. Al minificar solo quedan los comentarios que empiezan por /*!.",
     },
   },
+  dockerRun: {
+    text: {
+      en:
+        "Paste several commands, one after another, and they go in the same file. An option without an equivalent " +
+        "is explained at the top. Volumes keep their name, so what is already in them is still there.",
+      es:
+        "Pega varias órdenes, una tras otra, y van al mismo archivo. Una opción sin equivalente se explica al " +
+        "principio. Los volúmenes conservan su nombre, así que lo que ya tienen sigue ahí.",
+    },
+  },
   crop: {
     text: {
       en:
