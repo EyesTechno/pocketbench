@@ -8,6 +8,31 @@ Nothing you type leaves the page. Its security policy blocks every network reque
 
 There are more than 70 tools: JSON, YAML, CSV and other formats, encoding, hashes, tokens and certificates, text, networks, CSS and color, dates and numbers. In English and Spanish.
 
+## Use it from an MCP client
+
+Pocketbench is also an MCP server, for programs that work with a language model. It needs Node.js 22 or later, and most clients take this configuration:
+
+```json
+{
+  "mcpServers": {
+    "pocketbench": {
+      "command": "npx",
+      "args": ["-y", "github:EyesTechno/pocketbench", "mcp"]
+    }
+  }
+}
+```
+
+It offers seven tools instead of one for each of the page:
+
+- `hash`, `cidr`, `timezones`, `cron` and `certificate`: what a model cannot work out reliably on its own.
+- `run_tool` runs any of the others, by name.
+- `find_tool` finds the one you need from a sentence and explains its inputs.
+
+npx downloads it the first time. After that the server runs on your computer, does not connect to anything and reads no files. A tool that takes more than 5 seconds or too much memory is stopped. Your client does see what goes in and out, so do not give it real passwords, keys or tokens. The results can repeat text that you did not write, and that text can try to give orders to the client.
+
+Four tools stay on the page: the easing curve and the SVG to CSS converter need a screen, the file hash needs a file, and a model writes filler text on its own.
+
 ## Add a tool
 
 Each tool is one file in `tools/`: its texts, its fields and a `run` function that takes the values and the language (`en` or `es`) and returns the result. The page draws the rest.
@@ -15,9 +40,9 @@ Each tool is one file in `tools/`: its texts, its fields and a `run` function th
 1. Copy `tools/json.js`, change it and add it to `tools/index.js`.
 2. Add its tests in `test/`.
 3. If people would search for it with other words, add them to `tools/keywords.js`. If it goes with other tools, add it to a group in `tools/related.js`.
-4. Run `npm test` with Node.js 22 or later.
+4. Run `npm install` once and `npm test`, with Node.js 22 or later. The MCP server offers the new tool by itself. If it only makes sense on a screen, add it to `LEFT_OUT` in `mcp/catalog.js`.
 
-To see it, run `python3 -m http.server` and open http://localhost:8000. To test it in a browser, run `npm install`, `npx playwright install` and `npm run test:page`.
+To see it, run `python3 -m http.server` and open http://localhost:8000. To test it in a browser, run `npx playwright install` and `npm run test:page`.
 
 A tool can also have:
 

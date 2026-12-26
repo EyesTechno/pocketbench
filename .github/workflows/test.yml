@@ -24,6 +24,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
+      - run: npm ci
       - run: npm test
   # GitHub often has no free macOS runner and cancels the job, which made good commits look broken.
   # So it runs every week, and by hand before a release.

@@ -5,12 +5,26 @@
   "license": "MIT",
   "private": true,
   "type": "module",
+  "bin": {
+    "pocketbench": "mcp/cli.js"
+  },
+  "files": [
+    "mcp",
+    "tools"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "test": "node --test test/*.test.js",
     "test:page": "playwright test"
   },
+  "dependencies": {
+    "@modelcontextprotocol/server": "^2.6.0"
+  },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
+    "@modelcontextprotocol/client": "^2.6.0",
     "@playwright/test": "^1.66.1"
   }
 }
