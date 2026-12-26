@@ -1,5 +1,11 @@
 import { fail } from "./fail.js";
-import { parseJson } from "./parse-json.js";
+import { isJson, parseJson } from "./parse-json.js";
+
+// A list in several lines, or alone in its line. Lines can also be lists, such as [1,2] and then [3,4].
+function isList(text) {
+  const [first, ...others] = text.trim().split("\n");
+  return first.startsWith("[") && (!others.length || !isJson(first));
+}
 
 export default {
   name: { en: "JSON Lines", es: "JSON Lines" },
@@ -20,6 +26,7 @@ export default {
       type: "select",
       label: { en: "Convert", es: "Convertir" },
       options: {
+        auto: { en: "Automatic", es: "Automático" },
         list: { en: "Lines to a list", es: "Líneas a una lista" },
         lines: { en: "A list to lines", es: "Una lista a líneas" },
       },
@@ -28,7 +35,7 @@ export default {
 
   run({ text, mode }) {
     const label = { en: "Result", es: "Resultado" };
-    if (mode === "lines") {
+    if (mode === "auto" ? isList(text) : mode === "lines") {
       const data = parseJson(text);
       if (!Array.isArray(data)) throw fail("The JSON must be a list.", "El JSON debe ser una lista.");
       if (!data.length) throw fail("The list is empty.", "La lista está vacía.");

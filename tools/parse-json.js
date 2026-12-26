@@ -30,6 +30,18 @@ export const isTree = (value) => value !== null && typeof value === "object" && 
 // An object, not a list.
 export const isRecord = (value) => isTree(value) && !Array.isArray(value);
 
+export function isJson(text) {
+  try {
+    JSON.parse(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// [{ or {" or their empty forms, also when there is a mistake further on.
+export const looksLikeJson = (text) => /^\s*(?:\[\s*[[{"\]]|\{\s*["}])/.test(text);
+
 export function parseJson(text) {
   try {
     return JSON.parse(text, exact);

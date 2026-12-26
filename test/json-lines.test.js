@@ -17,3 +17,14 @@ test("names the broken line", () => {
   assert.throws(() => run('{"a":1}', "lines"), /must be a list/);
   assert.throws(() => run("[]", "lines"), /empty/);
 });
+
+test("sees by itself which way to convert", () => {
+  const convert = (text) => jsonLines.run({ text, mode: "auto" })[0].value;
+  assert.equal(convert('[{"a":1},{"a":2}]'), '{"a":1}\n{"a":2}');
+  assert.equal(convert('[\n  {"a":1},\n  {"a":2}\n]'), '{"a":1}\n{"a":2}');
+  assert.deepEqual(JSON.parse(convert('{"a":1}\n{"a":2}')), [{ a: 1 }, { a: 2 }]);
+  assert.deepEqual(JSON.parse(convert("[1,2]\n[3,4]")), [
+    [1, 2],
+    [3, 4],
+  ]);
+});

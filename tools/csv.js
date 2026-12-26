@@ -1,6 +1,6 @@
 import { fail } from "./fail.js";
 import { parseCsv } from "./csv-parse.js";
-import { isRecord, parseJson } from "./parse-json.js";
+import { isRecord, looksLikeJson, parseJson } from "./parse-json.js";
 
 // The value of a cell as a number or true and false, if it looks like one.
 function readType(cell) {
@@ -59,6 +59,8 @@ function toCsv(text, separator, header) {
     .join("\n");
 }
 
+const isToCsv = ({ text, mode }) => (mode === "auto" ? looksLikeJson(text) : mode === "csv");
+
 export default {
   name: { en: "CSV and JSON", es: "CSV y JSON" },
   about: {
@@ -66,7 +68,7 @@ export default {
     es: "Convierte CSV en JSON, o JSON en CSV",
   },
   category: "data",
-  file: ({ mode }) => (mode === "csv" ? "data.csv" : "data.json"),
+  file: (values) => (isToCsv(values) ? "data.csv" : "data.json"),
   fields: [
     {
       id: "text",
@@ -78,7 +80,11 @@ export default {
       id: "mode",
       type: "select",
       label: { en: "Convert", es: "Convertir" },
-      options: { json: { en: "CSV to JSON", es: "CSV a JSON" }, csv: { en: "JSON to CSV", es: "JSON a CSV" } },
+      options: {
+        auto: { en: "Automatic", es: "Automático" },
+        json: { en: "CSV to JSON", es: "CSV a JSON" },
+        csv: { en: "JSON to CSV", es: "JSON a CSV" },
+      },
     },
     {
       id: "separator",
@@ -112,8 +118,9 @@ export default {
     },
   ],
 
-  run({ text, mode, separator, header, types }) {
-    if (mode === "csv") return toCsv(text, separator === "auto" ? "," : separator, header);
+  run(values) {
+    const { text, separator, header, types } = values;
+    if (isToCsv(values)) return toCsv(text, separator === "auto" ? "," : separator, header);
     return JSON.stringify(toJson(text, separator === "auto" ? "" : separator, header, types), null, 2);
   },
 };
