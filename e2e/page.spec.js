@@ -114,7 +114,7 @@ test("uses the real line breaks of a file where each byte counts", async ({ page
     ["base64", "YQ0KYg==", "YQpi"], ["hex", "61 0d 0a 62", "61 0a 62"], ["checksum", createHash("md5").update("a\r\nb").digest("hex"), createHash("md5").update("a\nb").digest("hex")],
     ["hash", createHash("sha256").update("a\r\nb").digest("hex"), createHash("sha256").update("a\nb").digest("hex")],
   ]) {
-    await page.goto(`/#${id}`);
+    await page.goto(`/?${id}#${id}`); // Loads the page again, so that the file does not go to the tool before.
     await page.locator("input[type=file]").setInputFiles({ name: "a.txt", mimeType: "text/plain", buffer: Buffer.from("a\r\nb") });
     await expect(out).toHaveText(real);
     await page.locator("#lang").selectOption("es");
@@ -161,7 +161,7 @@ test("offers every tool, by category", async ({ page }) => {
 
 test("keeps favourites at the top", async ({ page }) => {
   await page.goto("/#json");
-  const star = page.getByRole("button", { name: "Favourite" });
+  const star = page.getByRole("button", { name: "Favourite", exact: true });
   await star.click();
   await expect(star).toHaveAttribute("aria-pressed", "true");
   await page.goto("/");
@@ -249,7 +249,7 @@ test("resizes the panels with the keyboard and the pointer, and remembers it", a
 test("hides the list and the help, and remembers it", async ({ page }) => {
   test.skip(!isWide(page), "There is no list at the side");
   await page.goto("/#json");
-  const side = page.getByRole("navigation", { name: "Tools" }), json = side.locator("details").getByRole("link", { name: "JSON formatter" });
+  const side = page.getByRole("navigation", { name: "Tools" }), json = side.getByRole("list").getByRole("link", { name: "JSON formatter" });
   await expect(json).toHaveAttribute("aria-current", "page");
   await page.keyboard.press("Control+b");
   await expect(json).toHaveCount(0);
@@ -266,6 +266,83 @@ test("hides the list and the help, and remembers it", async ({ page }) => {
   await expect(help).toBeHidden();
   await page.goto("/#uuid");
   await expect(help).toBeHidden();
+});
+
+test("does not move the list of tools when a tool opens", async ({ page }) => {
+  test.skip(!isWide(page), "There is no list at the side");
+  // Low enough to scroll.
+  await page.setViewportSize({ width: 1280, height: 620 });
+  await page.goto("/#json");
+  const side = page.getByRole("navigation", { name: "Tools" }), group = (name) => side.getByRole("button", { name });
+  const recent = group(/^Recent/);
+  await expect(recent).toHaveAttribute("aria-expanded", "false");
+  await group(/^Text/).click();
+  const link = side.locator('#side-text a[href="#regex"]'), tree = side.locator(".tree");
+  // The same with Recent closed and open, from the list, from the search and from a link in the page.
+  for (const open of [false, true]) {
+    if (open) { await recent.press("Enter"); await expect(recent).toHaveAttribute("aria-expanded", "true"); }
+    await tree.evaluate((e) => { e.scrollTop = 60; });
+    const place = await link.boundingBox(), scroll = await tree.evaluate((e) => e.scrollTop);
+    expect(scroll).toBeGreaterThan(0);
+    const same = async (what) => { expect(await link.boundingBox(), what).toEqual(place); expect(await tree.evaluate((e) => e.scrollTop), what).toBe(scroll); };
+    for (const id of ["diff", "count", "regex"]) { await side.locator(`#side-text a[href="#${id}"]`).evaluate((a) => a.click()); await expect(page).toHaveURL(new RegExp(`#${id}$`)); await same(id); }
+    for (const id of ["color", "certificate", "sshKey", "imageConvert", "csp", "uuid", "jwt", "json"]) {
+      await page.goto(`/#${id}`);
+      const example = page.getByRole("button", { name: "Use an example" });
+      if (await example.count()) await example.click();
+      await same(id);
+    }
+    await page.goto("/#");
+    await same("the start page");
+  }
+  await expect(side.locator("#side-recent li")).toHaveCount(5);
+  // A recent tool stays in its row, wherever it is opened from.
+  const rows = side.locator("#side-recent a"), state = () => rows.evaluateAll((all) => all.map((a) => [a.hash, a.getBoundingClientRect().top]));
+  const before = await state();
+  for (const open of [() => rows.nth(2).click(), () => rows.nth(1).click(), () => page.goto(`/${before[4][0]}`)]) { await open(); expect(await state()).toEqual(before); }
+  await expect(rows.nth(4)).toHaveAttribute("aria-current", "page");
+  // A new one takes the row of the one used longest ago, and the others stay.
+  await page.goto("/#slug");
+  const after = await state();
+  expect(after.filter(([hash], i) => hash !== before[i][0]).map(([hash]) => hash)).toEqual(["#slug"]);
+  expect(after.map(([, top]) => top)).toEqual(before.map(([, top]) => top));
+  await page.reload();
+  await expect(recent).toHaveAttribute("aria-expanded", "true");
+  await side.getByRole("button", { name: "Clear the recent tools" }).click();
+  await expect(side.locator("#side-recent li")).toHaveCount(0);
+  await expect(recent).toBeFocused();
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+});
+
+test("keeps the recent tools of the start page in their places", async ({ page }) => {
+  test.skip(isWide(page), "They are in the list at the side");
+  for (const id of ["json", "jwt", "uuid", "diff"]) { await page.goto(`/#${id}`); await expect(page).toHaveTitle(/ \| /); }
+  await page.goto("/#");
+  await expect(page).toHaveTitle("Pocketbench");
+  const cards = page.getByRole("main").locator(".narrow a"), state = () => cards.evaluateAll((all) => all.map((a) => [a.hash, a.offsetLeft, a.offsetTop]));
+  await expect(cards).toHaveCount(4);
+  const before = await state();
+  for (const i of [2, 1]) { await cards.nth(i).click(); await expect(page).toHaveTitle(/ \| /); await page.goBack(); await expect(page).toHaveTitle("Pocketbench"); await expect(cards).toHaveCount(4); expect(await state()).toEqual(before); }
+});
+
+test("has the same list on a phone", async ({ page }) => {
+  test.skip(isWide(page), "The list is at the side");
+  await page.goto("/#json");
+  const open = page.getByRole("banner").getByRole("button", { name: "Tools" }), list = page.getByRole("dialog", { name: "Tools" });
+  await open.click();
+  const recent = list.getByRole("button", { name: /^Recent/ }), entry = list.locator('#list-security a[href="#jwt"]');
+  await expect(recent).toHaveAttribute("aria-expanded", "false");
+  await list.getByRole("button", { name: /^Security/ }).click();
+  const place = await entry.evaluate((e) => [e.offsetTop, e.offsetHeight]);
+  expect(place[1]).toBeGreaterThanOrEqual(44);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await entry.click();
+  await expect(list).toBeHidden();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("JWT decoder");
+  await open.click();
+  expect(await entry.evaluate((e) => [e.offsetTop, e.offsetHeight])).toEqual(place);
+  await list.getByRole("button", { name: "Close" }).click();
+  await expect(open).toBeFocused();
 });
 
 test("shows the text and its result at once, without scrolling the page", async ({ page }) => {
@@ -405,7 +482,7 @@ test("uses a favourite generator from the list, with its last options", async ({
   await page.goto("/#uuid");
   await page.locator("#field-version").selectOption("7");
   await page.locator("#field-count").fill("2");
-  await page.getByRole("button", { name: "Favourite" }).click();
+  await page.getByRole("button", { name: "Favourite", exact: true }).click();
   await page.goto("/#pkce");
   await page.locator("#field-verifier").fill("b".repeat(43));
   await expect(page.locator("pre").first()).toHaveText("b".repeat(43));

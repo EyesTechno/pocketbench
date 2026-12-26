@@ -179,6 +179,29 @@ footer { display: flex; align-items: center; justify-content: space-between; gap
 .document table { border-collapse: collapse; } .document :is(th, td) { padding: 6px 12px; border: 1px solid var(--line); overflow-wrap: normal; }
 .document img { max-width: 100%; } .document .absent { color: var(--soft); border: 1px dashed var(--line); padding: 0 6px; }
 
+/* The list of tools. The name of a tool takes the same room whether it is open, in use or neither. */
+.tree { overflow: auto; flex: 1; padding-bottom: 12px; background: var(--deep); color: var(--deep-ink); scrollbar-color: var(--deep-soft) transparent; overflow-anchor: none; }
+.tree a { position: relative; display: flex; align-items: center; min-height: 28px; padding: 3px 26px 3px 34px; text-decoration: none; }
+.tree a:hover, .tree .title > :first-child:hover { background: var(--deep-line); }
+.tree [aria-current] { background: var(--mark); color: #12302f; }
+.tree .recent [aria-current], .tree .favourites [aria-current] { background: none; color: inherit; box-shadow: inset 4px 0 var(--mark); }
+.tree :focus-visible { outline: 2px solid var(--mark); outline-offset: -2px; }
+.tree [aria-current]:focus-visible { outline-color: var(--deep-ink); }
+.tree .recent ul { height: 140px; }
+.tree .recent a { height: 28px; }
+.tree .recent a > :first-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tree .recent { border-bottom: 1px solid var(--deep-line); margin-bottom: 4px; }
+.title { display: flex; align-items: center; }
+.title button { min-height: 32px; border: 0; border-radius: 0; background: none; }
+.title > :first-child { display: flex; flex: 1; align-items: center; padding: 0 16px; font-weight: 600; text-align: left; }
+.title > :first-child::before { content: ""; flex: none; width: 5px; height: 5px; margin: 0 11px 0 1px; border: solid var(--deep-soft); border-width: 0 1.5px 1.5px 0; rotate: -45deg; }
+.title > [aria-expanded=true]::before { rotate: 45deg; }
+.here .title > [aria-expanded=false] { box-shadow: inset 4px 0 var(--mark); }
+.total { margin-left: auto; padding-left: 8px; color: var(--deep-soft); font-weight: 400; font-size: 13px; }
+.title > :first-child:hover .total { color: inherit; }
+.title .forget { padding: 0 12px 0 4px; font-size: 13px; text-decoration: underline; }
+.dot { position: absolute; right: 12px; width: 7px; height: 7px; border-radius: 50%; background: var(--mark); }
+
 /* The search */
 dialog { width: min(640px, 100vw); max-width: none; max-height: min(620px, 84vh); margin: 9vh auto 0; padding: 0; color: var(--ink); background: var(--panel); border: 1px solid var(--edge); border-radius: 4px; overflow: hidden; }
 dialog[open] { display: flex; flex-direction: column; }
@@ -186,6 +209,8 @@ dialog::backdrop { background: rgb(4 14 14 / .5); }
 .ask { display: flex; align-items: center; gap: 4px; padding: 6px; border-bottom: 1px solid var(--line); }
 .ask input { flex: 1; min-height: 40px; border: 0; background: none; font-size: 16px; outline: none; }
 .ask:has(input:focus-visible) { box-shadow: inset 0 -2px var(--accent); }
+.ask h2 { flex: 1; padding-left: 10px; font-size: 16px; }
+.list nav { display: flex; flex: 1; min-height: 0; }
 .count:not(:empty) { padding: 6px 14px; color: var(--soft); }
 #found { overflow: auto; overscroll-behavior: contain; padding-bottom: 6px; }
 #found p { padding: 10px 14px 4px; color: var(--soft); font-size: 13px; font-weight: 600; }
@@ -203,6 +228,8 @@ dialog::backdrop { background: rgb(4 14 14 / .5); }
   .home .narrow { display: block; }
   .groups li a, #aside nav a { padding-block: 10px; }
   .groups summary { padding-block: 12px; }
+  .tree a, .title button, .tree .recent a { min-height: 44px; }
+  .tree .recent ul { height: 220px; }
   #found [role=option] { padding-block: 10px; }
   #found span { display: block; }
 }
@@ -235,24 +262,7 @@ dialog::backdrop { background: rgb(4 14 14 / .5); }
   .find:hover { border-color: var(--mark); }
   .find span { flex: 1; }
   .find kbd { color: var(--deep-soft); }
-  .tree { overflow: auto; flex: 1; padding-bottom: 12px; border-top: 1px solid var(--deep-line); scrollbar-color: var(--deep-soft) transparent; }
-  .tree a { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 28px; padding: 3px 12px 3px 16px; text-decoration: none; }
-  .tree a:hover { background: var(--deep-line); }
-  .tree [aria-current] { background: var(--mark); color: #12302f; font-weight: 650; }
-  .group [aria-current] { background: none; color: inherit; box-shadow: inset 4px 0 var(--mark); }
-  .tree a:focus-visible, .tree summary:focus-visible { outline-offset: -2px; }
-  .tree details [aria-current]:focus-visible { outline-color: #12302f; }
-  .group { padding: 8px 0; border-bottom: 1px solid var(--deep-line); }
-  .group p { display: flex; justify-content: space-between; align-items: center; padding: 0 8px 2px 16px; color: var(--deep-soft); font-size: 13px; }
-  .group button { min-height: 24px; padding: 0 8px; border-color: transparent; font-size: 13px; text-decoration: underline; }
-  .tree summary { display: flex; align-items: center; min-height: 32px; padding: 0 16px; font-weight: 600; list-style: none; }
-  .tree summary::-webkit-details-marker { display: none; }
-  .tree summary::before { content: ""; width: 5px; height: 5px; margin: 0 11px 0 1px; border: solid var(--deep-soft); border-width: 0 1.5px 1.5px 0; rotate: -45deg; }
-  .tree details[open] > summary::before { rotate: 45deg; }
-  .tree summary:hover { background: var(--deep-line); }
-  .tree summary span { margin-left: auto; color: var(--deep-soft); font-weight: 400; font-size: 13px; }
-  .tree details a { padding-left: 34px; }
-  .dot::before { content: ""; display: block; width: 7px; height: 7px; border-radius: 50%; background: var(--mark); }
+  .tree { border-top: 1px solid var(--deep-line); }
   [data-side=closed] #side .head { flex-direction: column; }
   [data-side=closed] .brand { flex: none; }
   [data-side=closed] .brand span, [data-side=closed] .find > :not(svg) { display: none; }
@@ -312,4 +322,4 @@ dialog::backdrop { background: rgb(4 14 14 / .5); }
     .compare .bar:hover, .compare .bar:focus-visible { background: linear-gradient(var(--accent), var(--accent)) center / 100% 3px no-repeat; }
   }
 }
-@media (forced-colors: active) { .tree [aria-current], #found [aria-selected=true] { outline: 2px solid Highlight; outline-offset: -2px; } .dot::before { background: Highlight; } }
+@media (forced-colors: active) { .tree [aria-current], #found [aria-selected=true] { outline: 2px solid Highlight; outline-offset: -2px; } .dot { background: Highlight; } }
