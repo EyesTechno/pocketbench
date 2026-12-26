@@ -1,7 +1,8 @@
 // A tool that is another page of this site, shown in a frame. The frame opens only when someone goes to the tool.
 import * as tools from "../tools/index.js";
-import { $, button, el, language, name, paint, t } from "./base.js";
-import { drawAside, heading } from "./tool.js";
+import { drawAside, heading } from "./aside.js";
+import { $, button, el, paint } from "./dom.js";
+import { language, name, t } from "./language.js";
 
 const PATIENCE = 15000; // Milliseconds.
 const SHARED_KEYS = ["k", "b"]; // With Ctrl or ⌘: the search and the list of tools.
@@ -41,7 +42,11 @@ function shareKeys(page) {
 function openFrame(id, address, status) {
   const fail = () => {
     frame.remove();
-    status.replaceChildren(t("offline"), " ", button(t("retry"), () => openFrame(id, address, status)));
+    status.replaceChildren(
+      t("offline"),
+      " ",
+      button(t("retry"), () => openFrame(id, address, status)),
+    );
   };
   const finish = () => {
     clearTimeout(timer);
