@@ -139,7 +139,8 @@ export async function openImage(file) {
 
 // The format that each kind of image keeps. The others become PNG, and photos that few browsers can write become JPEG.
 const SAME = { "image/jpeg": "jpeg", "image/webp": "webp", "image/heic": "jpeg", "image/avif": "jpeg" };
-export const keptFormat = (type) => SAME[type] || "png";
+const FOR_THE_REST = "png";
+export const keptFormat = (type) => SAME[type] || FOR_THE_REST;
 
 // A browser that cannot write a format gives a PNG without a warning.
 export async function canWrite(type) {
