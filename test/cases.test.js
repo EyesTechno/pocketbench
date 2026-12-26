@@ -35,8 +35,20 @@ test("writes every style, line by line", () => {
     "kebab-case": "user-profile-id\n\nñu2",
     CONSTANT_CASE: "USER_PROFILE_ID\n\nÑU2",
     "dot.case": "user.profile.id\n\nñu2",
+    UPPERCASE: "USER PROFILE ID\n\nÑU2",
+    lowercase: "user profile id\n\nñu2",
     "Title Case": "User Profile Id\n\nÑu2",
     "Sentence case": "User profile id\n\nÑu2",
   });
   assert.throws(() => cases.run({ text: "-- !" }), /at least one letter/);
+});
+
+test("keeps the punctuation of a text", () => {
+  const write = (text) => Object.fromEntries(cases.run({ text }).map(({ label, value }) => [label.en, value]));
+  const out = write("¿QUÉ TAL, ANA? NOS VEMOS A LAS 9:30, don't be late.");
+  assert.equal(out.UPPERCASE, "¿QUÉ TAL, ANA? NOS VEMOS A LAS 9:30, DON'T BE LATE.");
+  assert.equal(out.lowercase, "¿qué tal, ana? nos vemos a las 9:30, don't be late.");
+  assert.equal(out["Title Case"], "¿Qué Tal, Ana? Nos Vemos A Las 9:30, Don't Be Late.");
+  assert.equal(out["Sentence case"], "¿Qué tal, ana? Nos vemos a las 9:30, don't be late.");
+  assert.equal(write("userProfile")["Title Case"], "User Profile");
 });
