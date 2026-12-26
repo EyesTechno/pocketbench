@@ -7,7 +7,7 @@ base.use({ serviceWorkers: "allow" });
 
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".webmanifest": "application/manifest+json" };
 // Three files that say which version they come from.
-const MARKS = { "app.js": ['el("h1", { textContent: "Pocketbench" })', (v) => `el("h1", { textContent: "Pocketbench ${v}" })`], "tools/json.js": ["JSON formatter", (v) => `JSON formatter ${v}`], "tools/regex-match.js": ["[`${match.index}-", (v) => `[\`${v}: \${match.index}-`] };
+const MARKS = { "page/home.js": ['el("h1", { textContent: "Pocketbench" })', (v) => `el("h1", { textContent: "Pocketbench ${v}" })`], "tools/json.js": ["JSON formatter", (v) => `JSON formatter ${v}`], "tools/regex-match.js": ["[`${match.index}-", (v) => `[\`${v}: \${match.index}-`] };
 
 // A site that can publish a version, go down or leave requests without an answer.
 const test = base.extend({
@@ -35,7 +35,7 @@ const test = base.extend({
 // Opens the site and returns the versions of the files that make the list.
 async function visit(page, { url }) {
   await page.goto(url);
-  const title = await page.getByRole("heading", { level: 1 }).textContent(), tool = await page.locator('a[href="#json"] strong').textContent();
+  const title = await page.getByRole("heading", { level: 1 }).textContent(), tool = await page.locator('main a[href="#json"] strong').first().textContent();
   return [title.replace("Pocketbench ", ""), tool.replace("JSON formatter ", "")];
 }
 const ready = (page) => page.evaluate(() => navigator.serviceWorker.ready.then(() => {}));
