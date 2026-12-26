@@ -4,6 +4,7 @@ import help from "../tools/help.js";
 import { $, button, canHover, el, favourites, iconButton, language, mac, name, setFavourite, setSize, size, t } from "./base.js";
 import { drop, kept } from "./bench.js";
 import { relatedTo } from "./finder.js";
+import { pasteButtons } from "./paste.js";
 import { chosen, generate, partsOf, remember, select, write } from "./run.js";
 
 function download(file, content) {
@@ -24,6 +25,7 @@ function marked(text, mark) {
 function fill(input, field, text) {
   input.value = text;
   input.source = field.exact ? text : undefined;
+  input.replaced?.();
 }
 
 function control(field, update) {
@@ -99,8 +101,8 @@ export function drawTool(id, { replaced, send, restore, changed }) {
     shown.push(now);
     // What someone does in a preview can change the result.
     const change = (text) => { now.value = pre.textContent = text; };
-    // The name of an image is no use to copy, but the image is.
-    now.copies = !blob || !blob.type.startsWith("image/") || (blob.type === "image/png" && !!window.ClipboardItem);
+    // The name of an image is no use to copy, but the image is. Nor is the list of what a PDF or a ZIP has inside.
+    now.copies = !blob || !/^(image\/|application\/(pdf|zip)$)/.test(blob.type) || (blob.type === "image/png" && !!window.ClipboardItem);
     if (blob && blob.type !== "image/png") now.blob = null;
     const buttons = [...(blob ? [] : [iconButton("send", `${t("send")}: ${text}`, () => send(now.value))]), ...(now.copies ? [button(t("copy"), () => copy(now), { ariaLabel: `${t("copy")}: ${text}` })] : [])];
     // A short result is quicker to copy.
@@ -121,16 +123,17 @@ export function drawTool(id, { replaced, send, restore, changed }) {
       setTimeout(tick, 1000 - (Date.now() % 1000), turn);
     } catch { if (turn === last) update(); }
   }
-  async function update(copying = false) {
+  // `pressed` says what someone pressed: "copy" to make a result and copy it, or "make" to only make it.
+  async function update(pressed) {
     const turn = ++last, values = read();
     // A field can depend on what the others say.
-    for (const f of tool.fields) if (f.when) inputs[f.id].parentNode.hidden = !f.when(values);
+    for (const f of tool.fields) if (f.when) inputs[f.id].closest(".field").hidden = !f.when(values);
     const asked = needed.filter((f) => !f.when || f.when(values));
     sample.hidden = !texts.some((f) => asked.includes(f));
     if (asked.length && asked.every((f) => !values[f.id])) { empty(el("p", { className: "hint", textContent: t(needed[0].type === "file" ? "waitingFile" : "waiting") })); say(""); return; }
     const slow = setTimeout(() => { if (turn === last) { empty(); say(t("working")); } }, 400);
     try {
-      const made = copying ? generate(id, values) : { result: tool.run(values, language()) };
+      const made = pressed === "copy" ? generate(id, values) : { result: tool.run(values, language()) };
       const parts = partsOf(await made.result);
       clearTimeout(slow);
       if (turn !== last) return;
@@ -145,6 +148,7 @@ export function drawTool(id, { replaced, send, restore, changed }) {
         // The name of what was copied, without its explanation.
         say(!done ? t("blocked") : parts.length > 1 ? `${t("fresh")}: ${parts[0].label[language()].split(":")[0]}` : t("fresh"), !done);
       }
+      if (pressed === "make") say(t("made"));
       if (tool.live?.(values)) setTimeout(tick, 1000 - (Date.now() % 1000), turn);
     } catch (e) {
       if (turn !== last) return;
@@ -166,17 +170,24 @@ export function drawTool(id, { replaced, send, restore, changed }) {
       fill(inputs[f.id], f, text); update();
     } catch (e) { say(typeof e === "string" ? e : e.message, true); }
   };
+  // A tool that failed has already said why.
+  const putting = (f, what) => pasteButtons(inputs[f.id], { label: f.label[language()], ...what, changed: () => { edited = true; return update(); }, say: (text, wrong) => { if (wrong || !status.textContent) say(text, wrong); } });
+  // A text that starts with a value, such as the flags of an expression, is quicker to type.
+  const line = (f) => {
+    const what = f.type === "text" ? !("value" in f) && {} : f.type === "file" && (!f.accept || f.accept.includes("image/")) && { text: false, image: true };
+    return [what ? el("div", { className: "line" }, inputs[f.id], ...putting(f, what)) : inputs[f.id]];
+  };
   const field = (f) => {
     inputs[f.id] = control(f.id in before ? { ...f, value: before[f.id] } : f, () => { edited = true; update(); });
     const label = el("label", { htmlFor: `field-${f.id}`, textContent: f.label[language()] });
-    if (f.type === "file" && canHover.matches) return el("div", { className: "field file" }, label, inputs[f.id], el("small", { textContent: t("drop") }));
-    if (f.type !== "textarea") return el("div", { className: `field ${f.type}` }, label, inputs[f.id]);
+    if (f.type === "file" && canHover.matches) return el("div", { className: "field file" }, label, ...line(f), el("small", { textContent: t("drop") }));
+    if (f.type !== "textarea") return el("div", { className: `field ${f.type}` }, label, ...line(f));
     const picker = el("input", { type: "file", hidden: true, onchange: () => { load(f, picker.files[0]); picker.value = ""; } });
     inputs[f.id].ondrop = (e) => { if (e.dataTransfer.files.length) { e.preventDefault(); load(f, e.dataTransfer.files[0]); } };
-    return el("div", { className: `field textarea${"example" in f && !/\((optional|opcional)\)/.test(f.label.en) ? "" : " small"}` }, el("div", { className: "strip" }, label, button(t("file"), () => picker.click(), { ariaLabel: `${t("file")}: ${f.label[language()]}` })), picker, inputs[f.id]);
+    return el("div", { className: `field textarea${"example" in f && !/\((optional|opcional)\)/.test(f.label.en) ? "" : " small"}` }, el("div", { className: "strip" }, label, ...putting(f), button(t("file"), () => picker.click(), { ariaLabel: `${t("file")}: ${f.label[language()]}` })), picker, inputs[f.id]);
   };
   const files = tool.fields.find((f) => f.type === "file");
-  const receive = files && ((list) => { inputs[files.id].files = list; edited = true; update(); });
+  const receive = files && ((list) => { inputs[files.id].files = list; inputs[files.id].replaced?.(); edited = true; update(); });
   const use = (values) => {
     for (const f of tool.fields) if (f.id in values) { if (f.type === "checkbox") inputs[f.id].checked = values[f.id]; else fill(inputs[f.id], f, values[f.id]); }
     update();
@@ -184,7 +195,8 @@ export function drawTool(id, { replaced, send, restore, changed }) {
   const example = () => use(Object.fromEntries(texts.map((f) => [f.id, f.example])));
   const sample = button(t("example"), example);
   // A text that someone typed has only one result, so a new one starts without it.
-  const renew = () => { for (const f of tool.fields) if (f.type === "text") inputs[f.id].value = ""; update(true); };
+  const renew = (pressed = "copy") => { for (const f of tool.fields) if (f.type === "text") fill(inputs[f.id], f, ""); update(pressed); };
+  const make = () => renew("make");
   const clear = () => { drop(id); restore(null); };
 
   // What the tool works on goes in the main panel, and what only changes how it works, in the options.
@@ -193,7 +205,7 @@ export function drawTool(id, { replaced, send, restore, changed }) {
   const shape = tool.layout || (main.some((f) => f.type === "textarea") ? "text" : "form");
   // Enter in a field does the same as "Generate and copy". Opening the tool or changing an option makes a new result without copying it.
   const actions = [
-    ...(tool.again ? [el("button", { type: "submit", className: "primary", textContent: t("again") })] : []),
+    ...(tool.again ? [el("button", { type: "submit", className: "primary", textContent: t("again") }), button(t("make"), make)] : []),
     ...(texts.length ? [sample] : []), ...(needed.length ? [button(t("clear"), clear)] : []),
   ];
   const form = el("form", { ariaLabel: t("input"), onsubmit: (e) => { e.preventDefault(); if (tool.again) renew(); } },
@@ -219,5 +231,5 @@ export function drawTool(id, { replaced, send, restore, changed }) {
   form.after(splitter(work, shape));
   drawAside(id, use);
   update();
-  return { read, receive, copy: () => { const first = shown.find((part) => part.copies); if (first) copy(first); }, again: tool.again && renew, clear: needed.length && clear, example: texts.length && example, first: main[0] ? inputs[main[0].id] : inputs[options[0]?.id] };
+  return { read, receive, copy: () => { const first = shown.find((part) => part.copies); if (first) copy(first); }, again: tool.again && (() => renew()), make: tool.again && make, clear: needed.length && clear, example: texts.length && example, first: main[0] ? inputs[main[0].id] : inputs[options[0]?.id] };
 }

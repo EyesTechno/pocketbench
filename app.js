@@ -20,7 +20,7 @@ function go(id, replaced = null) {
   if (id === current) { tool = null; route(); arrive(); } else location.hash = id;
 }
 const find = () => openFinder({ title: t("find"), pick: go, current, actions: [
-  ...(tool?.copy ? [[t("keyCopy"), tool.copy]] : []), ...(tool?.again ? [[t("again"), tool.again]] : []), ...(tool?.example ? [[t("example"), tool.example]] : []), ...(tool?.clear ? [[t("clear"), tool.clear]] : []),
+  ...(tool?.copy ? [[t("keyCopy"), tool.copy]] : []), ...(tool?.again ? [[t("again"), tool.again], [t("make"), tool.make]] : []), ...(tool?.example ? [[t("example"), tool.example]] : []), ...(tool?.clear ? [[t("clear"), tool.clear]] : []),
   [t("keySide"), toggle], [t("other"), () => change(language() === "en" ? "es" : "en")],
 ] });
 const send = (text) => openFinder({ title: t("sendTitle"), send: true, current, only: (id) => id !== current && !!target(id, text), pick: (id) => go(id, put(id, text)) });

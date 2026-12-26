@@ -4,6 +4,7 @@ import { $, button, el, favourites, language, name, t } from "./base.js";
 import { forFile, keep, kept, put, target } from "./bench.js";
 import { chosen, generate, partsOf, select } from "./run.js";
 import { guess } from "./guess.js";
+import { pasteButtons } from "./paste.js";
 import { byCategory, recentRows } from "./side.js";
 
 const OFTEN = ["json", "diff", "jwt", "uuid", "imageBase64", "base64", "timestamp", "regex", "imageConvert", "password", "people", "color"];
@@ -31,12 +32,16 @@ function quick(id) {
 }
 
 export function drawHome({ go }) {
-  const area = el("textarea", { id: "anything", rows: 3, spellcheck: false }), answer = el("div", { className: "guesses", role: "group", ariaLabel: t("pasted") });
+  const area = el("textarea", { id: "anything", rows: 3, spellcheck: false }), answer = el("div", { className: "guesses", role: "group", ariaLabel: t("pasted") }), status = el("p", { role: "status" });
   const offer = (found) => answer.replaceChildren(...(found.length ? [el("span", { textContent: t("pasted"), ariaHidden: "true" })] : []), ...found.map(([id, open]) => button(name(id), open)));
   area.oninput = () => {
     const found = guess(area.value).filter(([id]) => Object.hasOwn(tools, id) && target(id, area.value.trim()));
     offer(found.map(([id, options]) => [id, () => { const text = target(id, "\n") ? area.value : area.value.trim(); go(id, put(id, text, options)); }]));
   };
+  // Files dropped or pasted here.
+  const receive = (list) => { const files = [...list]; area.value = files.map((file) => file.name).join("\n"); area.replaced(); offer(forFile(files[0]).map(([id, field]) => [id, () => { keep(id, { ...kept(id), [field.id]: field.multiple ? files : files[0] }); go(id); }])); };
+  area.addEventListener("input", () => { status.textContent = ""; });
+  const putting = pasteButtons(area, { label: t("input"), image: true, files: receive, changed: () => area.oninput(), say: (text, wrong = false) => { status.textContent = text; status.classList.toggle("wrong", wrong); } });
   const links = (ids, ready) => el("ul", { className: "links" }, ...ids.map((id) => el("li", {}, el("a", { href: `#${id}` }, el("strong", { textContent: name(id) }), el("span", { textContent: tools[id].about[language()] })), ...(ready && tools[id].again ? [quick(id)] : []))));
   const group = (title, ids, className = "") => (ids.length ? [el("section", { className }, el("h2", { textContent: title }), links(ids, ids === starred))] : []);
   const starred = favourites();
@@ -44,10 +49,9 @@ export function drawHome({ go }) {
   $("view").className = "home";
   $("view").replaceChildren(
     el("header", {}, el("h1", { textContent: "Pocketbench" }), el("p", {}, el("strong", { textContent: `${Object.keys(tools).length} ${t("count")}. ` }), t("lead"))),
-    el("div", { className: "paste" }, el("label", { htmlFor: "anything", textContent: t("paste") }), area, answer),
+    el("div", { className: "paste" }, el("div", { className: "top" }, el("label", { htmlFor: "anything", textContent: t("paste") }), ...putting), area, status, answer),
     ...group(t("favourites"), starred), ...group(t("recent"), recentRows().filter((id) => id && !starred.includes(id)), "narrow"),
     ...group(t("often"), OFTEN.filter((id) => Object.hasOwn(tools, id) && !starred.includes(id))),
     el("section", { className: "all" }, el("h2", { textContent: t("all") }), el("div", { className: "groups" }, ...byCategory().map(([, title, ids]) => el("details", {}, el("summary", {}, title, el("span", { textContent: ids.length })), el("ul", {}, ...ids.map((id) => el("li", {}, el("a", { href: `#${id}`, textContent: name(id) })))))))));
-  // Files dropped or pasted here.
-  return (list) => { const files = [...list]; area.value = files.map((file) => file.name).join("\n"); offer(forFile(files[0]).map(([id, field]) => [id, () => { keep(id, { ...kept(id), [field.id]: field.multiple ? files : files[0] }); go(id); }])); };
+  return receive;
 }
