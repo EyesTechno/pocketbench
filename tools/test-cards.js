@@ -70,11 +70,11 @@ export default {
       options: {
         number: { en: "Only the number", es: "Solo el número" },
         csv: {
-          en: "CSV, with date and security code",
+          en: "CSV, with date and code",
           es: "CSV, con fecha y código",
         },
         json: {
-          en: "JSON, with date and security code",
+          en: "JSON, with date and code",
           es: "JSON, con fecha y código",
         },
       },

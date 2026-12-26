@@ -204,7 +204,7 @@ export default {
       label: { en: "Order of the pages", es: "Orden de las páginas" },
       options: {
         name: { en: "By name", es: "Por nombre" },
-        date: { en: "By date, the oldest first", es: "Por fecha, la más antigua primero" },
+        date: { en: "By date, the oldest first", es: "Por fecha, de antigua a nueva" },
         given: { en: "As they were chosen", es: "Como se eligieron" },
       },
     },

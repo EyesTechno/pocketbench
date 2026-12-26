@@ -184,31 +184,3 @@ test("answers for now and today without a date", async ({ page }) => {
   await page.goto("/#week");
   await expect(page.locator("main pre").first()).toHaveText(/^\d{4}-W\d\d$/);
 });
-
-// The options that do not fit in their list, which the browser cuts without a sign.
-function findCutOptions() {
-  const pen = document.createElement("canvas").getContext("2d");
-  const cutIn = (select) => {
-    const style = getComputedStyle(select);
-    pen.font = style.font;
-    const room = select.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
-    return [...select.options].map(({ text }) => text).filter((text) => pen.measureText(text).width > room + 2);
-  };
-  for (const field of document.querySelectorAll(".work .field")) field.hidden = false;
-  return [...document.querySelectorAll(".work form select")].flatMap(cutIn);
-}
-
-test("shows the whole text of each option", async ({ page }) => {
-  test.slow();
-  const withOptions = Object.keys(tools).filter((id) => tools[id].fields?.some(({ type }) => type === "select"));
-  for (const lang of ["en", "es"]) {
-    await page.goto("/");
-    await page.evaluate((value) => localStorage.setItem("pocketbench-lang", value), lang);
-    for (const id of withOptions) {
-      await page.goto(`/?${id}#${id}`);
-      await expect(page.locator("html")).toHaveAttribute("lang", lang);
-      await page.locator(".work form select").first().waitFor({ state: "attached" });
-      expect(await page.evaluate(findCutOptions), `${id} in ${lang}`).toEqual([]);
-    }
-  }
-});

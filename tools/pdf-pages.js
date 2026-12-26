@@ -180,7 +180,7 @@ export default {
       label: { en: "Order of the files", es: "Orden de los archivos" },
       options: {
         name: { en: "By name", es: "Por nombre" },
-        date: { en: "By date, the oldest first", es: "Por fecha, el más antiguo primero" },
+        date: { en: "By date, the oldest first", es: "Por fecha, de antiguo a nuevo" },
         given: { en: "As they were chosen", es: "Como se eligieron" },
       },
     },

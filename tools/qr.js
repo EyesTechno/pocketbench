@@ -180,7 +180,7 @@ export default {
       label: { en: "Damage it can take", es: "Daño que aguanta" },
       options: {
         medium: { en: "15%, the usual one", es: "15 %, lo normal" },
-        low: { en: "7%, for a smaller code", es: "7 %, para un código más pequeño" },
+        low: { en: "7%, for a smaller code", es: "7 %, para un código pequeño" },
         quartile: { en: "25%", es: "25 %" },
         high: {
           en: "30%, to print or add a logo",

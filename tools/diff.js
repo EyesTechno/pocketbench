@@ -164,7 +164,7 @@ export default {
       type: "select",
       label: { en: "Show", es: "Mostrar" },
       options: {
-        3: { en: "Changes and 3 lines around them", es: "Los cambios y 3 líneas alrededor" },
+        3: { en: "Changes, with 3 lines around", es: "Cambios y 3 líneas alrededor" },
         0: { en: "Only the changes", es: "Solo los cambios" },
         all: { en: "The whole text", es: "Todo el texto" },
       },
