@@ -22,7 +22,7 @@ const sentences = (count, start) => Array.from({ length: count }, (_, i) => sent
 export default {
   name: { en: "Lorem ipsum", es: "Lorem ipsum" },
   about: { en: "Filler text for a design, by paragraphs, sentences or words", es: "Texto de relleno para un diseño, por párrafos, frases o palabras" },
-  category: "text",
+  category: "generate",
   again: true,
   fields: [
     { id: "count", type: "number", label: { en: "How many", es: "Cuántos" }, value: "3", min: 1, max: 20000, step: 1 },

@@ -6,7 +6,7 @@ const FORMATS = { hex: { en: "Hexadecimal", es: "Hexadecimal" }, base64: { en: "
 export default {
   name: { en: "Random keys and secrets", es: "Claves y secretos aleatorios" },
   about: { en: "Random bytes for API keys and session secrets, like openssl rand", es: "Bytes aleatorios para claves de API y secretos de sesión, como openssl rand" },
-  category: "security",
+  category: "generate",
   again: true,
   fields: [
     { id: "size", type: "number", label: { en: "Bytes (32 is right for most uses)", es: "Bytes (32 sirve para casi todo)" }, value: "32", min: 1, max: 1024, step: 1 },

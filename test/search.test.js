@@ -5,7 +5,8 @@ import keywords from "../tools/keywords.js";
 import { search } from "../tools/search.js";
 
 test("finds tools by the words people use", () => {
-  const known = { epoch: "timestamp", guid: "uuid", sha256: "hash", "pretty print": "json", minify: "json", yml: "yaml", tsv: "csv", dotenv: "env", "2fa": "totp", ssl: "certificate", subnet: "cidr", palette: "scale", colour: "color", emoji: "unicode", "data uri": "dataUrl", megabytes: "byteUnits", crontab: "cron", dedupe: "lines", snowflake: "idDate", "query string": "url", a11y: "contrast", placeholder: "lorem", camelcase: "cases", "contraseña": "password", contrasena: "password" };
+  const known = { epoch: "timestamp", guid: "uuid", sha256: "hash", "pretty print": "json", minify: "json", yml: "yaml", tsv: "csv", dotenv: "env", "2fa": "totp", ssl: "certificate", subnet: "cidr", palette: "scale", colour: "color", emoji: "unicode", "data uri": "dataUrl", megabytes: "byteUnits", crontab: "cron", dedupe: "lines", snowflake: "idDate", "query string": "url", a11y: "contrast", placeholder: "lorem", camelcase: "cases", "contraseña": "password", contrasena: "password",
+    dni: "spanishId", nif: "spanishId", cif: "spanishId", "validar dni": "spanishIdCheck", "letra dni": "spanishIdCheck", nombres: "names", apellidos: "names", faker: "people", "personas falsas": "people", correos: "emails", "fake email": "emails", username: "emails", "teléfono": "phones", mobile: "phones", iban: "iban", "cuenta bancaria": "iban", "credit card": "testCards", tarjeta: "testCards", "código postal": "addresses", zip: "addresses", birthday: "randomDates", "fechas aleatorias": "randomDates", diceware: "passphrase", "frase de contraseña": "passphrase" };
   for (const [text, id] of Object.entries(known)) assert.ok(search(tools, text, "en").slice(0, 4).includes(id), `${text}: ${search(tools, text, "en")}`);
 });
 

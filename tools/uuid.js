@@ -12,7 +12,7 @@ function create(version, now) {
 export default {
   name: { en: "UUID generator", es: "Generar UUID" },
   about: { en: "Create random (v4) or time-ordered (v7) UUIDs", es: "Crea UUID aleatorios (v4) u ordenados por fecha (v7)" },
-  category: "security",
+  category: "generate",
   again: true,
   fields: [
     { id: "version", type: "select", label: { en: "Version", es: "Versión" }, options: { 4: { en: "4: random", es: "4: aleatorio" }, 7: { en: "7: starts with the date, sorts well in databases", es: "7: empieza por la fecha, se ordena bien en bases de datos" } } },

@@ -6,7 +6,7 @@ Small developer tools that run entirely in your browser.
 
 Nothing you type leaves the page. Its security policy blocks every network request a tool could make, so it is safe for tokens and private data. No accounts, no tracking. After the first visit it also works without a connection, and the browser can install it as an app.
 
-There are more than 70 tools: JSON, YAML, CSV and other formats, encoding, images and files, hashes, tokens and certificates, text, networks, CSS and color, dates and numbers. In English and Spanish.
+There are more than 80 tools: random values and test data, JSON, YAML, CSV and other formats, encoding, images and files, hashes, tokens and certificates, text, networks, CSS and color, dates and numbers. In English and Spanish.
 
 ## Use it from an MCP client
 
