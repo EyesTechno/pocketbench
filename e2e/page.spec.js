@@ -61,6 +61,14 @@ test("goes to the search with the keyboard", async ({ page }) => {
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("ArrowUp");
   await expect(page.locator("#found [aria-selected=true]")).toHaveText(await page.locator("#found [role=option]").last().textContent());
+  // Escape closes it even with a text, and so does going back.
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#finder")).toBeHidden();
+  await page.goto("/#json");
+  await page.keyboard.press("Control+k");
+  await page.goBack();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Base64");
+  await expect(page.locator("#finder")).toBeHidden();
 });
 
 test("downloads a result", async ({ page }) => {

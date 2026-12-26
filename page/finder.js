@@ -49,6 +49,8 @@ export function openFinder({ title, pick, only = () => true, actions = [], curre
     if (e.isComposing) return;
     const to = { ArrowDown: at + 1, ArrowUp: at - 1, PageDown: at + 8, PageUp: at - 8 }[e.key];
     if (to !== undefined && options.length) { e.preventDefault(); mark(Math.abs(to - at) === 1 ? (to + options.length) % options.length : Math.min(options.length - 1, Math.max(0, to))); }
+    // A search field uses the first Escape to clear its text.
+    else if (e.key === "Escape") { e.preventDefault(); dialog.close(); }
     else if (e.key === "Enter") { e.preventDefault(); options[at]?.click(); }
   };
   dialog.onclose = () => dialog.replaceChildren();
