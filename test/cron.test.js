@@ -33,6 +33,18 @@ test("joins both days with or, and with and when one starts with a star", () => 
   assert.deepEqual(runs("0 0 */2 * 1").slice(0, 2), ["2026-02-09 00:00", "2026-02-23 00:00"]);
 });
 
+test("marks the times that a clock change skips or repeats", () => {
+  const before = process.env.TZ, list = (text, at, lang = "en") => cron.run({ text, zone: "local" }, lang, at)[1].value.split("\n").slice(0, 5);
+  try {
+    process.env.TZ = "Europe/Madrid";
+    assert.deepEqual(list("30 2 * * *", Date.UTC(2026, 2, 27, 20)).slice(0, 3), ["2026-03-28 02:30", "2026-03-29 02:30  (skipped: the clock goes forward)", "2026-03-30 02:30"]);
+    assert.deepEqual(list("0 * * * *", Date.UTC(2026, 9, 24, 22, 30), "es"), ["2026-10-25 01:00", "2026-10-25 02:00  (dos veces: el reloj se atrasa)", "2026-10-25 03:00", "2026-10-25 04:00", "2026-10-25 05:00"]);
+    process.env.TZ = "America/New_York";
+    assert.deepEqual(list("30 1-3 * * *", Date.UTC(2026, 2, 8, 1)).slice(0, 3), ["2026-03-08 01:30", "2026-03-08 02:30  (skipped: the clock goes forward)", "2026-03-08 03:30"]);
+    assert.deepEqual(list("30 0-2 * * *", Date.UTC(2026, 10, 1, 3)).slice(0, 3), ["2026-11-01 00:30", "2026-11-01 01:30  (twice: the clock goes back)", "2026-11-01 02:30"]);
+  } finally { if (before === undefined) delete process.env.TZ; else process.env.TZ = before; }
+});
+
 test("rejects what is not a schedule", () => {
   for (const text of ["* * * *", "* * * * * *", "nonsense"]) assert.throws(() => run(text), /five fields/);
   for (const text of ["60 * * * *", "* 24 * * *", "* * 0 * *", "* * * 13 *", "* * * * 8", "5-1 * * * *", "*/0 * * * *", "1,,2 * * * *", "* * * mon *", "-1 * * * *"]) assert.throws(() => run(text), /not valid for the/);
