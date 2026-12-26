@@ -1,10 +1,10 @@
 // The start page: what to do with a text, the tools for every day and all the others by category.
 import * as tools from "../tools/index.js";
-import { $, button, el, favourites, language, name, recent, t } from "./base.js";
+import { $, button, el, favourites, language, name, t } from "./base.js";
 import { forFile, keep, kept, put, target } from "./bench.js";
 import { chosen, generate, partsOf, select } from "./run.js";
 import { guess } from "./guess.js";
-import { byCategory } from "./side.js";
+import { byCategory, recentRows } from "./side.js";
 
 const OFTEN = ["json", "diff", "jwt", "uuid", "imageBase64", "base64", "timestamp", "regex", "imageConvert", "password", "people", "color"];
 
@@ -45,7 +45,7 @@ export function drawHome({ go }) {
   $("view").replaceChildren(
     el("header", {}, el("h1", { textContent: "Pocketbench" }), el("p", {}, el("strong", { textContent: `${Object.keys(tools).length} ${t("count")}. ` }), t("lead"))),
     el("div", { className: "paste" }, el("label", { htmlFor: "anything", textContent: t("paste") }), area, answer),
-    ...group(t("favourites"), starred), ...group(t("recent"), recent().filter((id) => !starred.includes(id)).slice(0, 4), "narrow"),
+    ...group(t("favourites"), starred), ...group(t("recent"), recentRows().filter((id) => id && !starred.includes(id)), "narrow"),
     ...group(t("often"), OFTEN.filter((id) => Object.hasOwn(tools, id) && !starred.includes(id))),
     el("section", { className: "all" }, el("h2", { textContent: t("all") }), el("div", { className: "groups" }, ...byCategory().map(([, title, ids]) => el("details", {}, el("summary", {}, title, el("span", { textContent: ids.length })), el("ul", {}, ...ids.map((id) => el("li", {}, el("a", { href: `#${id}`, textContent: name(id) })))))))));
   // Files dropped or pasted here.

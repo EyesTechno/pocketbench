@@ -8,7 +8,7 @@ import { byCategory } from "./side.js";
 export const relatedTo = (id) => [...new Set(related.filter((group) => group.includes(id)).flat())].filter((other) => other !== id);
 
 // `pick` gets the id of a tool. `only` says which ones to offer. `actions` are [name, function].
-export function openFinder({ title, pick, only = () => true, actions = [], current, send = false, browse = false }) {
+export function openFinder({ title, pick, only = () => true, actions = [], current, send = false }) {
   const dialog = $("finder"), list = el("div", { id: "found", role: "listbox", ariaLabel: title });
   const input = el("input", { type: "search", placeholder: title, ariaLabel: title, autocomplete: "off", spellcheck: false, enterKeyHint: "go", role: "combobox", ariaExpanded: "true", ariaAutoComplete: "list" });
   const count = el("p", { className: "count", ariaLive: "polite" });
@@ -54,12 +54,11 @@ export function openFinder({ title, pick, only = () => true, actions = [], curre
     else if (e.key === "Enter") { e.preventDefault(); options[at]?.click(); }
   };
   dialog.onclose = () => dialog.replaceChildren();
-  dialog.ariaLabel = title;
+  dialog.ariaLabel = title; dialog.className = "";
   const close = iconButton("close", t("close"), () => dialog.close());
   dialog.replaceChildren(el("div", { className: "ask" }, input, close), count, list);
   dialog.onclick = (e) => { if (e.target === dialog) dialog.close(); };
   if (!dialog.open) dialog.showModal();
   draw();
-  // To browse on a phone, the keyboard would only hide half of the list.
-  (browse ? close : input).focus();
+  input.focus();
 }

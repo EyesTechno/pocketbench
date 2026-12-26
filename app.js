@@ -4,7 +4,7 @@ import { $, canHover, el, iconButton, button, language, setLanguage, t, visited 
 import { keep, put, target } from "./page/bench.js";
 import { openFinder } from "./page/finder.js";
 import { drawHome } from "./page/home.js";
-import { drawSide, toggleSide } from "./page/side.js";
+import { drawSide, openList, toggleSide } from "./page/side.js";
 import { drawTool } from "./page/tool.js";
 
 let current = null, tool = null; // The tool on screen and what can be done with it.
@@ -19,7 +19,7 @@ function go(id, replaced = null) {
   next = { replaced, write: canHover.matches };
   if (id === current) { tool = null; route(); arrive(); } else location.hash = id;
 }
-const find = (browse) => openFinder({ title: t("find"), pick: go, current, browse, actions: [
+const find = () => openFinder({ title: t("find"), pick: go, current, actions: [
   ...(tool?.copy ? [[t("keyCopy"), tool.copy]] : []), ...(tool?.again ? [[t("again"), tool.again]] : []), ...(tool?.example ? [[t("example"), tool.example]] : []), ...(tool?.clear ? [[t("clear"), tool.clear]] : []),
   [t("keySide"), toggle], [t("other"), () => change(language() === "en" ? "es" : "en")],
 ] });
@@ -41,7 +41,7 @@ function route() {
   side();
   $("lang").setAttribute("aria-label", t("language")); $("lang").value = language();
   $("skip").textContent = t("skip");
-  $("top").replaceChildren(el("a", { href: "#", ariaLabel: t("home") }, el("img", { src: "icon.svg", alt: "", width: 28, height: 28 }), "Pocketbench"), button(t("list"), () => find(true)), iconButton("find", t("find"), () => find()));
+  $("top").replaceChildren(el("a", { href: "#", ariaLabel: t("home") }, el("img", { src: "icon.svg", alt: "", width: 28, height: 28 }), "Pocketbench"), button(t("list"), () => openList(current)), iconButton("find", t("find"), () => find()));
 }
 // Screen readers announce the new page, and Tab continues from its top.
 function arrive() {
