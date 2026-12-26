@@ -63,6 +63,7 @@ export { default as numberBases } from "./number-bases.js";
 export { default as passphrase } from "./passphrase.js";
 export { default as password } from "./password.js";
 export { default as people } from "./people.js";
+export { default as percentages } from "./percentages.js";
 export { default as phones } from "./phones.js";
 export { default as photoData } from "./photo-data.js";
 export { default as pkce } from "./pkce.js";

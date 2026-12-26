@@ -77,6 +77,9 @@ export default {
   people:
     "fake mock dummy faker user person profile customer identity persona usuarios perfil clientes falsas " +
     "datos de prueba",
+  percentages:
+    "percent percentage calculator discount sale off increase decrease change tax vat iva tip margin rebaja descuento " +
+    "aumento subida bajada porcentaje calculadora calcular tanto por ciento regla de tres impuesto propina",
   phones: "fake mock dummy telephone mobile cell 555 teléfono móvil número falsos",
   photoData:
     "exif gps xmp iptc geolocation geotag image imagen imágenes picture pictures photos fotos location " +
