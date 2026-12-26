@@ -15,6 +15,10 @@ test("writes each format", () => {
   assert.throws(() => run(" \n", "json"), /at least one value/);
 });
 
+test("quotes what zsh would replace", () => {
+  assert.equal(run("=ls\na=b", "shell"), "'=ls' a=b");
+});
+
 test("a shell reads back the same arguments", () => {
   const items = ["plain", "two words", "it's", "$HOME", "`id`", "a\\b", "-n", "*", "ñ", "~"];
   for (const wrap of [false, true]) assert.equal(execFileSync("sh", ["-c", `printf '%s\\n' ${run(items.join("\n"), "shell", { wrap })}`], { encoding: "utf8" }), `${items.join("\n")}\n`);

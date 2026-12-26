@@ -4,7 +4,8 @@ const isNumber = (text) => /^-?(?:0|[1-9]\d*)(?:\.\d+)?$/.test(text);
 const FORMATS = {
   json: { open: "[", close: "]", text: (item) => JSON.stringify(item) },
   sql: { open: "(", close: ")", text: (item) => `'${item.replaceAll("'", "''")}'` },
-  shell: { gap: " ", text: (item) => (/^[\w@%+=:,./-]+$/.test(item) ? item : `'${item.replaceAll("'", "'\\''")}'`) },
+  // zsh replaces =name with the path of that program.
+  shell: { gap: " ", text: (item) => (/^[\w@%+:,./-][\w@%+=:,./-]*$/.test(item) ? item : `'${item.replaceAll("'", "'\\''")}'`) },
   regex: { open: "(?:", close: ")", gap: "|", text: (item) => item.replace(/[\\^$.*+?()[\]{}|/]/g, "\\$&") },
   plain: { text: (item) => item },
 };
