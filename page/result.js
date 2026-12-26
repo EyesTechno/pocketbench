@@ -1,7 +1,7 @@
 // The result of a tool: its texts, what it says about them and the buttons to copy, download or send each one.
 import { button, el, iconButton, showIf } from "./dom.js";
 import { language, t } from "./language.js";
-import { select, write } from "./run.js";
+import { messageOf, select, write } from "./run.js";
 
 const SHORT = 200; // Up to these characters, a text is quicker to copy than to download.
 const MOST_MARKED = 20000; // Lines.
@@ -29,12 +29,12 @@ function marked(text, mark) {
 }
 
 const isLong = (value) => value.length > SHORT || value.includes("\n");
-const isPng = (blob) => blob?.type === "image/png";
+const PNG = "image/png";
 
 // The name of an image is no use to copy, but the image is. Nor is the list of what a PDF or a ZIP has inside.
-function canCopy(blob) {
-  if (isPng(blob)) return !!window.ClipboardItem;
-  return !blob || !HAS_NO_TEXT.test(blob.type);
+function canCopy(type) {
+  if (type === PNG) return !!window.ClipboardItem;
+  return !type || !HAS_NO_TEXT.test(type);
 }
 
 // `send` gets a text that someone wants to take to another tool.
@@ -44,7 +44,7 @@ export function createResult(id, { send }) {
   const tray = el("div", { className: "buttons" });
   const out = el("div", { id: "result" });
   status.setAttribute("role", "status");
-  // What is on screen, as { value, pre, blob, canCopy }.
+  // What is on screen, as { value, pre, type, make, canCopy }. `make` gives the file, if there is one.
   let shown = [];
 
   function say(text, isWrong = false) {
@@ -60,13 +60,14 @@ export function createResult(id, { send }) {
     out.replaceChildren(...children);
   }
 
-  async function copy({ value, pre, blob }) {
+  async function copy({ value, pre, type, make }) {
     try {
-      if (isPng(blob)) await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
+      // Safari does not wait for the image before it asks to write.
+      if (type === PNG) await navigator.clipboard.write([new ClipboardItem({ [PNG]: make() })]);
       else await write(value);
       say(t("copied"));
     } catch {
-      if (isPng(blob)) return say(t("failed"), true);
+      if (type === PNG) return say(t("failed"), true);
       pre.textContent = value;
       select(pre);
       say(t("blocked"), true);
@@ -74,13 +75,19 @@ export function createResult(id, { send }) {
   }
 
   function buttonsFor(part, label, file) {
-    const { value, blob } = part;
+    const { value, make } = part;
     const labelled = (action) => `${t(action)}: ${label}`;
-    const save = () => download(file || `${id}.txt`, blob || part.value);
+    const save = async () => {
+      try {
+        download(file || `${id}.txt`, make ? await make() : part.value);
+      } catch (error) {
+        say(messageOf(error), true);
+      }
+    };
     return [
-      ...showIf(file || blob || isLong(value), iconButton("save", labelled("save"), save)),
+      ...showIf(file || make || isLong(value), iconButton("save", labelled("save"), save)),
       ...showIf(
-        !blob,
+        !make,
         iconButton("send", labelled("send"), () => send(part.value)),
       ),
       ...showIf(
@@ -90,11 +97,14 @@ export function createResult(id, { send }) {
     ];
   }
 
-  function draw({ label, value, show, blob, preview, mark, file }, isAlone) {
+  function draw(
+    { label, value, show, blob, type = blob?.type, make = blob && (() => blob), preview, mark, file },
+    isAlone,
+  ) {
     const text = label[language()];
     const content = mark ? marked(value, mark) : [show ?? value];
     const pre = el("pre", { tabIndex: 0, role: "group", ariaLabel: text }, ...content);
-    const part = { value, pre, blob, canCopy: canCopy(blob) };
+    const part = { value, pre, type, make, canCopy: canCopy(type) };
     shown.push(part);
     const buttons = buttonsFor(part, text, file);
     // What someone does in a preview can change the result.
@@ -108,7 +118,7 @@ export function createResult(id, { send }) {
       tray.replaceChildren(...buttons);
       return el("section", { className: "block" }, ...(preview ? [preview(change)] : []), pre);
     }
-    const fitsInRow = !preview && !mark && !blob && !isLong(value);
+    const fitsInRow = !preview && !mark && !make && !isLong(value);
     const header = el("header", {}, el("h3", { textContent: text }), el("div", { className: "buttons" }, ...buttons));
     const className = fitsInRow ? "row" : "block";
     return el("section", { className }, header, ...(preview ? [preview(change)] : []), pre);

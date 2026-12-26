@@ -806,6 +806,71 @@ footer {
     inset 0 0 0 1px #000;
   pointer-events: none;
 }
+.crop .stage {
+  max-width: 100%;
+  align-self: center;
+  user-select: none;
+}
+.crop canvas {
+  width: 100%;
+  max-height: none;
+}
+.stage button {
+  position: absolute;
+  min-height: 0;
+  padding: 0;
+  pointer-events: none;
+}
+.frame {
+  --corner: linear-gradient(#fff, #fff);
+  background:
+    var(--corner) 0 0,
+    var(--corner) 100% 0,
+    var(--corner) 0 100%,
+    var(--corner) 100% 100%;
+  background-size: 9px 9px;
+  background-repeat: no-repeat;
+  border: 1px solid #fff;
+  border-radius: 0;
+  outline: 1px solid #000;
+  box-shadow: 0 0 0 9999px rgb(0 0 0 / 0.55);
+}
+.corner {
+  width: 18px;
+  height: 18px;
+  translate: -100% -100%;
+  background: none;
+  border-color: transparent;
+}
+.stage button:focus-visible {
+  outline: 3px solid var(--mark);
+  outline-offset: -1px;
+}
+.crop {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 10px 12px;
+}
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 6px;
+}
+.controls select {
+  width: 130px;
+}
+.crop label {
+  display: grid;
+  gap: 4px;
+  font-weight: 500;
+}
+.numbers {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 110px));
+  gap: 8px;
+}
 .palette {
   display: flex;
   height: 72px;

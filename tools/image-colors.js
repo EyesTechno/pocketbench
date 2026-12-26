@@ -1,7 +1,7 @@
 import { toHex, toHsl, toRgb } from "./css-color.js";
 import { element } from "./element.js";
 import { fail } from "./fail.js";
-import { openImage } from "./image.js";
+import { openImage, shrink } from "./image.js";
 import { makePalette } from "./palette.js";
 
 const LARGEST = 2000;
@@ -91,12 +91,6 @@ function swatches(colors) {
     return box;
   });
   return element("div", { className: "palette", ariaHidden: "true" }, ...boxes);
-}
-
-// The size of an image after making it fit in a square.
-function shrink({ width, height }, most) {
-  const scale = Math.min(1, most / Math.max(width, height));
-  return [Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale))];
 }
 
 const isLike = (a, b) => [0, 1, 2].every((part) => Math.abs(a[part] - b[part]) < ALIKE);

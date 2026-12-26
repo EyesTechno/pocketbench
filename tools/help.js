@@ -190,6 +190,16 @@ export default {
         "servidor MCP: github.com/EyesTechno/unbinary.",
     },
   },
+  crop: {
+    text: {
+      en:
+        "Drag from the middle to mark a part, and then move it or its edges. A PNG loses no quality. The new file " +
+        "does not have the location or the other hidden data of a photo.",
+      es:
+        "Arrastra desde el centro para marcar una parte, y luego muévela o cambia sus bordes. Un PNG no pierde " +
+        "calidad. El archivo nuevo no lleva la ubicación ni los otros datos ocultos de una foto.",
+    },
+  },
   contrast: {
     text: {
       en: "WCAG asks for 4.5 in normal text and 3 in large text, icons and the edges of controls.",

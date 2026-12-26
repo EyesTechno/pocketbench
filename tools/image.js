@@ -60,8 +60,14 @@ function readSvg(text, name) {
   return { width, height, at };
 }
 
+// The size of an image after making it fit in a square.
+export function shrink({ width, height }, most) {
+  const scale = Math.min(1, most / Math.max(width, height));
+  return [Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale))];
+}
+
 // An empty canvas and what draws on it.
-function createCanvas(width, height) {
+export function createCanvas(width, height) {
   const canvas = element("canvas", { width, height });
   const context = canvas.getContext("2d");
   if (!context) {
@@ -88,7 +94,8 @@ function halve(image, size, width, height) {
   return from;
 }
 
-// { width, height, type, draw(width, height, background) }. The camera turns are already applied.
+// { width, height, type, vector, paint, draw }. The camera turns are already applied. `paint` puts all the image with a
+// size in a canvas that exists, and `draw` makes a new one.
 export async function openImage(file) {
   if (file.size > LIMIT) {
     throw fail(
@@ -106,15 +113,18 @@ export async function openImage(file) {
       `${file.name} tiene demasiados píxeles: el límite son 100 millones.`,
     );
   }
+  const paint = async (context, width, height) => {
+    context.imageSmoothingQuality = "high";
+    const from = svg ? await load(svg.at(width, height), file.name) : halve(image, size, width, height);
+    context.drawImage(from, 0, 0, width, height);
+  };
   const draw = async (width, height, background) => {
     const { canvas, context } = createCanvas(width, height);
     if (background) {
       context.fillStyle = background;
       context.fillRect(0, 0, width, height);
     }
-    context.imageSmoothingQuality = "high";
-    const from = svg ? await load(svg.at(width, height), file.name) : halve(image, size, width, height);
-    context.drawImage(from, 0, 0, width, height);
+    await paint(context, width, height);
     return canvas;
   };
   return {
@@ -122,8 +132,20 @@ export async function openImage(file) {
     height: Math.max(1, Math.round(size.height)),
     type,
     vector: !!svg,
+    paint,
     draw,
   };
+}
+
+// The format that each kind of image keeps. The others become PNG, and photos that few browsers can write become JPEG.
+const SAME = { "image/jpeg": "jpeg", "image/webp": "webp", "image/heic": "jpeg", "image/avif": "jpeg" };
+export const keptFormat = (type) => SAME[type] || "png";
+
+// A browser that cannot write a format gives a PNG without a warning.
+export async function canWrite(type) {
+  const canvas = element("canvas", { width: 1, height: 1 });
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, type));
+  return blob?.type === type;
 }
 
 export async function toFile(canvas, type, quality) {
@@ -139,7 +161,6 @@ export async function toFile(canvas, type, quality) {
       "Este navegador no ha podido guardar la imagen. Prueba con un tamaño menor.",
     );
   }
-  // A browser that cannot write a format gives a PNG without a warning.
   if (blob.type !== type) {
     throw fail(
       "This browser cannot write WebP: Safari does not. Choose another format, or use Chrome, Edge or Firefox.",

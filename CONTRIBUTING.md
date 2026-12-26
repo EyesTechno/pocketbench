@@ -61,6 +61,7 @@ A result is a text or a list of parts with `label` and `value`. A part can also 
 
 - `show`: a shorter text to show in place of a very long `value`. Copy and Download still take it all.
 - `blob`: a file to download in place of the text. If it is a PNG image, Copy copies the image.
+- `make` and `type`: in place of `blob`, a function that returns the file, or its promise, when someone asks for it, and the type that it will have.
 - `preview`: a function that returns an element to show above the text. It gets a function to change the text, for previews where people choose something.
 - `mark`: a function that gets each line and its number, and returns `ins` or `del` to color it.
 

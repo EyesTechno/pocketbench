@@ -120,6 +120,10 @@ test("finds the tools for images and files by what people want to do", () => {
     "remove location from photo": "photoData",
     "borrar metadatos": "photoData",
     "data uri": "dataUrl",
+    "crop image": "crop",
+    "recortar imagen": "crop",
+    "rotate image": "crop",
+    "girar foto": "crop",
   };
   for (const [text, id] of Object.entries(known)) {
     assert.ok(search(tools, text, "es").slice(0, 3).includes(id), `${text}: ${search(tools, text, "es")}`);
