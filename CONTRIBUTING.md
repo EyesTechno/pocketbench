@@ -53,7 +53,7 @@ A tool can also have:
 - `page`: the address of another page of this site, in each language, to show in place of the fields. It needs a connection.
 - `live`: a function that gets the values and says whether to run again each second.
 
-Fields use the types of HTML inputs, plus `textarea` and `select`. One of type `file` gives the file itself, or null, and also takes what is dropped or pasted on the page. `accept` and `multiple` work as in HTML. With `multiple` it gives a list.
+Fields use the types of HTML inputs, plus `textarea` and `select`. One of type `file` gives the file itself, or null, and also takes what is dropped or pasted on the page. `accept` and `multiple` work as in HTML. With `multiple` it gives a list. A field for a number that people write in their own way, such as `1.234,5`, is a `text` with `inputMode: "decimal"`, so that a phone shows its number keys.
 
 A field can have `when`: a function that gets the values and says whether to show it.
 

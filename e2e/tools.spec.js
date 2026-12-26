@@ -92,6 +92,17 @@ test("names the download after the format chosen", async ({ page }) => {
   }
 });
 
+test("answers with percentages while the numbers are typed", async ({ page }) => {
+  await page.goto("/#percentages");
+  const first = page.getByLabel("Percentage, or first number");
+  await expect(first).toHaveAttribute("inputmode", "decimal");
+  await first.fill("12,5");
+  await expect(page.getByRole("status")).toBeEmpty();
+  await page.getByLabel("Amount, or second number").fill("1.234,56 €");
+  await expect(page.getByRole("group", { name: "12,5% of 1234,56" })).toHaveText("154,32");
+  await expect(page.getByRole("group", { name: "What percentage" })).toHaveText("≈ 1,01%");
+});
+
 test("colors the added and removed lines of a diff", async ({ page }) => {
   await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/#diff");

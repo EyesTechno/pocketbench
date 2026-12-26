@@ -55,6 +55,10 @@ test("finds tools by the words people use", () => {
     "fechas aleatorias": "randomDates",
     diceware: "passphrase",
     "frase de contraseña": "passphrase",
+    percent: "percentages",
+    discount: "percentages",
+    porcentaje: "percentages",
+    iva: "percentages",
   };
   for (const [text, id] of Object.entries(known)) {
     assert.ok(search(tools, text, "en").slice(0, 4).includes(id), `${text}: ${search(tools, text, "en")}`);

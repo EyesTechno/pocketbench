@@ -28,6 +28,7 @@ export default [
   ["byteUnits", "transfer"],
   ["color", "imageColors", "contrast", "scale"],
   ["favicon", "imageConvert", "svg"],
+  ["percentages", "ratio"],
   ["clamp", "rem", "ratio"],
   ["timestamp", "timezones", "duration"],
   ["dates", "week", "duration"],

@@ -138,6 +138,21 @@ export default {
     examples: ["1700000000000", "2024-02-29T12:00:00+02:00"].map((text) => ({ name: same(text), values: { text } })),
   },
   cidr: { examples: ["192.168.0.0/16", "10.20.30.40/29"].map((text) => ({ name: same(text), values: { text } })) },
+  percentages: {
+    text: {
+      en:
+        "Decimals can have a point or a comma. From 4% to 5% there is one percentage point, but it is a rise of " +
+        "25%. After a 20% discount, adding 20% does not bring the price back.",
+      es:
+        "Los decimales pueden llevar coma o punto. Del 4 % al 5 % hay un punto porcentual, pero es una subida del " +
+        "25 %. Tras rebajar un 20 %, sumar un 20 % no devuelve el precio.",
+    },
+    examples: [
+      [{ en: "20% off 49.90", es: "49,90 con un 20 % menos" }, "20", "49.90"],
+      [{ en: "A rise from 60 to 75", es: "Una subida de 60 a 75" }, "60", "75"],
+      [{ en: "121 with 21% VAT included", es: "121 con un 21 % de IVA incluido" }, "21", "121"],
+    ].map(([name, x, y]) => ({ name, values: { x, y } })),
+  },
   semver: {
     examples: [
       ["^1.2.0", "1.2.0\n1.9.3\n2.0.0"],

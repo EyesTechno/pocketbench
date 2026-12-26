@@ -4,7 +4,7 @@ import { language, t } from "./language.js";
 import { pasteButtons } from "./paste.js";
 
 const LARGEST = 2e7; // Bytes of a file that goes in a text field.
-const FROM_HTML = ["min", "max", "step", "accept", "multiple"];
+const FROM_HTML = ["min", "max", "step", "accept", "multiple", "inputMode"];
 const IS_OPTIONAL = /\((optional|opcional)\)/;
 
 // A text field turns the line breaks of Windows (CRLF) into LF. Where each byte counts, the text of a file is kept as
