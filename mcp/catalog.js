@@ -12,6 +12,7 @@ export const LEFT_OUT = {
   imagesPdf: "it needs files, and a browser to open them",
   lorem: "a client writes filler text on its own",
   photoData: "it needs a file, and this server reads none",
+  qrRead: "it needs a file, and a browser to open it",
   svg: "it needs a browser to check the image and show it",
 };
 export const tools = Object.fromEntries(Object.entries(all).filter(([id]) => !Object.hasOwn(LEFT_OUT, id)));
@@ -34,7 +35,7 @@ export function inputs(id) {
   return tools[id].fields.map((field) => {
     const label = field.exact ? `${field.label.en.replace(/ \(.*\)$/, "")}, used exactly as it comes` : field.label.en;
     const options = field.type === "select" && !open(field) ? Object.keys(field.options) : undefined;
-    const required = !!ASK[id]?.includes(field.id) || ("example" in field && !optional(id, field, label));
+    const required = !!ASK[id]?.includes(field.id) || ("example" in field && !field.when && !optional(id, field, label));
     const byDefault = field.value ?? (field.type === "checkbox" ? false : options ? options[0] : "");
     return {
       name: field.id, required, options, field,

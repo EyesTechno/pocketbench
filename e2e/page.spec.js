@@ -498,6 +498,9 @@ test("opens the first result with Enter", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1 })).toContainText("UUID");
 });
 
+// A QR code, because one of the tools looks for it.
+const [{ blob: code }] = await tools.qr.run({ type: "text", text: "Hello", level: "medium" });
+
 for (const [id, tool] of Object.entries(tools)) test(`${id} works and fits the screen`, async ({ page }) => {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
@@ -505,7 +508,7 @@ for (const [id, tool] of Object.entries(tools)) test(`${id} works and fits the s
   await page.goto(`/#${id}`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(tool.name.en);
   if (tool.fields.some((f) => "example" in f)) await page.getByRole("button", { name: "Use an example" }).click();
-  for (const f of tool.fields) if (f.type === "file") await page.locator(`#field-${f.id}`).setInputFiles({ name: "a.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64") });
+  for (const f of tool.fields) if (f.type === "file") await page.locator(`#field-${f.id}`).setInputFiles({ name: "a.png", mimeType: "image/png", buffer: Buffer.from(await code.arrayBuffer()) });
   await expect(page.locator("pre").first()).not.toBeEmpty();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);

@@ -165,6 +165,7 @@ footer { display: flex; align-items: center; justify-content: space-between; gap
 .stage i { position: absolute; width: 18px; height: 18px; margin: -9px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 2px #000, inset 0 0 0 1px #000; pointer-events: none; }
 .palette { display: flex; height: 72px; margin: 10px 12px; border: 1px solid var(--line); overflow: hidden; }
 .palette span { flex: 1; }
+.qr { width: 260px; max-height: none; padding: 0; }
 
 /* The search */
 dialog { width: min(640px, 100vw); max-width: none; max-height: min(620px, 84vh); margin: 9vh auto 0; padding: 0; color: var(--ink); background: var(--panel); border: 1px solid var(--edge); border-radius: 4px; overflow: hidden; }
