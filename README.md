@@ -48,7 +48,7 @@ A tool can also have:
 
 - `category`: one of those in `tools/categories.js`.
 - `file`: the name of the file when the result is downloaded, or a function that gets the values and returns it.
-- `again: true`: a button to run it once more, for random results.
+- `again: true`: for random results. A button makes a new one and copies its first part, also from the list if the tool is a favourite, and the page remembers the options.
 - `live`: a function that gets the values and says whether to run again each second.
 
 Fields use the types of HTML inputs, plus `textarea` and `select`. One of type `file` gives the file itself, or null.
