@@ -99,7 +99,7 @@ export default {
     const headers = [], form = [], notes = [], es = lang === "es";
     let body = null, url, method, user, bearer, get = false, head = false, seconds = 0;
     const has = (name) => headers.some(([k]) => k.toLowerCase() === name.toLowerCase());
-    const later = new Map(), cookies = [];
+    const later = new Map(), removed = new Set(), cookies = [];
     // curl puts & between the pieces, except before those of --json.
     const add = (piece, gap = "&") => { body = (body ? body + gap : "") + piece; };
     const noFile = () => fail("fetch cannot read a file by its name. Put its contents in the command.", "fetch no puede leer un archivo por su nombre. Pon su contenido en la orden.");
@@ -110,7 +110,7 @@ export default {
         const m = /^([^:;]+)(?::\s*([^]*)|;)$/.exec(v);
         if (!m) throw fail(`"${v}" is not a header such as Name: value.`, `«${v}» no es una cabecera del tipo Nombre: valor.`);
         // "Name:" removes the header in curl; "Name;" sends it empty.
-        if (m[2] !== "") headers.push([m[1].trim(), (m[2] ?? "").trim()]);
+        if (m[2] === "") removed.add(m[1].trim().toLowerCase()); else headers.push([m[1].trim(), (m[2] ?? "").trim()]);
       } else if (name === "data-raw") add(v);
       else if (["data", "data-binary", "data-ascii", "json"].includes(name)) {
         if (v.startsWith("@")) throw noFile();
@@ -155,12 +155,15 @@ export default {
     if (bearer !== undefined) later.set("Authorization", `Bearer ${bearer}`);
     else if (user !== undefined) later.set("Authorization", `Basic ${utf8(user.includes(":") ? user : `${user}:`)}`);
     // Values written by hand in -H win over the ones other options add.
-    for (const [k, v] of later) if (!has(k)) headers.push([k, v]);
+    for (const [k, v] of later) if (!has(k) && !removed.has(k.toLowerCase())) headers.push([k, v]);
     if (get && body !== null) {
       const hash = url.indexOf("#"), base = hash < 0 ? url : url.slice(0, hash);
       url = base + (base.includes("?") ? "&" : "?") + body + (hash < 0 ? "" : url.slice(hash)); body = null;
     }
-    if (body !== null && !has("Content-Type")) headers.push(["Content-Type", "application/x-www-form-urlencoded"]);
+    // For a text, fetch adds a Content-Type of its own; for bytes, none.
+    const untyped = body !== null && !has("Content-Type") && removed.has("content-type");
+    if (untyped) notes.push(es ? "El cuerpo va en bytes para que fetch no añada un Content-Type." : "The body goes as bytes so that fetch does not add a Content-Type.");
+    if (body !== null && !has("Content-Type") && !untyped) headers.push(["Content-Type", "application/x-www-form-urlencoded"]);
     method = method || (head ? "HEAD" : body !== null || form.length ? "POST" : "GET");
     if (/^(get|head)$/i.test(method) && (body !== null || form.length)) throw fail(`fetch cannot send data with ${method}.`, `fetch no puede enviar datos con ${method}.`);
     if (headers.some(([k]) => /^(cookie|referer|host|origin|content-length|accept-encoding|connection)$/i.test(k))) notes.push(es ? "El navegador ignora algunas de estas cabeceras. Funcionan en Node.js y similares." : "Browsers ignore some of these headers. They work in Node.js and similar.");
@@ -171,10 +174,10 @@ export default {
     if (headers.length) lines.push(twice ? "  headers: [" : "  headers: {", ...headers.map(([k, v]) => (twice ? `    [${q(k)}, ${q(v)}],` : `    ${q(k)}: ${q(v)},`)), twice ? "  ]," : "  },");
     let json;
     if (body !== null) {
-      const type = headers.find(([k]) => k.toLowerCase() === "content-type")[1];
+      const type = headers.find(([k]) => k.toLowerCase() === "content-type")?.[1];
       // Only when nothing changes: big numbers and repeated keys would.
       try { const value = JSON.parse(body); if (/json/i.test(type) && typeof value === "object" && JSON.stringify(value) === body.replace(/("(?:\\[^]|[^"\\])*")|\s+/g, "$1")) json = JSON.stringify(value, null, 2).replace(/\n/g, "\n  "); } catch { /* sent as text */ }
-      lines.push(json ? `  body: JSON.stringify(${json}),` : `  body: ${q(body)},`);
+      lines.push(json ? `  body: JSON.stringify(${json}),` : untyped ? `  body: new TextEncoder().encode(${q(body)}),` : `  body: ${q(body)},`);
     }
     if (form.length) lines.push("  body: form,");
     if (seconds) lines.push(`  signal: AbortSignal.timeout(${Math.round(seconds * 1000)}),`);
