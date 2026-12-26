@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { test, expect } from "@playwright/test";
 import { AxeBuilder } from "@axe-core/playwright";
@@ -81,6 +82,26 @@ test("keeps the invisible mark at the start of a file where each byte counts", a
   await page.goto("/#json");
   await open("\ufeff[1]");
   await expect(page.locator("pre")).toHaveText("[\n  1\n]");
+});
+
+test("uses the real line breaks of a file where each byte counts", async ({ page }) => {
+  const out = page.locator("pre").first(), text = page.locator("#field-text");
+  for (const [id, real, typed] of [
+    ["base64", "YQ0KYg==", "YQpi"], ["hex", "61 0d 0a 62", "61 0a 62"], ["checksum", createHash("md5").update("a\r\nb").digest("hex"), createHash("md5").update("a\nb").digest("hex")],
+    ["hash", createHash("sha256").update("a\r\nb").digest("hex"), createHash("sha256").update("a\nb").digest("hex")],
+  ]) {
+    await page.goto(`/#${id}`);
+    await page.locator("input[type=file]").setInputFiles({ name: "a.txt", mimeType: "text/plain", buffer: Buffer.from("a\r\nb") });
+    await expect(out).toHaveText(real);
+    await page.locator("#lang").selectOption("es");
+    await expect(page.locator("html")).toHaveAttribute("lang", "es");
+    await expect(out).toHaveText(real);
+    await text.fill("x");
+    await expect(out).not.toHaveText(real);
+    await text.fill("a\nb");
+    await expect(out).toHaveText(typed);
+    await page.locator("#lang").selectOption("en");
+  }
 });
 
 test("moves the focus to the new page", async ({ page }) => {

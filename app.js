@@ -52,6 +52,12 @@ function marked(text, mark) {
   return parts.map(({ tag, text: s }) => (tag ? el(tag, { textContent: s }) : s));
 }
 
+// A text field turns the line breaks of Windows (CRLF) into LF. Where each byte counts, the text of a file is kept as it was until someone edits it.
+function fill(input, field, text) {
+  input.value = text;
+  input.source = field.exact ? text : undefined;
+}
+
 function control(field, update) {
   const input = el(field.type === "textarea" ? "textarea" : field.type === "select" ? "select" : "input", { id: `field-${field.id}` });
   if (field.type === "textarea") { input.rows = 7; input.spellcheck = false; }
@@ -59,9 +65,9 @@ function control(field, update) {
   else { input.type = field.type; input.autocomplete = "off"; for (const k of ["min", "max", "step"]) if (k in field) input[k] = field[k]; }
   if (field.type === "checkbox") input.checked = !!field.value;
   else if (field.type === "file") { if (field.value) { const list = new DataTransfer(); list.items.add(field.value); input.files = list.files; } }
-  else if (field.value !== undefined) input.value = field.value;
+  else if (field.value !== undefined) fill(input, field, field.value);
   input.setAttribute("aria-describedby", "status");
-  input.oninput = update;
+  input.oninput = () => { input.source = undefined; update(); };
   return input;
 }
 
@@ -70,7 +76,7 @@ function open(id, kept = {}) {
   const t = TEXT[lang], out = el("div", { id: "result" }), status = el("p", { id: "status" });
   status.setAttribute("role", "status");
   const inputs = {};
-  const read = () => Object.fromEntries(tool.fields.map((f) => [f.id, f.type === "checkbox" ? inputs[f.id].checked : f.type === "file" ? inputs[f.id].files[0] || null : inputs[f.id].value]));
+  const read = () => Object.fromEntries(tool.fields.map((f) => [f.id, f.type === "checkbox" ? inputs[f.id].checked : f.type === "file" ? inputs[f.id].files[0] || null : inputs[f.id].source ?? inputs[f.id].value]));
   const texts = tool.fields.filter((f) => "example" in f);
   // With none of these there is nothing to work on yet.
   const needed = tool.fields.filter((f) => f.type === "file" || "example" in f);
@@ -129,14 +135,14 @@ function open(id, kept = {}) {
         let text;
         try { text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: !!f.exact }).decode(bytes); } catch { throw t.binary; }
         if (text.includes("\0")) throw t.binary;
-        inputs[f.id].value = text; update();
+        fill(inputs[f.id], f, text); update();
       } catch (e) { status.textContent = typeof e === "string" ? e : e.message; }
     };
     const picker = el("input", { type: "file", hidden: true, onchange: () => { load(picker.files[0]); picker.value = ""; } });
     inputs[f.id].ondrop = (e) => { if (e.dataTransfer.files.length) { e.preventDefault(); load(e.dataTransfer.files[0]); } };
     return el("p", { className: f.type }, el("span", {}, label, el("button", { type: "button", textContent: t.file, ariaLabel: `${t.file}: ${f.label[lang]}`, onclick: () => picker.click() })), picker, inputs[f.id]);
   }));
-  if (texts.length) form.append(el("button", { type: "button", textContent: t.example, onclick: () => { for (const f of texts) inputs[f.id].value = f.example; update(); } }));
+  if (texts.length) form.append(el("button", { type: "button", textContent: t.example, onclick: () => { for (const f of texts) fill(inputs[f.id], f, f.example); update(); } }));
   const star = el("button", { type: "button", className: "star", textContent: t.favourite, ariaPressed: String(favourites.includes(id)) });
   star.onclick = () => {
     // Read again, in case another tab has changed them. With blocked storage they last until the page closes.
