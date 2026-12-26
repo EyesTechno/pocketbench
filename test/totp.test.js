@@ -28,5 +28,5 @@ test("reads otpauth addresses, spaces and dates", async () => {
 });
 
 test("explains mistakes", async () => {
-  for (const [values, message] of [[{ text: "0189" }, /Base32/], [{ text: " " }, /secret/], [{ text: "otpauth://hotp/a?secret=AAAA" }, /time/], [{ text: "otpauth://totp/a" }, /secret/], [{ text: "otpauth://totp/a?secret=AAAA&digits=99" }, /digits/], [{ text: "otpauth://totp/a?secret=AAAA&algorithm=MD5" }, /hash/], [{ text: "AAAA", period: "0" }, /lasts/], [{ text: "AAAA", time: "soon" }, /moment/]]) await assert.rejects(run(values), message);
+  for (const [values, message] of [[{ text: "0189" }, /Base32/], [{ text: " " }, /secret/], [{ text: "otpauth://hotp/a?secret=AAAA" }, /time/], [{ text: "otpauth://totp/a" }, /secret/], [{ text: "otpauth://totp/a?secret=AAAA&digits=99" }, /digits/], [{ text: "otpauth://totp/a?secret=AAAA&algorithm=MD5" }, /hash/], [{ text: "AAAA", period: "0" }, /lasts/], [{ text: "AAAA", time: "soon" }, /moment/], [{ text: "AAAA", time: "2026-02-30" }, /moment/], [{ text: "AAAA", time: "1/2" }, /moment/]]) await assert.rejects(run(values), message);
 });
