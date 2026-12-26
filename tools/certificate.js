@@ -92,7 +92,10 @@ const TEXT = {
 
 async function fingerprint(bytes, hash) { return colons(new Uint8Array(await crypto.subtle.digest(hash, bytes))); }
 
-async function describe(bytes, request, lang) {
+async function describe(bytes, type, lang) {
+  const request = type.includes("REQUEST");
+  // OpenSSL adds its own trust settings after a TRUSTED CERTIFICATE. They are not part of it.
+  if (type.startsWith("TRUSTED")) bytes = bytes.subarray(0, read(bytes).end);
   const t = TEXT[lang], at = lang === "es" ? 1 : 0, whole = read(bytes);
   if (whole.end !== bytes.length) throw broken();
   const [body, signature] = children(whole), parts = children(body), results = [];
@@ -149,7 +152,7 @@ export default {
       let bytes;
       try { bytes = fromBase64(body); } catch { throw broken(); }
       // A missing piece shows up as undefined deep inside, which means the same: it is damaged.
-      try { read.push(await describe(bytes, type.includes("REQUEST"), lang)); } catch (e) { throw e.text ? e : broken(); }
+      try { read.push(await describe(bytes, type, lang)); } catch (e) { throw e.text ? e : broken(); }
     }
     const note = { en: "Keep in mind", es: "Ten en cuenta" };
     if (read.length === 1) return [...read[0].results, { label: note, value: t.note }];
