@@ -23,6 +23,7 @@ export default {
   dataUrl: "uri base64 decode decoder decodificar png jpg jpeg gif svg pdf picture photo foto convert convertir",
   dates: "date difference calculator diferencia calculadora",
   diff: "difference changes patch compare diferencias",
+  documents: "unbinary docx xlsx pptx odt ods doc xls rtf epub sqlite database base de datos diff difference changes versions contract contrato versiones diferencias cambios",
   duration: "interval seconds hours segundos",
   emails: "fake mock dummy mail e-mail email address user login nickname correos electrónicos correo electrónico falsos nombres de usuario",
   entities: "escape unescape encode decode html ampersand",

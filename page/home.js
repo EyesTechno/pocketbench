@@ -1,6 +1,6 @@
 // The start page: what to do with a text, the tools for every day and all the others by category.
 import * as tools from "../tools/index.js";
-import { $, button, el, favourites, language, name, t } from "./base.js";
+import { $, button, el, favourites, language, name, paint, t } from "./base.js";
 import { forFile, keep, kept, put, target } from "./bench.js";
 import { chosen, generate, partsOf, select } from "./run.js";
 import { guess } from "./guess.js";
@@ -47,7 +47,7 @@ export function drawHome({ go }) {
   const starred = favourites();
   document.title = "Pocketbench";
   $("view").className = "home";
-  $("view").replaceChildren(
+  paint(
     el("header", {}, el("h1", { textContent: "Pocketbench" }), el("p", {}, el("strong", { textContent: `${Object.keys(tools).length} ${t("count")}. ` }), t("lead"))),
     el("div", { className: "paste" }, el("div", { className: "top" }, el("label", { htmlFor: "anything", textContent: t("paste") }), ...putting), area, status, answer),
     ...group(t("favourites"), starred), ...group(t("recent"), recentRows().filter((id) => id && !starred.includes(id)), "narrow"),

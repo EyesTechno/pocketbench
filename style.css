@@ -187,6 +187,12 @@ footer { display: flex; align-items: center; justify-content: space-between; gap
 .document table { border-collapse: collapse; } .document :is(th, td) { padding: 6px 12px; border: 1px solid var(--line); overflow-wrap: normal; }
 .document img { max-width: 100%; } .document .absent { color: var(--soft); border: 1px dashed var(--line); padding: 0 6px; }
 
+/* Another page of ours inside this one */
+.guest { flex-wrap: wrap; justify-content: space-between; padding-right: 12px; }
+.guest a { padding: 6px 0; }
+#guest.opening { visibility: hidden; }
+#guest { display: block; width: 100%; height: var(--height, 420px); border: 0; }
+
 /* The list of tools. The name of a tool takes the same room whether it is open, in use or neither. */
 .tree { overflow: auto; flex: 1; padding-bottom: 12px; background: var(--deep); color: var(--deep-ink); scrollbar-color: var(--deep-soft) transparent; overflow-anchor: none; }
 .tree a { position: relative; display: flex; align-items: center; min-height: 28px; padding: 3px 26px 3px 34px; text-decoration: none; }
@@ -321,6 +327,7 @@ dialog::backdrop { background: rgb(4 14 14 / .5); }
 @media (min-width: 900px) and (min-height: 560px) {
   @container view (min-width: 680px) {
     .work { min-height: 0; }
+    #guest { flex: 1; height: auto; min-height: 0; }
     form, .out { overflow: auto; }
     .out { display: flex; flex-direction: column; }
     .out > .strip { position: sticky; top: 0; z-index: 1; flex: none; }

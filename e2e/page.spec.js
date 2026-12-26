@@ -578,7 +578,9 @@ test("opens the first result with Enter", async ({ page }) => {
 // A QR code, because one of the tools looks for it.
 const [{ blob: code }] = await tools.qr.run({ type: "text", text: "Hello", level: "medium" });
 
-for (const [id, tool] of Object.entries(tools)) test(`${id} works and fits the screen`, async ({ page }) => {
+// A tool that shows another page has no result here. documents.spec.js tests it.
+const toolsWithResult = Object.entries(tools).filter(([, tool]) => !tool.page);
+for (const [id, tool] of toolsWithResult) test(`${id} works and fits the screen`, async ({ page }) => {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));

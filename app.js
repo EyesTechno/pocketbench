@@ -3,6 +3,7 @@ import * as tools from "./tools/index.js";
 import { $, canHover, el, iconButton, button, language, setLanguage, t, visited } from "./page/base.js";
 import { keep, put, target } from "./page/bench.js";
 import { openFinder } from "./page/finder.js";
+import { drawGuest } from "./page/guest.js";
 import { drawHome } from "./page/home.js";
 import { drawSide, openList, toggleSide } from "./page/side.js";
 import { drawTool } from "./page/tool.js";
@@ -31,7 +32,7 @@ function route() {
   current = Object.hasOwn(tools, id) ? id : null;
   if (current) {
     visited(id);
-    tool = drawTool(id, { replaced, send, changed: side, restore: (values) => { if (values) keep(id, values); next = { write: true }; tool = null; route(); arrive(); } });
+    tool = (tools[id].page ? drawGuest : drawTool)(id, { replaced, send, changed: side, restore: (values) => { if (values) keep(id, values); next = { write: true }; tool = null; route(); arrive(); } });
     receive = tool.receive;
   } else {
     tool = null; receive = drawHome({ go });
