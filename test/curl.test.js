@@ -25,6 +25,8 @@ test("sends data as curl does", async () => {
   const json = await sent(`curl a.b --json '{"a": [1, "b c"]}'`);
   assert.equal(json.body, '{"a":[1,"b c"]}');
   assert.deepEqual(json.headers, { "Content-Type": "application/json", Accept: "application/json" });
+  assert.equal((await sent(`curl a.b --json '{"a":1' --json ',"b":2}'`)).body, '{"a":1,"b":2}');
+  assert.equal((await sent("curl a.b -d '' -d a -d b --json c -d d")).body, "a&bc&d");
   // Rewriting this number would change it.
   assert.equal((await sent(`curl a.b --json '{"id": 12345678901234567890}'`)).body, '{"id": 12345678901234567890}');
   assert.deepEqual([...(await sent("curl a.b -F a=1 -F 'b=x y'")).body], [["a", "1"], ["b", "x y"]]);
@@ -35,6 +37,12 @@ test("reads headers and passwords", async () => {
   assert.deepEqual((await sent("curl a.b -H 'X: 1' -H 'Accept:' -H 'Y;' -A me")).headers, { X: "1", Y: "", "User-Agent": "me" });
   assert.deepEqual((await sent("curl a.b -H 'X: 1' -H 'x: 2'")).headers, [["X", "1"], ["x", "2"]]);
   assert.match(curl.run({ text: "curl a.b -b a=1" }), /^\/\/ Browsers ignore/);
+});
+
+test("repeats options as curl does", async () => {
+  assert.deepEqual((await sent("curl a.b -b a=1 -b 'b=2; c=3' -A one -A two -e http://x -e http://y")).headers, { Cookie: "a=1;b=2; c=3", "User-Agent": "two", Referer: "http://y" });
+  assert.equal((await sent("curl a.b -u a:b -u c:d")).headers.Authorization, `Basic ${btoa("c:d")}`);
+  assert.equal((await sent("curl a.b --oauth2-bearer t -u a:b")).headers.Authorization, "Bearer t");
 });
 
 test("splits the command as a shell does", async () => {
