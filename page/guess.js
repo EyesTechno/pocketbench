@@ -21,6 +21,10 @@ const CRON_NAMES = raw`[\d*?A-Z][\w*/,?-]*`;
 const CRON_WORDS = "@(yearly|annually|monthly|weekly|daily|hourly)";
 const CRON = new RegExp(raw`^(${CRON_WORDS}|(${CRON_NUMBERS}\s+){2}(${CRON_NAMES}\s+){2}${CRON_NAMES})$`, "i");
 
+// ".card > a { color: red" or "@media (min-width: 600px) {". The braces of code have no name and colon after them.
+const CSS =
+  /^(\/\*[^]*?\*\/\s*)*(@(media|font-face|keyframes|layer|supports|import|charset)\b|(?!<)[^{};=]+\{\s*[\w-]+\s*:[^{}]+[;}])/;
+
 // A tool that has to start with other options goes as [id, values].
 const decode = { mode: "decode" };
 const KINDS = [
@@ -32,6 +36,7 @@ const KINDS = [
   [/^(url\(\s*["']?)?data:/i, ["dataUrl"]],
   [/^(<\?xml[^>]*>\s*)?<svg[\s>]/i, ["svg", "xml"]],
   [SQL, ["sql"]],
+  [CSS, ["css"]],
   [/^</, ["xml", "entities"]],
   [/^[a-z][a-z\d+.-]*:\/\/\S+$/i, ["url", "urlEncode"]],
   [/^[\da-f]{8}-([\da-f]{4}-){3}[\da-f]{12}$/i, ["uuidInspect", "idDate"]],

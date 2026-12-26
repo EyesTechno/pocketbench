@@ -55,6 +55,8 @@ test("finds tools by the words people use", () => {
     "fechas aleatorias": "randomDates",
     diceware: "passphrase",
     "frase de contraseña": "passphrase",
+    "minify css": "css",
+    "formatear css": "css",
     percent: "percentages",
     discount: "percentages",
     porcentaje: "percentages",
