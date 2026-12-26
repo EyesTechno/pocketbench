@@ -1,49 +1,120 @@
-import { luminance, oklchToRgb, parseColor, rgbToOklch, toHex, toOklch } from "./css-color.js";
+import { clamp, luminance, oklchToRgb, parseColor, rgbToOklch, toHex, toOklch } from "./css-color.js";
+import { element } from "./element.js";
 import { fail } from "./fail.js";
 
-const STEPS = { 50: 0.97, 100: 0.94, 200: 0.885, 300: 0.81, 400: 0.72, 500: 0.63, 600: 0.54, 700: 0.46, 800: 0.39, 900: 0.33, 950: 0.25 };
-const inside = (rgb) => rgb.every((c) => c >= -1e-4 && c <= 1.0001);
+const STEPS = {
+  50: 0.97,
+  100: 0.94,
+  200: 0.885,
+  300: 0.81,
+  400: 0.72,
+  500: 0.63,
+  600: 0.54,
+  700: 0.46,
+  800: 0.39,
+  900: 0.33,
+  950: 0.25,
+};
+
+const MIDDLE = 0.6; // The lightness that takes the most color.
+const ROUNDS = 30; // To find the most color that fits.
+const SAME_CONTRAST = 0.179; // The luminance where black and white text can be read the same.
+
+const fitsInScreen = (rgb) => rgb.every((channel) => channel >= -1e-4 && channel <= 1.0001);
 
 // The same hue and lightness, with as much color as sRGB can show.
-function fit(L, C, h) {
-  if (inside(oklchToRgb(L, C, h))) return oklchToRgb(L, C, h);
-  let low = 0, high = C;
-  for (let i = 0; i < 30; i++) { const c = (low + high) / 2; if (inside(oklchToRgb(L, c, h))) low = c; else high = c; }
-  return oklchToRgb(L, low, h);
+function fit(lightness, chroma, hue) {
+  const wanted = oklchToRgb(lightness, chroma, hue);
+  if (fitsInScreen(wanted)) return wanted;
+  let low = 0;
+  let high = chroma;
+  for (let i = 0; i < ROUNDS; i++) {
+    const middle = (low + high) / 2;
+    if (fitsInScreen(oklchToRgb(lightness, middle, hue))) low = middle;
+    else high = middle;
+  }
+  return oklchToRgb(lightness, low, hue);
+}
+
+// The ends of the scale carry less color, and the light one even less.
+function chromaShare(lightness) {
+  const fall = 3.2 * (lightness - MIDDLE) ** 2 * (lightness > MIDDLE ? 2 : 1);
+  return Math.max(0.15, 1 - fall);
+}
+
+// A list of { step, color, isBase }. The color itself takes the step it is closest to.
+function createScale(base) {
+  const [lightness, chroma, hue] = rgbToOklch(base);
+  const distance = (step) => Math.abs(STEPS[step] - lightness);
+  const [closest] = Object.keys(STEPS).sort((a, b) => distance(a) - distance(b));
+  return Object.entries(STEPS).map(([step, light]) => {
+    if (step === closest) return { step, color: base, isBase: true };
+    return { step, color: fit(light, chroma * chromaShare(light), hue), isBase: false };
+  });
+}
+
+function drawScale(scale) {
+  const boxes = scale.map(({ step, color }) => {
+    const box = element("span", { textContent: step });
+    box.style.background = toHex(color);
+    box.style.color = luminance(color) > SAME_CONTRAST ? "#000" : "#fff";
+    return box;
+  });
+  return element("div", { className: "scale" }, ...boxes);
 }
 
 export default {
   name: { en: "Color scale", es: "Escala de color" },
-  about: { en: "Make eleven even shades of a color, from 50 to 950, as CSS variables", es: "Crea once tonos regulares de un color, del 50 al 950, como variables CSS" },
+  about: {
+    en: "Make eleven even shades of a color, from 50 to 950, as CSS variables",
+    es: "Crea once tonos regulares de un color, del 50 al 950, como variables CSS",
+  },
   category: "css",
   file: "colors.css",
   fields: [
-    { id: "text", type: "text", label: { en: "Color", es: "Color" }, example: "#3b82f6" },
-    { id: "name", type: "text", label: { en: "Name", es: "Nombre" }, value: "brand" },
-    { id: "format", type: "select", label: { en: "Write as", es: "Escribir como" }, options: { hex: { en: "Hex", es: "Hexadecimal" }, oklch: { en: "OKLCH", es: "OKLCH" } } },
+    {
+      id: "text",
+      type: "text",
+      label: { en: "Color", es: "Color" },
+      example: "#3b82f6",
+    },
+    {
+      id: "name",
+      type: "text",
+      label: { en: "Name", es: "Nombre" },
+      value: "brand",
+    },
+    {
+      id: "format",
+      type: "select",
+      label: { en: "Write as", es: "Escribir como" },
+      options: { hex: { en: "Hex", es: "Hexadecimal" }, oklch: { en: "OKLCH", es: "OKLCH" } },
+    },
   ],
+
   run({ text, name, format }, lang = "en") {
     if (!text.trim()) throw fail("Type a color.", "Escribe un color.");
-    if (!/^[a-z_][\w-]*$/i.test(name.trim())) throw fail("The name can have letters, numbers and hyphens, and starts with a letter.", "El nombre puede tener letras, números y guiones, y empieza por una letra.");
+    if (!/^[a-z_][\w-]*$/i.test(name.trim())) {
+      throw fail(
+        "The name can have letters, numbers and hyphens, and starts with a letter.",
+        "El nombre puede tener letras, números y guiones, y empieza por una letra.",
+      );
+    }
     const { rgb, alpha } = parseColor(text);
     if (alpha < 1) throw fail("The color has to be solid.", "El color no puede ser transparente.");
-    const base = rgb.map((c) => Math.min(1, Math.max(0, c))), [L, C, h] = rgbToOklch(base);
-    const near = Object.keys(STEPS).sort((a, b) => Math.abs(STEPS[a] - L) - Math.abs(STEPS[b] - L))[0];
-    // The color itself takes the step it is closest to; the ends carry less color.
-    const list = Object.entries(STEPS).map(([step, l]) => [step, step === near ? base : fit(l, C * Math.max(0.15, 1 - 3.2 * (l - 0.6) ** 2 * (l > 0.6 ? 2 : 1)), h)]);
+    const scale = createScale(rgb.map((channel) => clamp(channel)));
     const write = format === "oklch" ? toOklch : toHex;
-    const preview = () => {
-      const box = document.createElement("div");
-      box.className = "scale";
-      for (const [step, c] of list) {
-        const e = document.createElement("span");
-        // 0.179 is where black and white text have the same contrast.
-        e.textContent = step; e.style.background = toHex(c); e.style.color = luminance(c) > 0.179 ? "#000" : "#fff";
-        box.append(e);
-      }
-      return box;
-    };
     const note = lang === "es" ? "el color que has escrito" : "the color you typed";
-    return [{ label: { en: "CSS variables", es: "Variables CSS" }, value: `:root {\n${list.map(([step, c]) => `  --${name.trim()}-${step}: ${write(c)};${step === near ? ` /* ${note} */` : ""}`).join("\n")}\n}`, preview }];
+    const lines = scale.map(({ step, color, isBase }) => {
+      const comment = isBase ? ` /* ${note} */` : "";
+      return `  --${name.trim()}-${step}: ${write(color)};${comment}`;
+    });
+    return [
+      {
+        label: { en: "CSS variables", es: "Variables CSS" },
+        value: `:root {\n${lines.join("\n")}\n}`,
+        preview: () => drawScale(scale),
+      },
+    ];
   },
 };

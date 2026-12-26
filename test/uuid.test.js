@@ -11,7 +11,9 @@ test("creates unique v4 UUIDs", () => {
 });
 
 test("creates v7 UUIDs that carry the time and are in order", () => {
-  const before = Date.now(), list = make("7", "1000"), after = Date.now();
+  const before = Date.now();
+  const list = make("7", "1000");
+  const after = Date.now();
   assert.deepEqual(list, [...new Set(list)].sort());
   for (const id of list) {
     assert.match(id, /^[\da-f]{8}-[\da-f]{4}-7[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/);

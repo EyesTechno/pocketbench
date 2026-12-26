@@ -1,16 +1,36 @@
 import { fail } from "./fail.js";
 import { readDate } from "./read-date.js";
 
+// Numbers of 12 digits or more are milliseconds; shorter ones are seconds.
+const toMilliseconds = (number) => Math.round(Math.abs(number) >= 1e11 ? number : number * 1000);
+
 export default {
   name: { en: "Unix timestamp", es: "Fecha Unix" },
-  about: { en: "Turn a timestamp into a date, or a date into a timestamp", es: "Pasa una marca de tiempo a fecha, o al revés" },
+  about: {
+    en: "Turn a timestamp into a date, or a date into a timestamp",
+    es: "Pasa una marca de tiempo a fecha, o al revés",
+  },
   category: "time",
-  fields: [{ id: "text", type: "text", label: { en: "Timestamp or ISO date", es: "Marca de tiempo o fecha ISO" }, example: "1700000000" }],
+  fields: [
+    {
+      id: "text",
+      type: "text",
+      label: { en: "Timestamp or ISO date", es: "Marca de tiempo o fecha ISO" },
+      example: "1700000000",
+    },
+  ],
+
   run({ text }) {
-    const input = text.trim(), n = Number(input);
-    // Numbers of 12 digits or more are milliseconds; shorter ones are seconds.
-    const date = new Date(/^-?\d+(?:\.\d+)?$/.test(input) ? Math.round(Math.abs(n) >= 1e11 ? n : n * 1000) : readDate(input));
-    if (Number.isNaN(date.getTime())) throw fail("Type a timestamp or a date such as 2026-01-31.", "Escribe una marca de tiempo o una fecha como 2026-01-31.");
+    const input = text.trim();
+    const isNumber = /^-?\d+(?:\.\d+)?$/.test(input);
+    const date = new Date(isNumber ? toMilliseconds(Number(input)) : readDate(input));
+
+    if (Number.isNaN(date.getTime())) {
+      throw fail(
+        "Type a timestamp or a date such as 2026-01-31.",
+        "Escribe una marca de tiempo o una fecha como 2026-01-31.",
+      );
+    }
     return [
       { label: { en: "ISO date (UTC)", es: "Fecha ISO (UTC)" }, value: date.toISOString() },
       { label: { en: "Seconds", es: "Segundos" }, value: String(Math.floor(date.getTime() / 1000)) },

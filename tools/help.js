@@ -1,48 +1,190 @@
+import { same } from "./texts.js";
+
 // What the page shows beside a tool: something that is good to know and more examples, with the values of its fields.
 // It only makes sense for tools with more to say than their description and their own example.
-const same = (text) => ({ en: text, es: text });
-
 export default {
-  json: { text: { en: "Numbers with many digits stay as they are, although JavaScript would round them.", es: "Los números con muchas cifras se quedan como están, aunque JavaScript los redondearía." } },
+  json: {
+    text: {
+      en: "Numbers with many digits stay as they are, although JavaScript would round them.",
+      es: "Los números con muchas cifras se quedan como están, aunque JavaScript los redondearía.",
+    },
+  },
   jsonPath: {
     examples: [
-      { name: { en: "One value", es: "Un valor" }, values: { path: "$.books[0].title", text: '{"books":[{"title":"Emma","price":8},{"title":"Dune","price":12}]}' } },
-      { name: { en: "All the prices", es: "Todos los precios" }, values: { path: "$.books[*].price", text: '{"books":[{"title":"Emma","price":8},{"title":"Dune","price":12}]}' } },
-      { name: { en: "Anywhere inside", es: "En cualquier nivel" }, values: { path: "$..title", text: '{"books":[{"title":"Emma"}],"next":{"title":"Dune"}}' } },
+      {
+        name: { en: "One value", es: "Un valor" },
+        values: {
+          path: "$.books[0].title",
+          text: '{"books":[{"title":"Emma","price":8},{"title":"Dune","price":12}]}',
+        },
+      },
+      {
+        name: { en: "All the prices", es: "Todos los precios" },
+        values: {
+          path: "$.books[*].price",
+          text: '{"books":[{"title":"Emma","price":8},{"title":"Dune","price":12}]}',
+        },
+      },
+      {
+        name: { en: "Anywhere inside", es: "En cualquier nivel" },
+        values: { path: "$..title", text: '{"books":[{"title":"Emma"}],"next":{"title":"Dune"}}' },
+      },
     ],
   },
-  jwt: { text: { en: "The claims are only encoded, not encrypted: anyone who has the token can read them. Without the key you see what it says, not who wrote it.", es: "Los datos solo están codificados, no cifrados: quien tenga el token puede leerlos. Sin la clave ves lo que dice, no quién lo escribió." } },
-  base64: { text: { en: "Base64 does not protect anything: it only writes bytes with letters. The result is a third longer.", es: "Base64 no protege nada: solo escribe bytes con letras. El resultado ocupa un tercio más." } },
-  hash: { text: { en: "Do not store passwords with these hashes: they are fast to guess. Use bcrypt, scrypt or Argon2. SHA-1 is only here for old systems.", es: "No guardes contraseñas con estos hashes: son rápidos de adivinar. Usa bcrypt, scrypt o Argon2. SHA-1 solo está por los sistemas antiguos." } },
-  checksum: { text: { en: "They find accidental changes. Someone can prepare a different text with the same MD5, so do not use it for security.", es: "Detectan cambios accidentales. Alguien puede preparar otro texto con el mismo MD5: no lo uses para seguridad." } },
-  uuid: { text: { en: "Version 7 starts with the date, so new rows go together in a database index. It also shows when each one was created.", es: "La versión 7 empieza por la fecha, así que las filas nuevas quedan juntas en el índice de una base de datos. También muestra cuándo se creó cada uno." } },
-  password: { text: { en: "Length matters more than odd characters. A password manager saves you from remembering it.", es: "La longitud importa más que los caracteres raros. Un gestor de contraseñas te evita recordarla." } },
+  jwt: {
+    text: {
+      en:
+        "The claims are only encoded, not encrypted: anyone who has the token can read them. Without the key " +
+        "you see what it says, not who wrote it.",
+      es:
+        "Los datos solo están codificados, no cifrados: quien tenga el token puede leerlos. Sin la clave ves " +
+        "lo que dice, no quién lo escribió.",
+    },
+  },
+  base64: {
+    text: {
+      en: "Base64 does not protect anything: it only writes bytes with letters. The result is a third longer.",
+      es: "Base64 no protege nada: solo escribe bytes con letras. El resultado ocupa un tercio más.",
+    },
+  },
+  hash: {
+    text: {
+      en:
+        "Do not store passwords with these hashes: they are fast to guess. Use bcrypt, scrypt or Argon2. SHA-1 " +
+        "is only here for old systems.",
+      es:
+        "No guardes contraseñas con estos hashes: son rápidos de adivinar. Usa bcrypt, scrypt o Argon2. SHA-1 " +
+        "solo está por los sistemas antiguos.",
+    },
+  },
+  checksum: {
+    text: {
+      en:
+        "They find accidental changes. Someone can prepare a different text with the same MD5, so do not use " +
+        "it for security.",
+      es:
+        "Detectan cambios accidentales. Alguien puede preparar otro texto con el mismo MD5: no lo uses para " +
+        "seguridad.",
+    },
+  },
+  uuid: {
+    text: {
+      en:
+        "Version 7 starts with the date, so new rows go together in a database index. It also shows when each " +
+        "one was created.",
+      es:
+        "La versión 7 empieza por la fecha, así que las filas nuevas quedan juntas en el índice de una base de " +
+        "datos. También muestra cuándo se creó cada uno.",
+    },
+  },
+  password: {
+    text: {
+      en: "Length matters more than odd characters. A password manager saves you from remembering it.",
+      es: "La longitud importa más que los caracteres raros. Un gestor de contraseñas te evita recordarla.",
+    },
+  },
   cron: {
-    text: { en: "If both the day of the month and the day of the week are set, it runs when either one matches.", es: "Si pones día del mes y día de la semana, se ejecuta cuando coincide cualquiera de los dos." },
+    text: {
+      en: "If both the day of the month and the day of the week are set, it runs when either one matches.",
+      es: "Si pones día del mes y día de la semana, se ejecuta cuando coincide cualquiera de los dos.",
+    },
     examples: [
       { name: { en: "Every 15 minutes", es: "Cada 15 minutos" }, values: { text: "*/15 * * * *" } },
-      { name: { en: "Monday to Friday at 9:00", es: "De lunes a viernes a las 9:00" }, values: { text: "0 9 * * 1-5" } },
+      {
+        name: { en: "Monday to Friday at 9:00", es: "De lunes a viernes a las 9:00" },
+        values: { text: "0 9 * * 1-5" },
+      },
       { name: { en: "The first of each month", es: "El primero de cada mes" }, values: { text: "0 0 1 * *" } },
     ],
   },
   regex: {
     examples: [
-      { name: { en: "Dates, by parts", es: "Fechas, por partes" }, values: { pattern: "(?<year>\\d{4})-(?<month>\\d\\d)-(?<day>\\d\\d)", flags: "g", text: "From 2024-02-29 to 2025-01-31", mode: "find" } },
-      { name: { en: "Swap two words", es: "Cambiar el orden de dos palabras" }, values: { pattern: "(\\w+), (\\w+)", flags: "g", text: "Lovelace, Ada\nHopper, Grace", mode: "replace", replacement: "$2 $1" } },
-      { name: { en: "Spaces at the end of lines", es: "Espacios al final de las líneas" }, values: { pattern: "[ \\t]+$", flags: "gm", text: "one  \ntwo\nthree\t", mode: "replace", replacement: "" } },
+      {
+        name: { en: "Dates, by parts", es: "Fechas, por partes" },
+        values: {
+          pattern: "(?<year>\\d{4})-(?<month>\\d\\d)-(?<day>\\d\\d)",
+          flags: "g",
+          text: "From 2024-02-29 to 2025-01-31",
+          mode: "find",
+        },
+      },
+      {
+        name: { en: "Swap two words", es: "Cambiar el orden de dos palabras" },
+        values: {
+          pattern: "(\\w+), (\\w+)",
+          flags: "g",
+          text: "Lovelace, Ada\nHopper, Grace",
+          mode: "replace",
+          replacement: "$2 $1",
+        },
+      },
+      {
+        name: { en: "Spaces at the end of lines", es: "Espacios al final de las líneas" },
+        values: { pattern: "[ \\t]+$", flags: "gm", text: "one  \ntwo\nthree\t", mode: "replace", replacement: "" },
+      },
     ],
   },
-  color: { examples: ["rgb(0 128 255)", "hsl(200 80% 40%)", "oklch(0.7 0.15 150)", "#0f766ecc"].map((text) => ({ name: same(text), values: { text } })) },
+  color: {
+    examples: ["rgb(0 128 255)", "hsl(200 80% 40%)", "oklch(0.7 0.15 150)", "#0f766ecc"].map((text) => ({
+      name: same(text),
+      values: { text },
+    })),
+  },
   timestamp: {
-    text: { en: "A Unix timestamp counts seconds since 1970 in UTC, and JavaScript counts milliseconds.", es: "Una marca de tiempo Unix cuenta segundos desde 1970 en UTC, y JavaScript cuenta milisegundos." },
+    text: {
+      en: "A Unix timestamp counts seconds since 1970 in UTC, and JavaScript counts milliseconds.",
+      es: "Una marca de tiempo Unix cuenta segundos desde 1970 en UTC, y JavaScript cuenta milisegundos.",
+    },
     examples: ["1700000000000", "2024-02-29T12:00:00+02:00"].map((text) => ({ name: same(text), values: { text } })),
   },
   cidr: { examples: ["192.168.0.0/16", "10.20.30.40/29"].map((text) => ({ name: same(text), values: { text } })) },
-  semver: { examples: [["^1.2.0", "1.2.0\n1.9.3\n2.0.0"], ["~1.2.0", "1.2.9\n1.3.0"], [">=1.0.0 <2.0.0 || 3.x", "0.9.0\n1.5.0\n3.1.4"]].map(([range, text]) => ({ name: same(range), values: { range, text } })) },
-  url: { text: { en: "The part after # never reaches the server.", es: "La parte que va detrás de # nunca llega al servidor." } },
-  urlEncode: { text: { en: "Encode each value on its own, not the whole address: otherwise its & and = change the meaning.", es: "Codifica cada valor por separado, no la dirección entera: si no, sus & y = cambian el significado." } },
-  diff: { text: { en: "The result is a unified diff, the format that patch reads and git shows.", es: "El resultado es un diff unificado, el formato que lee patch y muestra git." } },
-  documents: { text: { en: "It is the page of unbinary, another tool of ours. The files are read in your browser and are not sent anywhere. To print, open it on its own page. It also works in git and as an MCP server: github.com/EyesTechno/unbinary.", es: "Es la página de unbinary, otra herramienta nuestra. Los archivos se leen en tu navegador y no se envían a ningún sitio. Para imprimir, ábrela en su propia página. También funciona en git y como servidor MCP: github.com/EyesTechno/unbinary." } },
-  contrast: { text: { en: "WCAG asks for 4.5 in normal text and 3 in large text, icons and the edges of controls.", es: "WCAG pide 4,5 en el texto normal y 3 en el texto grande, los iconos y los bordes de los controles." } },
-  totp: { text: { en: "The secret is as valuable as the password. Here it stays in the memory of this page until you close it.", es: "El secreto vale tanto como la contraseña. Aquí se queda en la memoria de esta página hasta que la cierras." } },
+  semver: {
+    examples: [
+      ["^1.2.0", "1.2.0\n1.9.3\n2.0.0"],
+      ["~1.2.0", "1.2.9\n1.3.0"],
+      [">=1.0.0 <2.0.0 || 3.x", "0.9.0\n1.5.0\n3.1.4"],
+    ].map(([range, text]) => ({ name: same(range), values: { range, text } })),
+  },
+  url: {
+    text: {
+      en: "The part after # never reaches the server.",
+      es: "La parte que va detrás de # nunca llega al servidor.",
+    },
+  },
+  urlEncode: {
+    text: {
+      en: "Encode each value on its own, not the whole address: otherwise its & and = change the meaning.",
+      es: "Codifica cada valor por separado, no la dirección entera: si no, sus & y = cambian el significado.",
+    },
+  },
+  diff: {
+    text: {
+      en: "The result is a unified diff, the format that patch reads and git shows.",
+      es: "El resultado es un diff unificado, el formato que lee patch y muestra git.",
+    },
+  },
+  documents: {
+    text: {
+      en:
+        "It is the page of unbinary, another tool of ours. The files are read in your browser and are not sent " +
+        "anywhere. To print, open it on its own page. It also works in git and as an MCP server: " +
+        "github.com/EyesTechno/unbinary.",
+      es:
+        "Es la página de unbinary, otra herramienta nuestra. Los archivos se leen en tu navegador y no se " +
+        "envían a ningún sitio. Para imprimir, ábrela en su propia página. También funciona en git y como " +
+        "servidor MCP: github.com/EyesTechno/unbinary.",
+    },
+  },
+  contrast: {
+    text: {
+      en: "WCAG asks for 4.5 in normal text and 3 in large text, icons and the edges of controls.",
+      es: "WCAG pide 4,5 en el texto normal y 3 en el texto grande, los iconos y los bordes de los controles.",
+    },
+  },
+  totp: {
+    text: {
+      en: "The secret is as valuable as the password. Here it stays in the memory of this page until you close it.",
+      es: "El secreto vale tanto como la contraseña. Aquí se queda en la memoria de esta página hasta que la cierras.",
+    },
+  },
 };

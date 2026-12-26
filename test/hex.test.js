@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { hex } from "../tools/index.js";
 
-const run = (text, mode, style = "plain") => Object.fromEntries(hex.run({ text, mode, style }, "en").map((r) => [r.label.en, r.value]));
+const run = (text, mode, style = "plain") =>
+  Object.fromEntries(hex.run({ text, mode, style }, "en").map((r) => [r.label.en, r.value]));
 
 test("writes the UTF-8 bytes in every style", () => {
   assert.equal(run("Olá 🎉", "encode").Bytes, "4f6cc3a120f09f8e89");
@@ -12,7 +13,17 @@ test("writes the UTF-8 bytes in every style", () => {
 });
 
 test("reads bytes in every style", () => {
-  for (const text of ["4f6cc3a1", "4F 6C C3 A1", "0x4f, 0x6c, 0xc3, 0xa1", "\\x4f\\x6c\\xc3\\xa1", "4f:6c:c3:a1", "0x4f6cc3a1", "4f6c\nc3a1"]) assert.equal(run(text, "decode").Text, "Olá", text);
+  for (const text of [
+    "4f6cc3a1",
+    "4F 6C C3 A1",
+    "0x4f, 0x6c, 0xc3, 0xa1",
+    "\\x4f\\x6c\\xc3\\xa1",
+    "4f:6c:c3:a1",
+    "0x4f6cc3a1",
+    "4f6c\nc3a1",
+  ]) {
+    assert.equal(run(text, "decode").Text, "Olá", text);
+  }
   assert.equal(run("0xA, 0x9", "decode").Bytes, "0a09");
 });
 
@@ -23,7 +34,11 @@ test("keeps a byte order mark and explains bytes that are not text", () => {
 });
 
 test("dumps rows of 16 bytes and stops after 4096", () => {
-  assert.equal(run("0123456789abcdef\n", "encode")["Hex dump"], "00000000  30 31 32 33 34 35 36 37 38 39 61 62 63 64 65 66  0123456789abcdef\n00000010  0a                                               .");
+  assert.equal(
+    run("0123456789abcdef\n", "encode")["Hex dump"],
+    "00000000  30 31 32 33 34 35 36 37 38 39 61 62 63 64 65 66  0123456789abcdef\n00000010  0a               " +
+      "                                .",
+  );
   const long = run("x".repeat(500000), "encode");
   assert.equal(long.Size, "500000 bytes");
   assert.equal(long["Hex dump"].split("\n").length, 257);

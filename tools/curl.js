@@ -1,197 +1,579 @@
+import { toBase64, utf8 } from "./bytes.js";
 import { fail } from "./fail.js";
 
 // Reads what goes inside $'...'. \x and octal are bytes, so an ñ may take two of them.
-const LETTER = { a: "\x07", b: "\b", e: "\x1b", E: "\x1b", f: "\f", n: "\n", r: "\r", t: "\t", v: "\v", "\\": "\\", "'": "'", '"': '"', "?": "?" };
-const ansi = (raw) => raw.replace(/((?:\\x[\da-fA-F]{1,2}|\\[0-7]{1,3})+)|\\u([\da-fA-F]{1,4})|\\U([\da-fA-F]{1,8})|\\([^])/g, (all, bytes, unit, point, letter) => {
-  if (bytes) return new TextDecoder().decode(Uint8Array.from(bytes.match(/x[\da-fA-F]+|[0-7]+/g), (b) => (b[0] === "x" ? parseInt(b.slice(1), 16) : parseInt(b, 8))));
-  if (unit) return String.fromCharCode(parseInt(unit, 16));
-  if (point) return parseInt(point, 16) > 0x10ffff ? "\ufffd" : String.fromCodePoint(parseInt(point, 16));
-  return LETTER[letter] ?? all;
-});
+const LETTER = {
+  a: "\x07",
+  b: "\b",
+  e: "\x1b",
+  E: "\x1b",
+  f: "\f",
+  n: "\n",
+  r: "\r",
+  t: "\t",
+  v: "\v",
+  "\\": "\\",
+  "'": "'",
+  '"': '"',
+  "?": "?",
+};
+
+const LAST_CHARACTER = 0x10ffff;
+// One or more bytes (\x41 or \101), \u00e9, \U0001f600 or a backslash and any other character.
+const ANSI_ESCAPE = /((?:\\x[\da-fA-F]{1,2}|\\[0-7]{1,3})+)|\\u([\da-fA-F]{1,4})|\\U([\da-fA-F]{1,8})|\\([^])/g;
+
+function decodeBytes(escapes) {
+  const codes = escapes.match(/x[\da-fA-F]+|[0-7]+/g);
+  const bytes = codes.map((code) => (code[0] === "x" ? parseInt(code.slice(1), 16) : parseInt(code, 8)));
+  return new TextDecoder().decode(Uint8Array.from(bytes));
+}
+
+const decodeAnsi = (raw) =>
+  raw.replace(ANSI_ESCAPE, (all, bytes, unit, point, letter) => {
+    if (bytes) return decodeBytes(bytes);
+    if (unit) return String.fromCharCode(parseInt(unit, 16));
+    if (!point) return LETTER[letter] ?? all;
+    const code = parseInt(point, 16);
+    return code > LAST_CHARACTER ? "\ufffd" : String.fromCodePoint(code);
+  });
+
+// Inside "", a backslash only works before these characters, and before a line break it joins the lines.
+const decodeDouble = (raw) =>
+  raw.replace(/\\(\r?\n|["\\$`])/g, (_, escaped) => (escaped.endsWith("\n") ? "" : escaped));
 
 // Splits a command as a POSIX shell does.
 function split(text) {
   const words = [];
-  let word = null, i = 0;
-  const open = () => fail("There is a quote that never closes.", "Hay unas comillas que no se cierran.");
-  while (i < text.length) {
-    const c = text[i];
-    if (c === "\\") {
-      const next = /^\\(\r?\n)?/.exec(text.slice(i, i + 3));
-      if (next[1]) i += next[0].length; else { word = (word ?? "") + (text[i + 1] ?? ""); i += 2; }
-    } else if (c === "'" || (c === "$" && text[i + 1] === "'")) {
-      const special = c === "$";
-      let end = i + (special ? 2 : 1);
-      const from = end;
-      while (end < text.length && text[end] !== "'") end += special && text[end] === "\\" ? 2 : 1;
-      if (end >= text.length) throw open();
-      const raw = text.slice(from, end);
-      word = (word ?? "") + (special ? ansi(raw) : raw);
-      i = end + 1;
-    } else if (c === '"') {
-      let end = i + 1;
-      while (end < text.length && text[end] !== '"') end += text[end] === "\\" ? 2 : 1;
-      if (end >= text.length) throw open();
-      word = (word ?? "") + text.slice(i + 1, end).replace(/\\(\r?\n|["\\$`])/g, (_, e) => (e.endsWith("\n") ? "" : e));
-      i = end + 1;
-    } else if (/\s/.test(c)) { if (word !== null) words.push(word); word = null; i++; }
-    else if (/[|;&<>]/.test(c)) throw fail(`Leave only the curl command: "${c}" is outside quotes.`, `Deja solo la orden de curl: «${c}» está fuera de las comillas.`);
-    else { word = (word ?? "") + c; i++; }
+  let word = null;
+  let at = 0;
+  const add = (piece) => {
+    word = (word ?? "") + piece;
+  };
+  // Returns what there is up to the quote that closes, and moves after it.
+  const quoted = (start, quote, hasEscapes) => {
+    let end = start;
+    while (end < text.length && text[end] !== quote) end += hasEscapes && text[end] === "\\" ? 2 : 1;
+    if (end >= text.length) {
+      throw fail("There is a quote that never closes.", "Hay unas comillas que no se cierran.");
+    }
+    at = end + 1;
+    return text.slice(start, end);
+  };
+  while (at < text.length) {
+    const character = text[at];
+    if (character === "\\") {
+      const [joined] = /^\\\r?\n/.exec(text.slice(at, at + 3)) || [];
+      if (!joined) add(text[at + 1] ?? "");
+      at += joined ? joined.length : 2;
+    } else if (character === "'") {
+      add(quoted(at + 1, "'", false));
+    } else if (character === "$" && text[at + 1] === "'") {
+      add(decodeAnsi(quoted(at + 2, "'", true)));
+    } else if (character === '"') {
+      add(decodeDouble(quoted(at + 1, '"', true)));
+    } else if (/\s/.test(character)) {
+      if (word !== null) words.push(word);
+      word = null;
+      at++;
+    } else if (/[|;&<>]/.test(character)) {
+      throw fail(
+        `Leave only the curl command: "${character}" is outside quotes.`,
+        `Deja solo la orden de curl: «${character}» está fuera de las comillas.`,
+      );
+    } else {
+      add(character);
+      at++;
+    }
   }
   if (word !== null) words.push(word);
   return words;
 }
 
-const LETTERS = { X: "request", H: "header", d: "data", u: "user", b: "cookie", A: "user-agent", e: "referer", F: "form", I: "head", G: "get", L: "location", o: "output", m: "max-time", k: "insecure", x: "proxy", w: "write-out", s: "silent", S: "show-error", v: "verbose", i: "include", f: "fail", g: "globoff", N: "no-buffer", O: "remote-name", T: "upload-file" };
-const WITH_VALUE = new Set(["request", "header", "data", "data-raw", "data-binary", "data-ascii", "data-urlencode", "json", "user", "cookie", "user-agent", "referer", "form", "form-string", "url", "output", "max-time", "connect-timeout", "proxy", "write-out", "upload-file", "retry", "oauth2-bearer"]);
-const IGNORED = new Set(["location", "silent", "show-error", "verbose", "include", "fail", "globoff", "no-buffer", "remote-name", "compressed", "output", "write-out", "connect-timeout", "retry", "http1.1", "http2", "no-progress-meter", "progress-bar", "fail-with-body"]);
+// The short options and their long names.
+const LETTERS = {
+  X: "request",
+  H: "header",
+  d: "data",
+  u: "user",
+  b: "cookie",
+  A: "user-agent",
+  e: "referer",
+  F: "form",
+  I: "head",
+  G: "get",
+  L: "location",
+  o: "output",
+  m: "max-time",
+  k: "insecure",
+  x: "proxy",
+  w: "write-out",
+  s: "silent",
+  S: "show-error",
+  v: "verbose",
+  i: "include",
+  f: "fail",
+  g: "globoff",
+  N: "no-buffer",
+  O: "remote-name",
+  T: "upload-file",
+};
 
-function options(words) {
-  const list = [], rest = [...words];
+const WITH_VALUE = new Set([
+  "request",
+  "header",
+  "data",
+  "data-raw",
+  "data-binary",
+  "data-ascii",
+  "data-urlencode",
+  "json",
+  "user",
+  "cookie",
+  "user-agent",
+  "referer",
+  "form",
+  "form-string",
+  "url",
+  "output",
+  "max-time",
+  "connect-timeout",
+  "proxy",
+  "write-out",
+  "upload-file",
+  "retry",
+  "oauth2-bearer",
+]);
+
+const IGNORED = new Set([
+  "location",
+  "silent",
+  "show-error",
+  "verbose",
+  "include",
+  "fail",
+  "globoff",
+  "no-buffer",
+  "remote-name",
+  "compressed",
+  "output",
+  "write-out",
+  "connect-timeout",
+  "retry",
+  "http1.1",
+  "http2",
+  "no-progress-meter",
+  "progress-bar",
+  "fail-with-body",
+]);
+
+const WITHOUT_VALUE = new Set(["get", "head", "insecure"]);
+
+// The options as a list of [name, value].
+function readOptions(words) {
+  const options = [];
+  const rest = [...words];
+  const valueOf = (shown) => {
+    if (!rest.length) throw fail(`${shown} needs a value.`, `A ${shown} le falta un valor.`);
+    return rest.shift();
+  };
+  const unknown = (shown) =>
+    fail(`This tool does not know the option ${shown}.`, `Esta herramienta no conoce la opción ${shown}.`);
+  // Several letters can go together, as in -sSL, and the last one can have its value next to it, as in -XPOST.
+  const readLetters = (word) => {
+    for (let i = 1; i < word.length; i++) {
+      const name = LETTERS[word[i]];
+      if (!name) throw unknown(`-${word[i]}`);
+      if (WITH_VALUE.has(name)) {
+        options.push([name, word.slice(i + 1) || valueOf(`-${word[i]}`)]);
+        return;
+      }
+      options.push([name]);
+    }
+  };
   while (rest.length) {
-    const w = rest.shift();
-    const value = (name) => { if (!rest.length) throw fail(`${name} needs a value.`, `A ${name} le falta un valor.`); return rest.shift(); };
-    const unknown = (name) => fail(`This tool does not know the option ${name}.`, `Esta herramienta no conoce la opción ${name}.`);
-    if (w.startsWith("--")) { const name = w.slice(2); if (WITH_VALUE.has(name)) list.push([name, value(w)]); else if (IGNORED.has(name) || ["get", "head", "insecure"].includes(name)) list.push([name]); else throw unknown(w); }
-    else if (w.length > 1 && w[0] === "-") for (let i = 1; i < w.length; i++) {
-      const name = LETTERS[w[i]];
-      if (!name) throw unknown(`-${w[i]}`);
-      if (!WITH_VALUE.has(name)) { list.push([name]); continue; }
-      list.push([name, w.slice(i + 1) || value(`-${w[i]}`)]); break;
-    } else list.push(["url", w]);
+    const word = rest.shift();
+    if (word.startsWith("--")) {
+      const name = word.slice(2);
+      if (WITH_VALUE.has(name)) options.push([name, valueOf(word)]);
+      else if (IGNORED.has(name) || WITHOUT_VALUE.has(name)) options.push([name]);
+      else throw unknown(word);
+    } else if (word.length > 1 && word[0] === "-") {
+      readLetters(word);
+    } else {
+      options.push(["url", word]);
+    }
   }
-  return list;
+  return options;
 }
 
 // Reads value;type=...;filename=... from -F. Quotes keep a ; inside the value.
-function part(text) {
+function readField(text) {
   let at = 0;
-  const word = () => {
+  const next = () => {
     const quoted = /\s*"((?:\\[^]|[^"\\])*)"[^;]*/y;
     quoted.lastIndex = at;
-    const m = quoted.exec(text), end = m ? quoted.lastIndex : (text.indexOf(";", at) + 1 || text.length + 1) - 1, raw = text.slice(at, end);
+    const match = quoted.exec(text);
+    const semicolon = text.indexOf(";", at);
+    let end = semicolon < 0 ? text.length : semicolon;
+    if (match) end = quoted.lastIndex;
+    const raw = text.slice(at, end);
     at = end + 1;
-    return m ? m[1].replace(/\\(["\\])/g, "$1") : raw;
+    return match ? match[1].replace(/\\(["\\])/g, "$1") : raw;
   };
-  const out = { value: word() };
+  const field = { value: next() };
   while (at < text.length) {
-    const m = /^\s*(type|filename|headers|encoder)=/i.exec(text.slice(at));
-    if (m) { at += m[0].length; out[m[1].toLowerCase()] = word(); } else {
+    const [start, name] = /^\s*(type|filename|headers|encoder)=/i.exec(text.slice(at)) || [];
+    if (start) {
+      at += start.length;
+      field[name.toLowerCase()] = next();
+    } else {
       // What follows a type, such as charset=utf-8, belongs to it. curl drops anything else.
-      const more = word();
-      if (out.type) out.type += `;${more}`;
+      const more = next();
+      if (field.type) field.type += `;${more}`;
     }
   }
-  return out;
+  return field;
 }
 
-const utf8 = (s) => btoa(Array.from(new TextEncoder().encode(s), (b) => String.fromCharCode(b)).join(""));
+const NOTES = {
+  blob: (field) => ({
+    en: `fetch adds filename="blob" to the field ${field}: it is the only way to give it a type.`,
+    es: `fetch añade filename="blob" al campo ${field}: solo así puede llevar un tipo.`,
+  }),
+  insecure: {
+    en: "fetch always checks the certificate: there is no equivalent of --insecure.",
+    es: "fetch siempre comprueba el certificado: no hay equivalente de --insecure.",
+  },
+  bytes: {
+    en: "The body goes as bytes so that fetch does not add a Content-Type.",
+    es: "El cuerpo va en bytes para que fetch no añada un Content-Type.",
+  },
+  ignored: {
+    en: "Browsers ignore some of these headers. They work in Node.js and similar.",
+    es: "El navegador ignora algunas de estas cabeceras. Funcionan en Node.js y similares.",
+  },
+};
+
+const noFile = () =>
+  fail(
+    "fetch cannot read a file by its name. Put its contents in the command.",
+    "fetch no puede leer un archivo por su nombre. Pon su contenido en la orden.",
+  );
+
+// What the command asks for. `implied` are the headers that come from other options, not from -H.
+const newRequest = () => ({
+  url: undefined,
+  method: undefined,
+  headers: [],
+  implied: new Map(),
+  removed: new Set(),
+  cookies: [],
+  body: null,
+  form: [],
+  notes: [],
+  user: undefined,
+  token: undefined,
+  isGet: false,
+  isHead: false,
+  isUntyped: false,
+  hasGlobs: true,
+  seconds: 0,
+});
+
+// curl puts & between the pieces, except before those of --json.
+function addData(request, piece, gap = "&") {
+  request.body = request.body ? request.body + gap + piece : piece;
+}
+
+function addPlainData(request, value) {
+  if (value.startsWith("@")) throw noFile();
+  addData(request, value);
+}
+
+const percent = (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`;
+
+function addFormField(request, text, readParts) {
+  const equals = text.indexOf("=");
+  if (equals < 1) {
+    throw fail(`"${text}" is not a form field such as name=value.`, `«${text}» no es un campo del tipo nombre=valor.`);
+  }
+  const name = text.slice(0, equals);
+  const field = readParts(text.slice(equals + 1));
+  if (field.headers !== undefined || field.encoder !== undefined) {
+    throw fail(
+      "fetch cannot add headers or an encoder to a form field.",
+      "fetch no puede añadir cabeceras ni un codificador a un campo de formulario.",
+    );
+  }
+  if (field.type && field.filename === undefined) request.notes.push(NOTES.blob(name));
+  request.form.push([name, field]);
+}
+
+// What each option does. The ones that are not here nor in IGNORED have no equivalent.
+const APPLY = {
+  url(request, value) {
+    if (request.url) throw fail("There is more than one address.", "Hay más de una dirección.");
+    request.url = value;
+  },
+  request(request, value) {
+    request.method = value;
+  },
+  header(request, value) {
+    const [match, name, content = ""] = /^([^:;]+)(?::\s*([^]*)|;)$/.exec(value) || [];
+    if (!match) {
+      throw fail(
+        `"${value}" is not a header such as Name: value.`,
+        `«${value}» no es una cabecera del tipo Nombre: valor.`,
+      );
+    }
+    // "Name:" removes the header in curl; "Name;" sends it empty.
+    if (!content && !match.endsWith(";")) request.removed.add(name.trim().toLowerCase());
+    else request.headers.push([name.trim(), content.trim()]);
+  },
+  data: addPlainData,
+  "data-binary": addPlainData,
+  "data-ascii": addPlainData,
+  "data-raw": (request, value) => addData(request, value),
+  json(request, value) {
+    if (value.startsWith("@")) throw noFile();
+    addData(request, value, "");
+    request.implied.set("Content-Type", "application/json").set("Accept", "application/json");
+  },
+  "data-urlencode"(request, value) {
+    // The first = separates the name, even after an @. Without any =, what follows an @ is a file.
+    const [match, name, content = value] = /^([^=]*)=([^]*)$/.exec(value) || [];
+    if (match === undefined && value.includes("@")) throw noFile();
+    const encoded = encodeURIComponent(content).replace(/[!'()*]/g, percent);
+    addData(request, name ? `${name}=${encoded}` : encoded);
+  },
+  form: (request, text) =>
+    addFormField(request, text, (value) => {
+      if (/^[@<]/.test(value)) throw noFile();
+      return readField(value);
+    }),
+  "form-string": (request, text) => addFormField(request, text, (value) => ({ value })),
+  user(request, value) {
+    request.user = value;
+  },
+  "oauth2-bearer"(request, value) {
+    request.token = value;
+  },
+  cookie(request, value) {
+    if (!value.includes("=")) throw noFile();
+    request.cookies.push(value);
+  },
+  "user-agent": (request, value) => request.implied.set("User-Agent", value),
+  referer: (request, value) => request.implied.set("Referer", value),
+  globoff(request) {
+    request.hasGlobs = false;
+  },
+  get(request) {
+    request.isGet = true;
+  },
+  head(request) {
+    request.isHead = true;
+  },
+  "max-time"(request, value) {
+    request.seconds = Number(value);
+    if (!(request.seconds >= 0)) {
+      throw fail("--max-time needs a number of seconds.", "--max-time necesita un número de segundos.");
+    }
+  },
+  insecure: (request) => request.notes.push(NOTES.insecure),
+};
+
+function readRequest(options) {
+  const request = newRequest();
+  for (const [name, value] of options) {
+    if (Object.hasOwn(APPLY, name)) {
+      APPLY[name](request, value);
+    } else if (!IGNORED.has(name)) {
+      throw fail(`fetch has no equivalent of --${name}.`, `fetch no tiene equivalente de --${name}.`);
+    }
+  }
+  return request;
+}
+
+const hasHeader = ({ headers }, wanted) => headers.some(([name]) => name.toLowerCase() === wanted.toLowerCase());
+
+// curl turns {a,b} and [1-3] into several addresses. An IPv6 address and [] stay as they are, and so does what follows
+// a backslash.
+const NOT_GLOB = /\\[{}[\]]|\[\]|(?<=^[^/]*\/\/(?:[^/?#]*@)?)\[[\da-f:.]+(?:%[^\]]*)?\]/gi;
+
+function resolveGlobs(url) {
+  if (/[{}[\]]/.test(url.replace(NOT_GLOB, ""))) {
+    throw fail(
+      "curl uses { } and [ ] in an address to make several. " +
+        "Write a single address, or add -g if they are part of it.",
+      "curl usa { } y [ ] en una dirección para crear varias. " +
+        "Escribe una sola, o añade -g si forman parte de ella.",
+    );
+  }
+  return url.replace(/\\([{}[\]])/g, "$1");
+}
+
+// fetch refuses an address with a password, so it goes in a header.
+function takeLogin(request) {
+  const [match, start, login] = /^([^/]*\/\/)([^/?#]*)@/.exec(request.url) || [];
+  if (!match) return;
+  request.url = start + request.url.slice(match.length);
+  if (request.user !== undefined || !login) return;
+  try {
+    request.user = decodeURIComponent(login);
+  } catch {
+    request.user = login;
+  }
+}
+
+// Values written by hand in -H win over the ones other options add.
+function addImpliedHeaders(request) {
+  const { implied, cookies, token, user } = request;
+  // curl joins the cookies; of any other repeated option it keeps the last one. A token wins over a password.
+  if (cookies.length) implied.set("Cookie", cookies.join(";"));
+  if (token !== undefined) {
+    implied.set("Authorization", `Bearer ${token}`);
+  } else if (user !== undefined) {
+    const login = user.includes(":") ? user : `${user}:`;
+    implied.set("Authorization", `Basic ${toBase64(utf8(login))}`);
+  }
+  for (const [name, value] of implied) {
+    if (!hasHeader(request, name) && !request.removed.has(name.toLowerCase())) request.headers.push([name, value]);
+  }
+}
+
+// With -G the data goes in the address.
+function moveBodyToAddress(request) {
+  const [, base, hash] = /^([^#]*)([^]*)$/.exec(request.url);
+  request.url = `${base}${base.includes("?") ? "&" : "?"}${request.body}${hash}`;
+  request.body = null;
+}
+
+// For a text, fetch adds a Content-Type of its own; for bytes, none.
+function chooseType(request) {
+  if (request.body === null || hasHeader(request, "Content-Type")) return;
+  if (request.removed.has("content-type")) {
+    request.isUntyped = true;
+    request.notes.push(NOTES.bytes);
+  } else {
+    request.headers.push(["Content-Type", "application/x-www-form-urlencoded"]);
+  }
+}
+
+function chooseMethod(request) {
+  const hasData = request.body !== null || request.form.length > 0;
+  let usual = hasData ? "POST" : "GET";
+  if (request.isHead) usual = "HEAD";
+  request.method ||= usual;
+  if (hasData && /^(get|head)$/i.test(request.method)) {
+    throw fail(`fetch cannot send data with ${request.method}.`, `fetch no puede enviar datos con ${request.method}.`);
+  }
+}
+
+const FORBIDDEN = /^(cookie|referer|host|origin|content-length|accept-encoding|connection)$/i;
+
+// Turns what curl was asked for into what fetch needs.
+function completeRequest(request) {
+  if (!request.url) throw fail("The address is missing.", "Falta la dirección.");
+  if (request.body !== null && request.form.length) {
+    throw fail("Use either data or a form, not both.", "Usa datos o un formulario, no los dos.");
+  }
+  if (!/^[a-z][a-z\d+.-]*:\/\//i.test(request.url)) request.url = `http://${request.url}`;
+  if (request.hasGlobs) request.url = resolveGlobs(request.url);
+  takeLogin(request);
+  addImpliedHeaders(request);
+  if (request.isGet && request.body !== null) moveBodyToAddress(request);
+  chooseType(request);
+  chooseMethod(request);
+  if (request.headers.some(([name]) => FORBIDDEN.test(name))) request.notes.push(NOTES.ignored);
+}
+
+const quote = (text) => JSON.stringify(text);
+
+function writeHeaders(headers) {
+  if (!headers.length) return [];
+  const names = headers.map(([name]) => name.toLowerCase());
+  // An array keeps headers that appear more than once.
+  if (new Set(names).size < names.length) {
+    return ["  headers: [", ...headers.map(([name, value]) => `    [${quote(name)}, ${quote(value)}],`), "  ],"];
+  }
+  return ["  headers: {", ...headers.map(([name, value]) => `    ${quote(name)}: ${quote(value)},`), "  },"];
+}
+
+// The body as an object of JavaScript. Only when nothing changes: big numbers and repeated keys would.
+function writeJson(body) {
+  try {
+    const value = JSON.parse(body);
+    const withoutSpaces = body.replace(/("(?:\\[^]|[^"\\])*")|\s+/g, "$1");
+    if (typeof value !== "object" || JSON.stringify(value) !== withoutSpaces) return;
+    return JSON.stringify(value, null, 2).replace(/\n/g, "\n  ");
+  } catch {
+    // It is sent as text.
+  }
+}
+
+function writeBody({ headers, body, isUntyped }) {
+  if (body === null) return [];
+  if (isUntyped) return [`  body: new TextEncoder().encode(${quote(body)}),`];
+  const [, type] = headers.find(([name]) => name.toLowerCase() === "content-type");
+  const json = /json/i.test(type) && writeJson(body);
+  return [json ? `  body: JSON.stringify(${json}),` : `  body: ${quote(body)},`];
+}
+
+function writeField([name, { value, type, filename }]) {
+  const isBlob = type || filename !== undefined;
+  const options = type ? `, { type: ${quote(type)} }` : "";
+  const content = isBlob ? `new Blob([${quote(value)}]${options})` : quote(value);
+  const file = filename === undefined ? "" : `, ${quote(filename)}`;
+  return `form.append(${quote(name)}, ${content}${file});`;
+}
+
+function writeCode(request, lang) {
+  const { url, method, headers, form, seconds, notes } = request;
+  const options = [
+    ...(method === "GET" ? [] : [`  method: ${quote(method)},`]),
+    ...writeHeaders(headers),
+    ...writeBody(request),
+    ...(form.length ? ["  body: form,"] : []),
+    ...(seconds ? [`  signal: AbortSignal.timeout(${Math.round(seconds * 1000)}),`] : []),
+  ];
+  const isHead = method.toUpperCase() === "HEAD";
+  return [
+    ...notes.map((note) => `// ${note[lang]}`),
+    ...(form.length ? ["const form = new FormData();", ...form.map(writeField), ""] : []),
+    options.length
+      ? `const response = await fetch(${quote(url)}, {\n${options.join("\n")}\n});`
+      : `const response = await fetch(${quote(url)});`,
+    isHead
+      ? "console.log(response.status, [...response.headers]);"
+      : "console.log(response.status, await response.text());",
+  ].join("\n");
+}
 
 export default {
   name: { en: "curl to fetch", es: "curl a fetch" },
-  about: { en: "Turn a curl command into JavaScript code with fetch", es: "Convierte una orden de curl en código JavaScript con fetch" },
+  about: {
+    en: "Turn a curl command into JavaScript code with fetch",
+    es: "Convierte una orden de curl en código JavaScript con fetch",
+  },
   category: "web",
   file: "request.js",
-  fields: [{ id: "text", type: "textarea", label: { en: "curl command", es: "Orden de curl" }, example: "curl https://api.example.com/items \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"name\": \"Ada\"}'" }],
+  fields: [
+    {
+      id: "text",
+      type: "textarea",
+      label: { en: "curl command", es: "Orden de curl" },
+      example:
+        "curl https://api.example.com/items \\\n  -H 'Content-Type: application/json' \\\n  -d '{\"name\": \"Ada\"}'",
+    },
+  ],
+
   run({ text }, lang = "en") {
     const words = split(text.trim().replace(/^\$\s+/, ""));
-    if (words.shift() !== "curl") throw fail("The command has to start with curl.", "La orden tiene que empezar por curl.");
-    const headers = [], form = [], notes = [], es = lang === "es";
-    let body = null, url, method, user, bearer, globs = true, get = false, head = false, seconds = 0;
-    const has = (name) => headers.some(([k]) => k.toLowerCase() === name.toLowerCase());
-    const later = new Map(), removed = new Set(), cookies = [];
-    // curl puts & between the pieces, except before those of --json.
-    const add = (piece, gap = "&") => { body = (body ? body + gap : "") + piece; };
-    const noFile = () => fail("fetch cannot read a file by its name. Put its contents in the command.", "fetch no puede leer un archivo por su nombre. Pon su contenido en la orden.");
-    for (const [name, v] of options(words)) {
-      if (name === "url") { if (url) throw fail("There is more than one address.", "Hay más de una dirección."); url = v; }
-      else if (name === "request") method = v;
-      else if (name === "header") {
-        const m = /^([^:;]+)(?::\s*([^]*)|;)$/.exec(v);
-        if (!m) throw fail(`"${v}" is not a header such as Name: value.`, `«${v}» no es una cabecera del tipo Nombre: valor.`);
-        // "Name:" removes the header in curl; "Name;" sends it empty.
-        if (m[2] === "") removed.add(m[1].trim().toLowerCase()); else headers.push([m[1].trim(), (m[2] ?? "").trim()]);
-      } else if (name === "data-raw") add(v);
-      else if (["data", "data-binary", "data-ascii", "json"].includes(name)) {
-        if (v.startsWith("@")) throw noFile();
-        add(v, name === "json" ? "" : "&");
-        if (name === "json") later.set("Content-Type", "application/json").set("Accept", "application/json");
-      } else if (name === "data-urlencode") {
-        // The first = separates the name, even after an @. Without any =, what follows an @ is a file.
-        const m = /^([^=]*)=([^]*)$/.exec(v);
-        if (!m && v.includes("@")) throw noFile();
-        const coded = encodeURIComponent(m ? m[2] : v).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
-        add(m?.[1] ? `${m[1]}=${coded}` : coded);
-      } else if (name === "form" || name === "form-string") {
-        const at = v.indexOf("=");
-        if (at < 1) throw fail(`"${v}" is not a form field such as name=value.`, `«${v}» no es un campo del tipo nombre=valor.`);
-        if (name === "form" && /^[@<]/.test(v.slice(at + 1))) throw noFile();
-        const field = name === "form" ? part(v.slice(at + 1)) : { value: v.slice(at + 1) };
-        if (field.headers !== undefined || field.encoder !== undefined) throw fail("fetch cannot add headers or an encoder to a form field.", "fetch no puede añadir cabeceras ni un codificador a un campo de formulario.");
-        if (field.type && field.filename === undefined) notes.push(es ? `fetch añade filename="blob" al campo ${v.slice(0, at)}: solo así puede llevar un tipo.` : `fetch adds filename="blob" to the field ${v.slice(0, at)}: it is the only way to give it a type.`);
-        form.push([v.slice(0, at), field]);
-      } else if (name === "user") user = v;
-      else if (name === "oauth2-bearer") bearer = v;
-      else if (name === "cookie") { if (!v.includes("=")) throw noFile(); cookies.push(v); }
-      else if (name === "user-agent") later.set("User-Agent", v);
-      else if (name === "referer") later.set("Referer", v);
-      else if (name === "globoff") globs = false;
-      else if (name === "get") get = true;
-      else if (name === "head") head = true;
-      else if (name === "max-time") { seconds = Number(v); if (!(seconds >= 0)) throw fail("--max-time needs a number of seconds.", "--max-time necesita un número de segundos."); }
-      else if (name === "insecure") notes.push(es ? "fetch siempre comprueba el certificado: no hay equivalente de --insecure." : "fetch always checks the certificate: there is no equivalent of --insecure.");
-      else if (!IGNORED.has(name)) throw fail(`fetch has no equivalent of --${name}.`, `fetch no tiene equivalente de --${name}.`);
+    if (words.shift() !== "curl") {
+      throw fail("The command has to start with curl.", "La orden tiene que empezar por curl.");
     }
-    if (!url) throw fail("The address is missing.", "Falta la dirección.");
-    if (body !== null && form.length) throw fail("Use either data or a form, not both.", "Usa datos o un formulario, no los dos.");
-    if (!/^[a-z][a-z\d+.-]*:\/\//i.test(url)) url = `http://${url}`;
-    // curl turns {a,b} and [1-3] into several addresses. An IPv6 address and [] stay as they are, and so does what follows a \\.
-    if (globs) {
-      if (/[{}[\]]/.test(url.replace(/\\[{}[\]]|\[\]|(?<=^[^/]*\/\/(?:[^/?#]*@)?)\[[\da-f:.]+(?:%[^\]]*)?\]/gi, ""))) throw fail("curl uses { } and [ ] in an address to make several. Write a single address, or add -g if they are part of it.", "curl usa { } y [ ] en una dirección para crear varias. Escribe una sola, o añade -g si forman parte de ella.");
-      url = url.replace(/\\([{}[\]])/g, "$1");
-    }
-    // fetch refuses an address with a password.
-    const login = /^([^/]*\/\/)([^/?#]*)@/.exec(url);
-    if (login) {
-      url = login[1] + url.slice(login[0].length);
-      if (user === undefined && login[2]) try { user = decodeURIComponent(login[2]); } catch { user = login[2]; }
-    }
-    // curl joins the cookies; of any other repeated option it keeps the last one. A token wins over a password.
-    if (cookies.length) later.set("Cookie", cookies.join(";"));
-    if (bearer !== undefined) later.set("Authorization", `Bearer ${bearer}`);
-    else if (user !== undefined) later.set("Authorization", `Basic ${utf8(user.includes(":") ? user : `${user}:`)}`);
-    // Values written by hand in -H win over the ones other options add.
-    for (const [k, v] of later) if (!has(k) && !removed.has(k.toLowerCase())) headers.push([k, v]);
-    if (get && body !== null) {
-      const hash = url.indexOf("#"), base = hash < 0 ? url : url.slice(0, hash);
-      url = base + (base.includes("?") ? "&" : "?") + body + (hash < 0 ? "" : url.slice(hash)); body = null;
-    }
-    // For a text, fetch adds a Content-Type of its own; for bytes, none.
-    const untyped = body !== null && !has("Content-Type") && removed.has("content-type");
-    if (untyped) notes.push(es ? "El cuerpo va en bytes para que fetch no añada un Content-Type." : "The body goes as bytes so that fetch does not add a Content-Type.");
-    if (body !== null && !has("Content-Type") && !untyped) headers.push(["Content-Type", "application/x-www-form-urlencoded"]);
-    method = method || (head ? "HEAD" : body !== null || form.length ? "POST" : "GET");
-    if (/^(get|head)$/i.test(method) && (body !== null || form.length)) throw fail(`fetch cannot send data with ${method}.`, `fetch no puede enviar datos con ${method}.`);
-    if (headers.some(([k]) => /^(cookie|referer|host|origin|content-length|accept-encoding|connection)$/i.test(k))) notes.push(es ? "El navegador ignora algunas de estas cabeceras. Funcionan en Node.js y similares." : "Browsers ignore some of these headers. They work in Node.js and similar.");
-    const q = (s) => JSON.stringify(s), lines = [];
-    if (method !== "GET") lines.push(`  method: ${q(method)},`);
-    const names = headers.map(([k]) => k.toLowerCase()), twice = new Set(names).size < names.length;
-    // An array keeps headers that appear more than once.
-    if (headers.length) lines.push(twice ? "  headers: [" : "  headers: {", ...headers.map(([k, v]) => (twice ? `    [${q(k)}, ${q(v)}],` : `    ${q(k)}: ${q(v)},`)), twice ? "  ]," : "  },");
-    let json;
-    if (body !== null) {
-      const type = headers.find(([k]) => k.toLowerCase() === "content-type")?.[1];
-      // Only when nothing changes: big numbers and repeated keys would.
-      try { const value = JSON.parse(body); if (/json/i.test(type) && typeof value === "object" && JSON.stringify(value) === body.replace(/("(?:\\[^]|[^"\\])*")|\s+/g, "$1")) json = JSON.stringify(value, null, 2).replace(/\n/g, "\n  "); } catch { /* sent as text */ }
-      lines.push(json ? `  body: JSON.stringify(${json}),` : untyped ? `  body: new TextEncoder().encode(${q(body)}),` : `  body: ${q(body)},`);
-    }
-    if (form.length) lines.push("  body: form,");
-    if (seconds) lines.push(`  signal: AbortSignal.timeout(${Math.round(seconds * 1000)}),`);
-    return [
-      ...notes.map((n) => `// ${n}`),
-      ...(form.length ? ["const form = new FormData();", ...form.map(([k, { value, type, filename }]) => `form.append(${q(k)}, ${type || filename !== undefined ? `new Blob([${q(value)}]${type ? `, { type: ${q(type)} }` : ""})` : q(value)}${filename === undefined ? "" : `, ${q(filename)}`});`), ""] : []),
-      lines.length ? `const response = await fetch(${q(url)}, {\n${lines.join("\n")}\n});` : `const response = await fetch(${q(url)});`,
-      ...(method.toUpperCase() === "HEAD" ? ["console.log(response.status, [...response.headers]);"] : ["console.log(response.status, await response.text());"]),
-    ].join("\n");
+    const request = readRequest(readOptions(words));
+    completeRequest(request);
+    return writeCode(request, lang);
   },
 };

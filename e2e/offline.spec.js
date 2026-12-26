@@ -20,7 +20,7 @@ const MARKS = {
     (version) => `el("h1", { textContent: "Pocketbench ${version}" })`,
   ],
   "tools/json.js": ["JSON formatter", (version) => `JSON formatter ${version}`],
-  "tools/regex-match.js": ["[`${match.index}-", (version) => `[\`${version}: \${match.index}-`],
+  "tools/regex-match.js": ["`${match.index}-", (version) => `\`${version}: \${match.index}-`],
 };
 
 // A site that can publish a version, go down or leave requests without an answer.

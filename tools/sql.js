@@ -87,7 +87,10 @@ export default {
     const tab = indent === "tab" ? "\t" : " ".repeat(Number(indent) || 0);
     const result = isOneLine ? inOneRow(items, write, { allowBreaks: true }) : new Lines(write, tab).format(items);
     if (meaning(read(result)) !== meaning(tokens)) {
-      throw fail("This text cannot be put in order without changing it.", "Este texto no se puede ordenar sin cambiarlo.");
+      throw fail(
+        "This text cannot be put in order without changing it.",
+        "Este texto no se puede ordenar sin cambiarlo.",
+      );
     }
     return result;
   },

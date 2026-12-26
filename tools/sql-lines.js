@@ -8,7 +8,8 @@ const WIDE_QUERY = 40;
 // Everything in one row, or null if it is longer than `most` or if a comment or a text needs a new line.
 export function inOneRow(items, write, { most = Infinity, allowBreaks = false } = {}) {
   let text = "";
-  let previous, earlier;
+  let previous;
+  let earlier;
   for (const token of flat(items)) {
     if (!allowBreaks && (token.kind === "comment" || token.value.includes("\n"))) return null;
     text += (needsSpace(earlier, previous, token) ? " " : "") + write(token);
@@ -143,7 +144,8 @@ export class Lines {
         clause = "";
         breaksAtCommas = true;
         inner = level;
-        this.#previous = this.#earlier = undefined;
+        this.#previous = undefined;
+        this.#earlier = undefined;
         continue;
       }
 

@@ -8,7 +8,8 @@ const colors = (css) => [...css.matchAll(/: ([^;]+);/g)].map((m) => m[1]);
 
 test("keeps the color and goes from light to dark", () => {
   for (const color of ["#3b82f6", "#ff0000", "#ffff00", "#00ff00", "#0000ff", "#808080", "#12302f", "#ffc0cb"]) {
-    const css = run(color), list = colors(css);
+    const css = run(color);
+    const list = colors(css);
     assert.equal(list.length, 11);
     assert.ok(css.includes(`${color}; /* the color you typed */`), color);
     const light = list.map((c) => luminance(parseColor(c).rgb));

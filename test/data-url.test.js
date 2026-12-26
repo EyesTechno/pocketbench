@@ -5,8 +5,16 @@ import { dataUrl } from "../tools/index.js";
 const run = (text) => Object.fromEntries(dataUrl.run({ text }, "en").map((r) => [r.label.en, r.value]));
 
 test("reads the examples of RFC 2397", () => {
-  assert.deepEqual(run("data:,A%20brief%20note"), { Type: "text/plain;charset=US-ASCII", "Written as": "Text with % codes", "Size of the content": "12 bytes", "Size of the address": "22 bytes", Content: "A brief note" });
-  const gif = run("data:image/gif;base64,R0lGODdhMAAwAPAAAAAAAP///ywAAAAAMAAwAAAC8IyPqcvt3wCcDkiLc7C0qwyGHhSWpjQu5yqmCYsapyuvUUlvONmOZtfzgFzByTB10QgxOR0TqBQejhRNzOfkVJ+5YiUqrXF5Y5lKh/DeuNcP5yLWGsEbtLiOSpa/TPg7JpJHxyendzWTBfX0cxOnKPjgBzi4diinWGdkF8kjdfnycQZXZeYGejmJlZeGl9i2icVqaNVailT6F5iJ90m6mvuTS4OK05M0vDk0Q4XUtwvKOzrcd3iq9uisF81M1OIcR7lEewwcLp7tuNNkM3uNna3F2JQFo97Vriy/Xl4/f1cf5VWzXyym7PHhhx4dbgYKAAA7");
+  assert.deepEqual(run("data:,A%20brief%20note"), {
+    Type: "text/plain;charset=US-ASCII",
+    "Written as": "Text with % codes",
+    "Size of the content": "12 bytes",
+    "Size of the address": "22 bytes",
+    Content: "A brief note",
+  });
+  const gif = run(
+    "data:image/gif;base64,R0lGODdhMAAwAPAAAAAAAP///ywAAAAAMAAwAAAC8IyPqcvt3wCcDkiLc7C0qwyGHhSWpjQu5yqmCYsapyuvUUlvONmOZtfzgFzByTB10QgxOR0TqBQejhRNzOfkVJ+5YiUqrXF5Y5lKh/DeuNcP5yLWGsEbtLiOSpa/TPg7JpJHxyendzWTBfX0cxOnKPjgBzi4diinWGdkF8kjdfnycQZXZeYGejmJlZeGl9i2icVqaNVailT6F5iJ90m6mvuTS4OK05M0vDk0Q4XUtwvKOzrcd3iq9uisF81M1OIcR7lEewwcLp7tuNNkM3uNna3F2JQFo97Vriy/Xl4/f1cf5VWzXyym7PHhhx4dbgYKAAA7",
+  );
   assert.equal(gif.Type, "image/gif");
   assert.match(gif["First bytes"], /^47 49 46 38 37 61 .* …$/);
 });
@@ -22,7 +30,9 @@ test("reads text in any form", () => {
 });
 
 test("accepts what CSS wraps around it", () => {
-  for (const text of ['url("data:,a")', "url( 'data:,a' )", "url(data:,a)", '"data:,a"', "data:,\na"]) assert.equal(run(text).Content, "a", text);
+  for (const text of ['url("data:,a")', "url( 'data:,a' )", "url(data:,a)", '"data:,a"', "data:,\na"]) {
+    assert.equal(run(text).Content, "a", text);
+  }
 });
 
 test("finds the type of plain Base64 and offers the file", async () => {

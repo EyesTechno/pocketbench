@@ -1,14 +1,9 @@
 // A favourite generator works from the start page, with the options of the last time.
+import { firstValue } from "../tools/first-value.js";
 import * as tools from "../tools/index.js";
 import { button, el } from "./dom.js";
 import { language, name, t } from "./language.js";
 import { chosen, generate, messageOf, partsOf, select, turns } from "./run.js";
-
-function firstValue(field) {
-  if (field.value !== undefined) return field.value;
-  if (field.type === "checkbox") return false;
-  return field.options ? Object.keys(field.options)[0] : "";
-}
 
 export function drawQuick(id) {
   const status = el("p", { role: "status" });

@@ -1,7 +1,12 @@
+import { element } from "./element.js";
+
 // Shows an image as it is in memory. Nothing inside an <img> can run or ask for other files, not even in an SVG.
 export function picture(blob, alt) {
-  const image = Object.assign(document.createElement("img"), { alt, className: "picture" }), url = URL.createObjectURL(blob);
-  image.onload = image.onerror = () => URL.revokeObjectURL(url);
+  const image = element("img", { alt, className: "picture" });
+  const url = URL.createObjectURL(blob);
+  const forget = () => URL.revokeObjectURL(url);
+  image.onload = forget;
+  image.onerror = forget;
   image.src = url;
   return image;
 }

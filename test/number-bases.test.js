@@ -6,7 +6,20 @@ const run = (text, base = "auto", bits = "any") => numberBases.run({ text, base,
 
 test("reads every base", () => {
   const same = ["255", "0xff", "0b11111111", "0o377"];
-  for (const [text, base] of [["255"], ["0xFF"], ["0b1111_1111"], ["0o377"], ["ff", "16"], ["0xff", "16"], ["11111111", "2"], ["377", "8"], [" +2 55 "], ["000255"]]) assert.deepEqual(run(text, base), same, text);
+  for (const [text, base] of [
+    ["255"],
+    ["0xFF"],
+    ["0b1111_1111"],
+    ["0o377"],
+    ["ff", "16"],
+    ["0xff", "16"],
+    ["11111111", "2"],
+    ["377", "8"],
+    [" +2 55 "],
+    ["000255"],
+  ]) {
+    assert.deepEqual(run(text, base), same, text);
+  }
   assert.deepEqual(run("0"), ["0", "0x0", "0b0", "0o0"]);
   assert.deepEqual(run("-255"), ["-255", "-0xff", "-0b11111111", "-0o377"]);
   // With base 16 chosen, 0b1 is a number and not a prefix.
@@ -27,6 +40,19 @@ test("shows two's complement for a fixed size", () => {
 });
 
 test("rejects anything else", () => {
-  for (const [text, base] of [["ff"], ["1.5"], ["1,000"], ["0x"], [" "], ["--1"], ["1e3"], ["12", "2"], ["9", "8"], ["0xfg", "16"]]) assert.throws(() => run(text, base), /not a whole number/, text);
+  for (const [text, base] of [
+    ["ff"],
+    ["1.5"],
+    ["1,000"],
+    ["0x"],
+    [" "],
+    ["--1"],
+    ["1e3"],
+    ["12", "2"],
+    ["9", "8"],
+    ["0xfg", "16"],
+  ]) {
+    assert.throws(() => run(text, base), /not a whole number/, text);
+  }
   assert.throws(() => run("1".repeat(4097)), /at most/);
 });

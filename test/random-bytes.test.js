@@ -19,7 +19,10 @@ test("puts the chosen format first", () => {
   const [first, ...rest] = randomBytes.run({ size: "32", format: "url" });
   assert.equal(first.label.en, "Base64, safe for URLs");
   assert.match(first.value, /^[\w-]{43}$/);
-  assert.deepEqual(rest.map((r) => r.label.en), ["The same in Hexadecimal", "The same in Base64"]);
+  assert.deepEqual(
+    rest.map((r) => r.label.en),
+    ["The same in Hexadecimal", "The same in Base64"],
+  );
   assert.equal(Buffer.from(first.value, "base64url").toString("hex"), rest[0].value);
 });
 

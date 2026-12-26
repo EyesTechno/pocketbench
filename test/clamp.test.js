@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { clamp } from "../tools/index.js";
 
-const run = (low, high, from = "320", to = "1280", root = "16") => clamp.run({ low, high, from, to, root }).map((r) => r.value);
+const run = (low, high, from = "320", to = "1280", root = "16") =>
+  clamp.run({ low, high, from, to, root }).map((r) => r.value);
 
 test("writes the clamp", () => {
   assert.equal(run("16", "32")[0], "clamp(1rem, 0.6667rem + 1.6667vw, 2rem)");
@@ -18,7 +19,9 @@ test("handles sizes that shrink, stay or are negative", () => {
 
 test("shows the size at each width", () => {
   const table = run("16", "32", "400", "1200")[1];
-  for (const line of [/^320px +16px$/m, /^400px +16px$/m, /^1200px +32px$/m, /^1920px +32px$/m]) assert.match(table, line);
+  for (const line of [/^320px +16px$/m, /^400px +16px$/m, /^1200px +32px$/m, /^1920px +32px$/m]) {
+    assert.match(table, line);
+  }
 });
 
 test("rejects missing numbers and swapped screens", () => {

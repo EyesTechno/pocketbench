@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { idDate } from "../tools/index.js";
 
-const run = (text) => Object.fromEntries(idDate.run({ text }).map((r) => [r.label.en.replace(": date (UTC)", ""), r.value]));
+const run = (text) =>
+  Object.fromEntries(idDate.run({ text }).map((r) => [r.label.en.replace(": date (UTC)", ""), r.value]));
 
 test("reads the examples each project publishes", () => {
   assert.deepEqual(run("01ARZ3NDEKTSV4RRFFQ69G5FAV"), { ULID: "2016-07-30T23:54:10.259Z" });
@@ -20,6 +21,15 @@ test("reads other ways to write them and the limits", () => {
 });
 
 test("rejects anything else", () => {
-  for (const text of ["", "hello", "8ZZZZZZZZZZZZZZZZZZZZZZZZZ", "zzzzzzzzzzzzzzzzzzzzzzzzzzz", "99999999999999999999", "1234"]) assert.throws(() => run(text), /is not a ULID/, text);
+  for (const text of [
+    "",
+    "hello",
+    "8ZZZZZZZZZZZZZZZZZZZZZZZZZ",
+    "zzzzzzzzzzzzzzzzzzzzzzzzzzz",
+    "99999999999999999999",
+    "1234",
+  ]) {
+    assert.throws(() => run(text), /is not a ULID/, text);
+  }
   assert.throws(() => run("017f22e2-79b0-7cc3-98c4-dc0c0c07398f"), /UUID inspector/);
 });

@@ -3,17 +3,29 @@ import assert from "node:assert/strict";
 import { regex } from "../tools/index.js";
 import { gaveUp } from "../tools/regex.js";
 
-const run = async (pattern, text, more) => (await regex.run({ pattern, flags: "g", text, mode: "find", replacement: "", ...more })).map((r) => [r.label.en, r.value]);
+const run = async (pattern, text, more) =>
+  (await regex.run({ pattern, flags: "g", text, mode: "find", replacement: "", ...more })).map((r) => [
+    r.label.en,
+    r.value,
+  ]);
 
 test("lists matches with their position and groups", async () => {
-  assert.deepEqual(await run("(?<a>b)|(c)", "xbc"), [["Matches: 2", '1-2  "b"\n   $1: "b"\n   $2: undefined\n   a: "b"\n2-3  "c"\n   $1: undefined\n   $2: "c"\n   a: undefined']]);
+  assert.deepEqual(await run("(?<a>b)|(c)", "xbc"), [
+    [
+      "Matches: 2",
+      '1-2  "b"\n   $1: "b"\n   $2: undefined\n   a: "b"\n2-3  "c"\n   $1: undefined\n   $2: "c"\n   a: undefined',
+    ],
+  ]);
   assert.deepEqual(await run("a", "aa", { flags: "" }), [["Matches: 1", '0-1  "a"']]);
   assert.deepEqual(await run("\\b", "hi"), [["Matches: 2", '0-0  ""\n2-2  ""']]);
   assert.deepEqual(await run("(?:)", "🎉", { flags: "gu" }), [["Matches: 2", '0-0  ""\n2-2  ""']]);
 });
 
 test("replaces", async () => {
-  assert.deepEqual((await run("(\\w)(\\d)", "a1 b2", { mode: "replace", replacement: "$2$1" }))[0], ["Replaced text", "1a 2b"]);
+  assert.deepEqual((await run("(\\w)(\\d)", "a1 b2", { mode: "replace", replacement: "$2$1" }))[0], [
+    "Replaced text",
+    "1a 2b",
+  ]);
   assert.equal((await run("a", "banana", { mode: "replace" }))[0][1], "bnn");
 });
 

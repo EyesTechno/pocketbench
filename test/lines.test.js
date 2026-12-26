@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { lines } from "../tools/index.js";
 
-const run = (text, more) => lines.run({ text, sort: "keep", repeated: "keep", ignoreCase: false, trim: false, blank: false, ...more })[0].value;
+const run = (text, more) =>
+  lines.run({ text, sort: "keep", repeated: "keep", ignoreCase: false, trim: false, blank: false, ...more })[0].value;
 
 test("sorts in every order", () => {
   assert.equal(run("b10\na\nB2\nñ\nn\no", { sort: "az" }), "a\nB2\nb10\nn\nñ\no");
@@ -17,7 +18,10 @@ test("handles repeated lines", () => {
   assert.equal(run(text, { repeated: "once" }), "b\na\nB\nc");
   assert.equal(run(text, { repeated: "once", ignoreCase: true }), "b\na\nc");
   assert.equal(run(text, { repeated: "only" }), "a");
-  assert.equal(run(text + "\nz".repeat(10), { repeated: "count", ignoreCase: true, sort: "az" }), "10  z\n 3  a\n 2  b\n 1  c");
+  assert.equal(
+    run(text + "\nz".repeat(10), { repeated: "count", ignoreCase: true, sort: "az" }),
+    "10  z\n 3  a\n 2  b\n 1  c",
+  );
 });
 
 test("cleans up and says how many lines are left", () => {

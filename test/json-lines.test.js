@@ -6,7 +6,10 @@ const run = (text, mode) => jsonLines.run({ text, mode })[0].value;
 
 test("converts both ways", () => {
   assert.equal(run('\uFEFF{"a":1}\r\n\n[2]\n"x"\n', "list"), JSON.stringify([{ a: 1 }, [2], "x"], null, 2));
-  assert.equal(run('[{"a": 1}, "line\\nbreak", 12345678901234567891]', "lines"), '{"a":1}\n"line\\nbreak"\n12345678901234567891');
+  assert.equal(
+    run('[{"a": 1}, "line\\nbreak", 12345678901234567891]', "lines"),
+    '{"a":1}\n"line\\nbreak"\n12345678901234567891',
+  );
 });
 
 test("names the broken line", () => {

@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { diff } from "../tools/index.js";
 import { diffLines } from "../tools/diff.js";
+import { repeatableRandom } from "./helpers.js";
 
 const run = (before, after, more) => diff.run({ before, after, context: "3", spaces: false, ...more })[0].value;
 
@@ -12,7 +13,8 @@ test("writes a unified diff", () => {
 });
 
 test("joins near changes and separates far ones", () => {
-  const text = Array.from({ length: 30 }, (_, i) => `${i + 1}`), change = (...at) => text.map((l) => (at.includes(Number(l)) ? `${l}!` : l)).join("\n");
+  const text = Array.from({ length: 30 }, (_, i) => `${i + 1}`);
+  const change = (...at) => text.map((l) => (at.includes(Number(l)) ? `${l}!` : l)).join("\n");
   const blocks = (value) => value.match(/^@@.*@@$/gm);
   assert.deepEqual(blocks(run(text.join("\n"), change(5, 12))), ["@@ -2,14 +2,14 @@"]);
   assert.deepEqual(blocks(run(text.join("\n"), change(5, 13))), ["@@ -2,7 +2,7 @@", "@@ -10,7 +10,7 @@"]);
@@ -28,12 +30,18 @@ test("ignores line endings, and spaces when asked", () => {
 
 test("finds the shortest change and always rebuilds both texts", () => {
   assert.equal(diffLines([..."ABCABBA"], [..."CBABAC"]).filter(([kind]) => kind !== " ").length, 5);
-  let seed = 3;
-  const next = (n) => (seed = (seed * 48271) % 2147483647) % n;
+  const next = repeatableRandom(3);
   for (let i = 0; i < 2000; i++) {
-    const [a, b] = [0, 1].map(() => Array.from({ length: next(12) }, () => "abc"[next(3)])), steps = diffLines(a, b);
-    assert.deepEqual(steps.filter(([kind]) => kind !== "+").map(([, line]) => line), a);
-    assert.deepEqual(steps.filter(([kind]) => kind !== "-").map(([, line]) => line), b);
+    const [a, b] = [0, 1].map(() => Array.from({ length: next(12) }, () => "abc"[next(3)]));
+    const steps = diffLines(a, b);
+    assert.deepEqual(
+      steps.filter(([kind]) => kind !== "+").map(([, line]) => line),
+      a,
+    );
+    assert.deepEqual(
+      steps.filter(([kind]) => kind !== "-").map(([, line]) => line),
+      b,
+    );
   }
 });
 

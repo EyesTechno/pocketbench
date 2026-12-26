@@ -1,103 +1,287 @@
 import { fail } from "./fail.js";
 
 const DIRECTIVES = {
-  "default-src": ["Anything without its own rule", "Todo lo que no tiene su propia regla"],
-  "script-src": ["JavaScript", "JavaScript"], "script-src-elem": ["<script> elements", "Elementos <script>"], "script-src-attr": ["Inline handlers such as onclick", "Manejadores en línea como onclick"],
-  "style-src": ["Styles", "Estilos"], "style-src-elem": ["<style> and stylesheets", "<style> y hojas de estilo"], "style-src-attr": ["style attributes", "Atributos style"],
-  "img-src": ["Images", "Imágenes"], "font-src": ["Fonts", "Fuentes"], "media-src": ["Audio and video", "Audio y vídeo"], "connect-src": ["Connections from scripts: fetch, WebSocket...", "Conexiones desde scripts: fetch, WebSocket..."],
-  "frame-src": ["Pages inside an <iframe>", "Páginas dentro de un <iframe>"], "child-src": ["Frames and workers", "Marcos y workers"], "worker-src": ["Workers", "Workers"], "object-src": ["Plugins: <object> and <embed>", "Plugins: <object> y <embed>"], "manifest-src": ["The app manifest", "El manifiesto de la aplicación"], "fenced-frame-src": ["Pages inside a <fencedframe>", "Páginas dentro de un <fencedframe>"], "prefetch-src": ["Prefetching (obsolete)", "Precarga (obsoleta)"],
-  "base-uri": ["Addresses allowed in <base>", "Direcciones admitidas en <base>"], "form-action": ["Where forms can be sent", "A dónde se pueden enviar formularios"], "frame-ancestors": ["Sites that can embed this page", "Sitios que pueden incluir esta página"],
+  "default-src": { en: "Anything without its own rule", es: "Todo lo que no tiene su propia regla" },
+  "script-src": { en: "JavaScript", es: "JavaScript" },
+  "script-src-elem": { en: "<script> elements", es: "Elementos <script>" },
+  "script-src-attr": { en: "Inline handlers such as onclick", es: "Manejadores en línea como onclick" },
+  "style-src": { en: "Styles", es: "Estilos" },
+  "style-src-elem": { en: "<style> and stylesheets", es: "<style> y hojas de estilo" },
+  "style-src-attr": { en: "style attributes", es: "Atributos style" },
+  "img-src": { en: "Images", es: "Imágenes" },
+  "font-src": { en: "Fonts", es: "Fuentes" },
+  "media-src": { en: "Audio and video", es: "Audio y vídeo" },
+  "connect-src": {
+    en: "Connections from scripts: fetch, WebSocket...",
+    es: "Conexiones desde scripts: fetch, WebSocket...",
+  },
+  "frame-src": { en: "Pages inside an <iframe>", es: "Páginas dentro de un <iframe>" },
+  "child-src": { en: "Frames and workers", es: "Marcos y workers" },
+  "worker-src": { en: "Workers", es: "Workers" },
+  "object-src": { en: "Plugins: <object> and <embed>", es: "Plugins: <object> y <embed>" },
+  "manifest-src": { en: "The app manifest", es: "El manifiesto de la aplicación" },
+  "fenced-frame-src": { en: "Pages inside a <fencedframe>", es: "Páginas dentro de un <fencedframe>" },
+  "prefetch-src": { en: "Prefetching (obsolete)", es: "Precarga (obsoleta)" },
+  "base-uri": { en: "Addresses allowed in <base>", es: "Direcciones admitidas en <base>" },
+  "form-action": { en: "Where forms can be sent", es: "A dónde se pueden enviar formularios" },
+  "frame-ancestors": { en: "Sites that can embed this page", es: "Sitios que pueden incluir esta página" },
 };
+
 const OTHERS = {
-  sandbox: ["Restricts the page as if it were in a sandboxed <iframe>, except for", "Limita la página como si estuviera en un <iframe> con sandbox, salvo"],
-  "report-uri": ["Sends reports of what it blocks to", "Envía avisos de lo que bloquea a"], "report-to": ["Sends reports to the group", "Envía avisos al grupo"],
-  "upgrade-insecure-requests": ["Turns http:// addresses into https://", "Convierte las direcciones http:// en https://"], "block-all-mixed-content": ["Obsolete: browsers already do this", "Obsoleta: los navegadores ya lo hacen"],
-  "require-trusted-types-for": ["Requires Trusted Types in risky functions such as innerHTML", "Exige Trusted Types en funciones de riesgo como innerHTML"], "trusted-types": ["Allowed Trusted Types policies", "Políticas de Trusted Types admitidas"],
-  "plugin-types": ["Obsolete: browsers ignore it", "Obsoleta: los navegadores la ignoran"], "referrer": ["Obsolete: use the Referrer-Policy header", "Obsoleta: usa la cabecera Referrer-Policy"], "reflected-xss": ["Obsolete: browsers ignore it", "Obsoleta: los navegadores la ignoran"], "require-sri-for": ["Obsolete: browsers ignore it", "Obsoleta: los navegadores la ignoran"],
+  sandbox: {
+    en: "Restricts the page as if it were in a sandboxed <iframe>, except for",
+    es: "Limita la página como si estuviera en un <iframe> con sandbox, salvo",
+  },
+  "report-uri": { en: "Sends reports of what it blocks to", es: "Envía avisos de lo que bloquea a" },
+  "report-to": { en: "Sends reports to the group", es: "Envía avisos al grupo" },
+  "upgrade-insecure-requests": {
+    en: "Turns http:// addresses into https://",
+    es: "Convierte las direcciones http:// en https://",
+  },
+  "block-all-mixed-content": { en: "Obsolete: browsers already do this", es: "Obsoleta: los navegadores ya lo hacen" },
+  "require-trusted-types-for": {
+    en: "Requires Trusted Types in risky functions such as innerHTML",
+    es: "Exige Trusted Types en funciones de riesgo como innerHTML",
+  },
+  "trusted-types": { en: "Allowed Trusted Types policies", es: "Políticas de Trusted Types admitidas" },
+  "plugin-types": { en: "Obsolete: browsers ignore it", es: "Obsoleta: los navegadores la ignoran" },
+  referrer: { en: "Obsolete: use the Referrer-Policy header", es: "Obsoleta: usa la cabecera Referrer-Policy" },
+  "reflected-xss": { en: "Obsolete: browsers ignore it", es: "Obsoleta: los navegadores la ignoran" },
+  "require-sri-for": { en: "Obsolete: browsers ignore it", es: "Obsoleta: los navegadores la ignoran" },
 };
+
 const SOURCES = {
-  "'none'": ["nothing", "nada"], "'self'": ["this site", "este sitio"], "'unsafe-inline'": ["code written in the page itself", "código escrito en la propia página"], "'unsafe-eval'": ["eval and similar", "eval y similares"], "'wasm-unsafe-eval'": ["WebAssembly", "WebAssembly"],
-  "'strict-dynamic'": ["scripts loaded by an allowed script", "scripts que cargue un script permitido"], "'unsafe-hashes'": ["handlers and styles that match a hash", "manejadores y estilos que coincidan con un hash"], "'report-sample'": ["(adds a sample to reports)", "(añade una muestra a los avisos)"], "'inline-speculation-rules'": ["speculation rules written in the page", "reglas de especulación escritas en la página"],
-  "*": ["any site", "cualquier sitio"], "data:": ["data: addresses", "direcciones data:"], "blob:": ["blob: addresses", "direcciones blob:"], "https:": ["any HTTPS site", "cualquier sitio HTTPS"], "http:": ["any site, even without encryption", "cualquier sitio, incluso sin cifrar"],
+  "'none'": { en: "nothing", es: "nada" },
+  "'self'": { en: "this site", es: "este sitio" },
+  "'unsafe-inline'": { en: "code written in the page itself", es: "código escrito en la propia página" },
+  "'unsafe-eval'": { en: "eval and similar", es: "eval y similares" },
+  "'wasm-unsafe-eval'": { en: "WebAssembly", es: "WebAssembly" },
+  "'strict-dynamic'": { en: "scripts loaded by an allowed script", es: "scripts que cargue un script permitido" },
+  "'unsafe-hashes'": {
+    en: "handlers and styles that match a hash",
+    es: "manejadores y estilos que coincidan con un hash",
+  },
+  "'report-sample'": { en: "(adds a sample to reports)", es: "(añade una muestra a los avisos)" },
+  "'inline-speculation-rules'": {
+    en: "speculation rules written in the page",
+    es: "reglas de especulación escritas en la página",
+  },
+  "*": { en: "any site", es: "cualquier sitio" },
+  "data:": { en: "data: addresses", es: "direcciones data:" },
+  "blob:": { en: "blob: addresses", es: "direcciones blob:" },
+  "https:": { en: "any HTTPS site", es: "cualquier sitio HTTPS" },
+  "http:": { en: "any site, even without encryption", es: "cualquier sitio, incluso sin cifrar" },
 };
-const HASH = /^'sha(256|384|512)-[\w+/-]+={0,2}'$/i, NONCE = /^'nonce-[\w+/-]+={0,2}'$/i;
+
+const HASH = /^'sha(256|384|512)-[\w+/-]+={0,2}'$/i;
+const NONCE = /^'nonce-[\w+/-]+={0,2}'$/i;
+
 const TEXT = {
   en: {
-    nonce: "code with this nonce", hash: "code with this hash", empty: "nothing", all: "everything",
-    unknown: (n) => `${n}: browsers do not know this directive.`, repeated: (n) => `${n} is repeated: only the first one counts.`, quotes: (s) => `${s} needs single quotes: '${s}'.`, badSource: (s) => `${s} is not a valid source.`,
-    noScript: "Scripts have no limit: add default-src or script-src.", inline: (n) => `${n} allows 'unsafe-inline': injected code would run. Use a nonce or hashes.`, eval: (n) => `${n} allows 'unsafe-eval': avoid it if you can.`, wide: (n, s) => `${n} allows ${s}: an attacker can load code from there.`,
-    object: "Add object-src 'none' to block plugins.", base: "Add base-uri 'none' or 'self': it does not come from default-src.", ancestors: "Without frame-ancestors, any site can embed this page (unless X-Frame-Options forbids it).", form: "Without form-action, forms can be sent anywhere: it does not come from default-src.",
-    none: (n) => `In ${n}, 'none' is ignored because there are other sources.`, dynamicAlone: (n) => `${n} has 'strict-dynamic' but no nonce or hash, so it blocks every script.`, example: "A nonce must be different in every response.", report: "Report-Only: browsers only send reports. This policy blocks nothing.", meta: "In a <meta> tag, browsers ignore frame-ancestors, sandbox and report-uri.", comma: (n) => `Policy ${n}`,
+    nonce: "code with this nonce",
+    hash: "code with this hash",
+    empty: "nothing",
+    all: "everything",
+    unknown: (name) => `${name}: browsers do not know this directive.`,
+    repeated: (name) => `${name} is repeated: only the first one counts.`,
+    quotes: (source) => `${source} needs single quotes: '${source}'.`,
+    badSource: (source) => `${source} is not a valid source.`,
+    noScript: "Scripts have no limit: add default-src or script-src.",
+    inline: (name) => `${name} allows 'unsafe-inline': injected code would run. Use a nonce or hashes.`,
+    eval: (name) => `${name} allows 'unsafe-eval': avoid it if you can.`,
+    wide: (name, source) => `${name} allows ${source}: an attacker can load code from there.`,
+    object: "Add object-src 'none' to block plugins.",
+    base: "Add base-uri 'none' or 'self': it does not come from default-src.",
+    ancestors: "Without frame-ancestors, any site can embed this page (unless X-Frame-Options forbids it).",
+    form: "Without form-action, forms can be sent anywhere: it does not come from default-src.",
+    none: (name) => `In ${name}, 'none' is ignored because there are other sources.`,
+    dynamicAlone: (name) => `${name} has 'strict-dynamic' but no nonce or hash, so it blocks every script.`,
+    example: "A nonce must be different in every response.",
+    report: "Report-Only: browsers only send reports. This policy blocks nothing.",
+    meta: "In a <meta> tag, browsers ignore frame-ancestors, sandbox and report-uri.",
+    comma: (number) => `Policy ${number}`,
   },
   es: {
-    nonce: "código con este nonce", hash: "código con este hash", empty: "nada", all: "todo",
-    unknown: (n) => `${n}: los navegadores no conocen esta directiva.`, repeated: (n) => `${n} está repetida: solo cuenta la primera.`, quotes: (s) => `${s} necesita comillas simples: '${s}'.`, badSource: (s) => `${s} no es un origen válido.`,
-    noScript: "Los scripts no tienen límite: añade default-src o script-src.", inline: (n) => `${n} permite 'unsafe-inline': el código inyectado se ejecutaría. Usa un nonce o hashes.`, eval: (n) => `${n} permite 'unsafe-eval': evítalo si puedes.`, wide: (n, s) => `${n} permite ${s}: un atacante puede cargar código desde ahí.`,
-    object: "Añade object-src 'none' para bloquear los plugins.", base: "Añade base-uri 'none' o 'self': no se hereda de default-src.", ancestors: "Sin frame-ancestors, cualquier sitio puede incluir esta página (salvo que X-Frame-Options lo impida).", form: "Sin form-action, los formularios se pueden enviar a cualquier sitio: no se hereda de default-src.",
-    none: (n) => `En ${n}, 'none' se ignora porque hay otros orígenes.`, dynamicAlone: (n) => `${n} tiene 'strict-dynamic' pero ningún nonce ni hash, así que bloquea todos los scripts.`, example: "El nonce debe ser distinto en cada respuesta.", report: "Report-Only: los navegadores solo envían avisos. Esta política no bloquea nada.", meta: "En una etiqueta <meta>, los navegadores ignoran frame-ancestors, sandbox y report-uri.", comma: (n) => `Política ${n}`,
+    nonce: "código con este nonce",
+    hash: "código con este hash",
+    empty: "nada",
+    all: "todo",
+    unknown: (name) => `${name}: los navegadores no conocen esta directiva.`,
+    repeated: (name) => `${name} está repetida: solo cuenta la primera.`,
+    quotes: (source) => `${source} necesita comillas simples: '${source}'.`,
+    badSource: (source) => `${source} no es un origen válido.`,
+    noScript: "Los scripts no tienen límite: añade default-src o script-src.",
+    inline: (name) => `${name} permite 'unsafe-inline': el código inyectado se ejecutaría. Usa un nonce o hashes.`,
+    eval: (name) => `${name} permite 'unsafe-eval': evítalo si puedes.`,
+    wide: (name, source) => `${name} permite ${source}: un atacante puede cargar código desde ahí.`,
+    object: "Añade object-src 'none' para bloquear los plugins.",
+    base: "Añade base-uri 'none' o 'self': no se hereda de default-src.",
+    ancestors: "Sin frame-ancestors, cualquier sitio puede incluir esta página (salvo que X-Frame-Options lo impida).",
+    form: "Sin form-action, los formularios se pueden enviar a cualquier sitio: no se hereda de default-src.",
+    none: (name) => `En ${name}, 'none' se ignora porque hay otros orígenes.`,
+    dynamicAlone: (name) =>
+      `${name} tiene 'strict-dynamic' pero ningún nonce ni hash, así que bloquea todos los scripts.`,
+    example: "El nonce debe ser distinto en cada respuesta.",
+    report: "Report-Only: los navegadores solo envían avisos. Esta política no bloquea nada.",
+    meta: "En una etiqueta <meta>, los navegadores ignoran frame-ancestors, sandbox y report-uri.",
+    comma: (number) => `Política ${number}`,
   },
 };
 
-function explain(policy, t, at) {
-  const found = {}, meaning = [], warnings = [];
+// Sources that let anyone put code in the page.
+const WIDE = ["*", "https:", "http:", "data:", "blob:"];
+const MOST = 20;
+
+const isKeyword = (source) => Object.hasOwn(SOURCES, source);
+const isHash = (source) => HASH.test(source);
+const isNonce = (source) => NONCE.test(source);
+
+// Capital letters do not matter in keywords and schemes, but they do in the rest.
+function normalize(source) {
+  const isPlain = /^'(?!nonce-|sha)/i.test(source) || /^[a-z]+:$/i.test(source);
+  return isPlain ? source.toLowerCase() : source;
+}
+
+function describeSource(source, lang) {
+  if (isKeyword(source)) return SOURCES[source][lang];
+  if (isNonce(source)) return TEXT[lang].nonce;
+  return isHash(source) ? TEXT[lang].hash : source;
+}
+
+function checkSources(name, sources, words) {
+  const warnings = [];
+  for (const source of sources) {
+    const lacksQuotes = isKeyword(`'${source.toLowerCase()}'`) || /^(nonce|sha(256|384|512))-/i.test(source);
+    const isKnown = isKeyword(source) || isHash(source) || isNonce(source);
+    if (lacksQuotes) warnings.push(words.quotes(source));
+    else if (source.startsWith("'") && !isKnown) warnings.push(words.badSource(source));
+  }
+  if (sources.length > 1 && sources.includes("'none'")) warnings.push(words.none(name));
+  return warnings;
+}
+
+// Reads a policy. `found` has the values of each directive, and `meaning` a text for each one.
+function readPolicy(policy, lang) {
+  const words = TEXT[lang];
+  const found = {};
+  const meaning = [];
+  const warnings = [];
   for (const part of policy.split(";")) {
-    const [raw, ...values] = part.trim().split(/\s+/), name = raw.toLowerCase();
+    const [written, ...values] = part.trim().split(/\s+/);
+    const name = written.toLowerCase();
     if (!name) continue;
-    if (name in found) { warnings.push(t.repeated(name)); continue; }
-    if (Object.hasOwn(OTHERS, name)) { found[name] = values; meaning.push(`${name}: ${OTHERS[name][at]}${values.length ? ` ${values.join(" ")}` : ""}`); continue; }
-    if (!Object.hasOwn(DIRECTIVES, name)) { meaning.push(t.unknown(raw)); continue; }
-    const sources = values.map((v) => (/^'(?!nonce-|sha)/i.test(v) || /^[a-z]+:$/i.test(v) ? v.toLowerCase() : v));
-    found[name] = sources;
-    for (const s of sources) {
-      if (Object.hasOwn(SOURCES, `'${s.toLowerCase()}'`) || /^(nonce|sha(256|384|512))-/i.test(s)) warnings.push(t.quotes(s));
-      else if (s.startsWith("'") && !Object.hasOwn(SOURCES, s) && !HASH.test(s) && !NONCE.test(s)) warnings.push(t.badSource(s));
+    if (name in found) {
+      warnings.push(words.repeated(name));
+    } else if (Object.hasOwn(OTHERS, name)) {
+      found[name] = values;
+      meaning.push(`${name}: ${[OTHERS[name][lang], ...values].join(" ")}`);
+    } else if (Object.hasOwn(DIRECTIVES, name)) {
+      const sources = values.map(normalize);
+      found[name] = sources;
+      warnings.push(...checkSources(name, sources, words));
+      const allowed = new Set(sources.map((source) => describeSource(source, lang)));
+      meaning.push(`${name}: ${DIRECTIVES[name][lang]}\n  ${[...allowed].join(", ") || words.empty}`);
+    } else {
+      meaning.push(words.unknown(written));
     }
-    if (sources.length > 1 && sources.includes("'none'")) warnings.push(t.none(name));
-    const words = sources.map((s) => (Object.hasOwn(SOURCES, s) ? SOURCES[s][at] : NONCE.test(s) ? t.nonce : HASH.test(s) ? t.hash : s));
-    meaning.push(`${name}: ${DIRECTIVES[name][at]}\n  ${words.length ? [...new Set(words)].join(", ") : t.empty}`);
   }
-  const from = ["script-src", "default-src"].find((n) => n in found), scripts = found[from];
-  if (!scripts) warnings.push(t.noScript);
-  else {
-    const trusted = scripts.some((s) => HASH.test(s) || NONCE.test(s)), dynamic = scripts.includes("'strict-dynamic'");
-    // A nonce, a hash or 'strict-dynamic' makes browsers ignore 'unsafe-inline'; 'strict-dynamic' also ignores lists of sites.
-    if (scripts.includes("'unsafe-inline'") && !trusted && !dynamic) warnings.push(t.inline(from));
-    if (scripts.includes("'unsafe-eval'")) warnings.push(t.eval(from));
-    if (!dynamic) for (const s of ["*", "https:", "http:", "data:", "blob:"]) if (scripts.includes(s)) warnings.push(t.wide(from, s));
-    if (dynamic && !trusted) warnings.push(t.dynamicAlone(from));
-    if (scripts.some((s) => NONCE.test(s))) warnings.push(t.example);
+  return { found, meaning, warnings };
+}
+
+// The weak points of what decides which scripts run.
+function checkScripts(found, words) {
+  const name = ["script-src", "default-src"].find((directive) => directive in found);
+  if (!name) return [words.noScript];
+  const sources = found[name];
+  const warnings = [];
+  const isTrusted = sources.some((source) => isHash(source) || isNonce(source));
+  const isDynamic = sources.includes("'strict-dynamic'");
+  // A nonce, a hash or 'strict-dynamic' makes browsers ignore 'unsafe-inline'; 'strict-dynamic' also ignores lists of
+  // sites.
+  if (sources.includes("'unsafe-inline'") && !isTrusted && !isDynamic) warnings.push(words.inline(name));
+  if (sources.includes("'unsafe-eval'")) warnings.push(words.eval(name));
+  if (!isDynamic) {
+    for (const source of WIDE) if (sources.includes(source)) warnings.push(words.wide(name, source));
   }
-  const objects = found["object-src"] || found["default-src"];
-  if (!objects || (objects.length && !objects.includes("'none'") && !found["object-src"])) warnings.push(t.object);
-  if (!found["base-uri"]) warnings.push(t.base);
-  if (!found["form-action"]) warnings.push(t.form);
-  if (!found["frame-ancestors"]) warnings.push(t.ancestors);
+  if (isDynamic && !isTrusted) warnings.push(words.dynamicAlone(name));
+  if (sources.some(isNonce)) warnings.push(words.example);
+  return warnings;
+}
+
+// Without its own rule, plugins follow default-src, which only stops them if it allows nothing.
+function letsPluginsIn(found) {
+  if (found["object-src"]) return false;
+  const sources = found["default-src"];
+  return !sources || (sources.length > 0 && !sources.includes("'none'"));
+}
+
+function explain(policy, lang) {
+  const words = TEXT[lang];
+  const { found, meaning, warnings } = readPolicy(policy, lang);
+  warnings.push(...checkScripts(found, words));
+  if (letsPluginsIn(found)) warnings.push(words.object);
+  if (!found["base-uri"]) warnings.push(words.base);
+  if (!found["form-action"]) warnings.push(words.form);
+  if (!found["frame-ancestors"]) warnings.push(words.ancestors);
   return { meaning, warnings: [...new Set(warnings)] };
 }
 
+const HEADER = /^content-security-policy(-report-only)?\s*:/i;
+const BEFORE_HEADER = /^\s*(?=content-security-policy(?:-report-only)?\s*:)/im;
+const META = /<meta\b[^>]*?\bcontent\s*=\s*(?:"([^"]*)"|'([^']*)')/i;
+
+// There can be several headers, and each can hold several policies separated by commas. All of them apply.
+function splitPolicies(text) {
+  return text.split(BEFORE_HEADER).flatMap((header) => {
+    const [name = "", reportOnly] = header.match(HEADER) || [];
+    const policies = header.slice(name.length).split(",");
+    return policies.filter((policy) => /[^\s;]/.test(policy)).map((policy) => ({ policy, isReportOnly: !!reportOnly }));
+  });
+}
+
 export default {
-  name: { en: "Content Security Policy explained", es: "Entender una Content Security Policy" },
-  about: { en: "What each part of a CSP allows, and its weak points", es: "Qué permite cada parte de una CSP y sus puntos débiles" },
+  name: {
+    en: "Content Security Policy explained",
+    es: "Entender una Content Security Policy",
+  },
+  about: {
+    en: "What each part of a CSP allows, and its weak points",
+    es: "Qué permite cada parte de una CSP y sus puntos débiles",
+  },
   category: "security",
-  fields: [{ id: "text", type: "textarea", label: { en: "Policy", es: "Política" }, example: "Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.example.com; img-src * data:; frame-ancestors 'none'" }],
+  fields: [
+    {
+      id: "text",
+      type: "textarea",
+      label: { en: "Policy", es: "Política" },
+      example:
+        "Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline' " +
+        "https://cdn.example.com; img-src * data:; frame-ancestors 'none'",
+    },
+  ],
+
   run({ text }, lang) {
-    const t = TEXT[lang], tag = text.match(/<meta\b[^>]*?\bcontent\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
-    const body = (tag ? (tag[1] ?? tag[2]).replace(/&#39;|&apos;/g, "'") : text).trim();
-    // There can be several headers, and each can hold several policies separated by commas. All of them apply.
-    const policies = body.split(/^\s*(?=content-security-policy(?:-report-only)?\s*:)/im).flatMap((header) => {
-      const name = header.match(/^content-security-policy(-report-only)?\s*:/i);
-      return header.slice(name?.[0].length).split(",").filter((policy) => /[^\s;]/.test(policy)).map((policy) => ({ policy, report: !!name?.[1] }));
-    });
-    if (!policies.length) throw fail("Type a policy such as default-src 'self'.", "Escribe una política como default-src 'self'.");
-    if (policies.length > 20) throw fail("There are too many policies.", "Hay demasiadas políticas.");
-    return policies.flatMap(({ policy, report }, i) => {
-      const { meaning, warnings } = explain(policy, t, lang === "es" ? 1 : 0), prefix = (l) => (policies.length > 1 ? `${TEXT[l].comma(i + 1)}: ` : "");
-      if (report) warnings.unshift(t.report);
-      if (tag) warnings.push(t.meta);
-      return [
-        { label: { en: `${prefix("en")}What it allows`, es: `${prefix("es")}Qué permite` }, value: meaning.join("\n") || t.all },
-        ...(warnings.length ? [{ label: { en: `${prefix("en")}To review`, es: `${prefix("es")}Para revisar` }, value: warnings.join("\n") }] : []),
-      ];
+    const [tag, ...contents] = text.match(META) || [];
+    const content = contents.find((found) => found !== undefined)?.replace(/&#39;|&apos;/g, "'");
+    const policies = splitPolicies((content ?? text).trim());
+    if (!policies.length) {
+      throw fail("Type a policy such as default-src 'self'.", "Escribe una política como default-src 'self'.");
+    }
+    if (policies.length > MOST) throw fail("There are too many policies.", "Hay demasiadas políticas.");
+
+    const words = TEXT[lang];
+    return policies.flatMap(({ policy, isReportOnly }, i) => {
+      const { meaning, warnings } = explain(policy, lang);
+      if (isReportOnly) warnings.unshift(words.report);
+      if (tag) warnings.push(words.meta);
+      const hasSeveral = policies.length > 1;
+      const label = (en, es) => ({
+        en: hasSeveral ? `${TEXT.en.comma(i + 1)}: ${en}` : en,
+        es: hasSeveral ? `${TEXT.es.comma(i + 1)}: ${es}` : es,
+      });
+      const parts = [{ label: label("What it allows", "Qué permite"), value: meaning.join("\n") || words.all }];
+      if (warnings.length) parts.push({ label: label("To review", "Para revisar"), value: warnings.join("\n") });
+      return parts;
     });
   },
 };

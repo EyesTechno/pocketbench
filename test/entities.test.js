@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { entities } from "../tools/index.js";
 
-const encode = (text, all = false) => entities.run({ text, mode: "encode", all }), decode = (text) => entities.run({ text, mode: "decode" });
+const encode = (text, all = false) => entities.run({ text, mode: "encode", all });
+const decode = (text) => entities.run({ text, mode: "decode" });
 
 test("escapes what HTML needs, or everything", () => {
   assert.equal(encode(`<a b="c">'é' & co</a>`), "&lt;a b=&quot;c&quot;&gt;&#39;é&#39; &amp; co&lt;/a&gt;");
@@ -11,7 +12,10 @@ test("escapes what HTML needs, or everything", () => {
 });
 
 test("reads names and codes", () => {
-  assert.equal(decode("&lt;&eacute;&Eacute;&euro;&hellip;&apos;&#39;&#x1F389;&#X41;&thetasym;&yuml;&diams;&spades;&rarr;"), "<éÉ€…''🎉Aϑÿ♦♠→");
+  assert.equal(
+    decode("&lt;&eacute;&Eacute;&euro;&hellip;&apos;&#39;&#x1F389;&#X41;&thetasym;&yuml;&diams;&spades;&rarr;"),
+    "<éÉ€…''🎉Aϑÿ♦♠→",
+  );
   assert.equal(decode("&amp;lt;"), "&lt;");
   assert.equal(decode("&#150;&#x80;&#0;&#xD800;&#99999999999;"), "–€\ufffd\ufffd\ufffd");
   assert.equal(decode("a & b &nope; &constructor; &amp"), "a & b &nope; &constructor; &amp");

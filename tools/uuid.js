@@ -11,17 +11,43 @@ function create(version, now) {
 
 export default {
   name: { en: "UUID generator", es: "Generar UUID" },
-  about: { en: "Create random (v4) or time-ordered (v7) UUIDs", es: "Crea UUID aleatorios (v4) u ordenados por fecha (v7)" },
+  about: {
+    en: "Create random (v4) or time-ordered (v7) UUIDs",
+    es: "Crea UUID aleatorios (v4) u ordenados por fecha (v7)",
+  },
   category: "generate",
   again: true,
   fields: [
-    { id: "version", type: "select", label: { en: "Version", es: "Versión" }, options: { 4: { en: "4: random", es: "4: aleatorio" }, 7: { en: "7: starts with the date, sorts well in databases", es: "7: empieza por la fecha, se ordena bien en bases de datos" } } },
-    { id: "count", type: "number", label: { en: "How many", es: "Cuántos" }, value: "1", min: 1, max: 1000, step: 1 },
+    {
+      id: "version",
+      type: "select",
+      label: { en: "Version", es: "Versión" },
+      options: {
+        4: { en: "4: random", es: "4: aleatorio" },
+        7: {
+          en: "7: starts with the date, sorts well in databases",
+          es: "7: empieza por la fecha, se ordena bien en bases de datos",
+        },
+      },
+    },
+    {
+      id: "count",
+      type: "number",
+      label: { en: "How many", es: "Cuántos" },
+      value: "1",
+      min: 1,
+      max: 1000,
+      step: 1,
+    },
   ],
+
   run({ version, count }) {
     const total = Number(count);
-    if (!Number.isInteger(total) || total < 1 || total > 1000) throw fail("Choose from 1 to 1000.", "Elige entre 1 y 1000.");
-    const now = Date.now(), list = Array.from({ length: total }, () => create(Number(version), now));
+    if (!Number.isInteger(total) || total < 1 || total > 1000) {
+      throw fail("Choose from 1 to 1000.", "Elige entre 1 y 1000.");
+    }
+    const now = Date.now();
+    const list = Array.from({ length: total }, () => create(Number(version), now));
     // Those made in the same millisecond differ only in their random part, so sorting keeps v7 in order.
     return (version === "7" ? list.sort() : list).join("\n");
   },
