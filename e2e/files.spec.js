@@ -86,3 +86,17 @@ test("converts, resizes and compresses several images at once", async ({ page })
   await expect(page.getByRole("img", { name: "one.webp" })).toBeVisible();
   expect(await page.evaluate(async () => (await window.shown.find((blob) => blob.type === "image/webp").text()).slice(8, 12))).toBe("WEBP");
 });
+
+test("removes the camera data of a photo and keeps it upright", async ({ page }) => {
+  await page.goto("/#photoData");
+  // What a phone writes: Exif with the turn (6: on its side) and a camera, before the picture itself.
+  const exif = Buffer.from([255, 225, 0, 0, 69, 120, 105, 102, 0, 0, 77, 77, 0, 42, 0, 0, 0, 8, 0, 2, 1, 16, 0, 2, 0, 0, 0, 8, 0, 0, 0, 38, 1, 18, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0, ...Buffer.from("Phone 3\0")]);
+  exif.writeUInt16BE(exif.length - 2, 2);
+  const jpeg = await drawn(page, "image/jpeg", 40, 20), photo = Buffer.concat([jpeg.subarray(0, 2), exif, jpeg.subarray(2)]);
+  await page.locator("#field-files").setInputFiles({ name: "a.jpg", mimeType: "image/jpeg", buffer: photo });
+  await expect(page.locator("pre")).toContainText("Camera: Phone 3");
+  await expect.poll(() => page.getByRole("img", { name: "a.jpg" }).evaluate((i) => [i.naturalWidth, i.naturalHeight].join())).toBe("20,40");
+  const clean = await save(page, "a.jpg");
+  expect(clean.includes("Phone")).toBe(false);
+  expect(clean.length).toBeLessThan(photo.length);
+});

@@ -59,6 +59,7 @@ export default {
   password: "generator strong secure generador",
   people: "fake mock dummy faker user person profile customer identity persona usuarios perfil clientes falsas datos de prueba",
   phones: "fake mock dummy telephone mobile cell 555 teléfono móvil número falsos",
+  photoData: "exif gps xmp iptc geolocation geotag image imagen imágenes picture pictures photos fotos location privacy privacidad delete strip clean scrub viewer view read ver leer borrar eliminar limpiar quitar remove from an my de una la mi",
   pkce: "oauth code verifier challenge",
   randomBytes: "secret api key token generator secreto",
   randomDates: "fake mock dummy birthday birth date of time aleatorias fecha nacimiento cumpleaños",
