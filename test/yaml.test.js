@@ -31,6 +31,7 @@ test("reads maps, lists and comments", () => {
 test("reads values as the core schema says", () => {
   assert.deepEqual(read("[no, yes, True, ~, null, 010, 0x1F, 0o17, +5, -1.5e3, .5, 1_000, 2026-01-31, 12:30, '1', !!str 1]"), ["no", "yes", true, null, null, 10, 31, 15, 5, -1500, 0.5, "1_000", "2026-01-31", "12:30", "1", "1"]);
   assert.match(yaml.run({ text: "id: 12345678901234567891", mode: "json" })[0].value, /12345678901234567891/);
+  assert.equal(yaml.run({ text: "[12e4567, 1e1000, 0.1234567890123456789, +007.50, .5e1, -1., 1.e2, -.5]", mode: "json" })[0].value.replace(/\s+/g, ""), "[12e4567,1e1000,0.1234567890123456789,7.5,5,-1,100,-0.5]");
   assert.throws(() => read("a: .inf"), /no way to write/);
 });
 

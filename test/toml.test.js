@@ -14,6 +14,7 @@ test("reads values", () => {
   assert.deepEqual(read('a = [1_000, +5, -0, 0xDEAD_beef, 0o17, 0b101, 6.02e2_3, -0.5, true, 1979-05-27T07:32:00Z, 1979-05-27, 07:32:00]').a, [1000, 5, 0, 0xdeadbeef, 15, 5, 6.02e23, -0.5, true, "1979-05-27T07:32:00Z", "1979-05-27", "07:32:00"]);
   assert.deepEqual(read(`a = ["\\u00f1\\U0001F389\\t", 'C:\\new', """\nx\\\n   y "q" """, '''\n'l'\nm''', """"a""""]`).a, ["ñ🎉\t", "C:\\new", 'x' + 'y "q" ', "'l'\nm", '"a"']);
   assert.match(toml.run({ text: "id = 9007199254740993" }), /9007199254740993/);
+  assert.match(toml.run({ text: "a = [+1_0e1_000, 0.1234567890123456789]" }), /10e1000,\s+0.1234567890123456789/);
 });
 
 test("explains what is wrong, with its line", () => {

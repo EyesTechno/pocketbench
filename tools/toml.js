@@ -75,7 +75,7 @@ function parseToml(source) {
     if (word === "true" || word === "false") return word === "true";
     if (/^[-+]?(?:0|[1-9](?:_?\d)*)$/.test(word)) return parseJson(word.replace(/[+_]/g, "").replace(/^-0$/, "0"));
     if (/^0(?:x[\da-fA-F](?:_?[\da-fA-F])*|o[0-7](?:_?[0-7])*|b[01](?:_?[01])*)$/.test(word)) return parseJson(String(BigInt(word.replaceAll("_", ""))));
-    if (/^[-+]?(?:0|[1-9](?:_?\d)*)(?:\.\d(?:_?\d)*)?(?:[eE][-+]?\d(?:_?\d)*)?$/.test(word)) return Number(word.replaceAll("_", ""));
+    if (/^[-+]?(?:0|[1-9](?:_?\d)*)(?:\.\d(?:_?\d)*)?(?:[eE][-+]?\d(?:_?\d)*)?$/.test(word)) return parseJson(word.replace(/_|^\+/g, ""));
     at = start;
     if (/^[-+]?(?:inf|nan)$/.test(word)) throw fail(`JSON has no way to write ${word}.`, `JSON no tiene forma de escribir ${word}.`);
     throw word && !/["'[{]/.test(word) ? wrong(`${word} is not a value. Text needs quotes.`, `${word} no es un valor. El texto lleva comillas.`) : unexpected();
