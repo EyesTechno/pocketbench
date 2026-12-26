@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import * as tools from "../tools/index.js";
 import keywords from "../tools/keywords.js";
-import { search } from "../tools/search.js";
+import { search, searchClosest } from "../tools/search.js";
 
 test("finds tools by the words people use", () => {
   const known = {
@@ -144,6 +144,69 @@ test("finds the tools for images and files by what people want to do", () => {
   for (const [text, id] of Object.entries(known)) {
     assert.ok(search(tools, text, "es").slice(0, 3).includes(id), `${text}: ${search(tools, text, "es")}`);
   }
+});
+
+// What people type on other sites: "generator", "converter", "online", or a question.
+test("finds a tool by a sentence and by any word for what it does", () => {
+  const known = {
+    "json validator": "json",
+    "json viewer online": "json",
+    "visor de json": "json",
+    "hex to rgb": "color",
+    "hex a rgb": "color",
+    "password generator": "password",
+    "generador de contraseñas": "password",
+    "uuid generator": "uuid",
+    "uuid decoder": "uuidInspect",
+    "validar uuid": "uuidInspect",
+    "jwt debugger": "jwt",
+    "word counter": "count",
+    "contador de palabras": "count",
+    "timestamp converter": "timestamp",
+    "current timestamp": "timestamp",
+    "cron generator": "cron",
+    "regex tester": "regex",
+    "probar regex": "regex",
+    "chmod calculator": "chmod",
+    "calculadora de porcentajes": "percentages",
+    "md5 generator": "checksum",
+    "sha256 generator": "hash",
+    "remove duplicate lines": "lines",
+    "eliminar líneas duplicadas": "lines",
+    "sort alphabetically": "lines",
+    "convertir a mayúsculas": "cases",
+    "fake name generator": "names",
+    "nombres aleatorios": "names",
+    "validador yaml": "yaml",
+    "what week is it": "week",
+    "en qué semana estamos": "week",
+    "how many days between dates": "dates",
+    "google authenticator": "totp",
+    "zero width space": "unicode",
+    "huso horario": "timezones",
+    "png to jpg": "imageConvert",
+    "diff checker": "diff",
+    "calculadora de subredes": "cidr",
+  };
+  for (const [text, id] of Object.entries(known)) {
+    for (const lang of ["en", "es"]) {
+      const found = search(tools, text, lang);
+      assert.ok(found.slice(0, 3).includes(id), `${text} (${lang}): ${found}`);
+    }
+  }
+});
+
+test("puts the tools for every day before others that match the same", () => {
+  assert.equal(search(tools, "json", "en")[0], "json");
+  assert.equal(search(tools, "json", "es")[0], "json");
+});
+
+test("offers the closest tools when none has every word", () => {
+  assert.deepEqual(search(tools, "cmyk to rgb", "en"), []);
+  assert.equal(searchClosest(tools, "cmyk to rgb", "en")[0], "color");
+  assert.equal(searchClosest(tools, "curl to python", "en")[0], "curl");
+  assert.deepEqual(searchClosest(tools, "zzzz", "en"), []);
+  assert.deepEqual(searchClosest(tools, "zzzz generator online", "en"), []);
 });
 
 test("keywords belong to a tool", () => {

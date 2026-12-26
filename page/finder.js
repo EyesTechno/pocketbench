@@ -1,6 +1,6 @@
 // The search of tools and actions. It opens over any tool, and it also chooses where to send a result.
 import related from "../tools/related.js";
-import { search } from "../tools/search.js";
+import { search, searchClosest } from "../tools/search.js";
 import catalog from "./catalog.js";
 import { $, el, iconButton } from "./dom.js";
 import { language, name, t } from "./language.js";
@@ -21,8 +21,9 @@ const group = (label, options) => {
   return [el("div", { role: "group", ariaLabel: label }, title, ...options)];
 };
 
-function countText(count) {
+function countText(count, isExact) {
   if (!count) return t("none");
+  if (!isExact) return t("closest");
   return count === 1 ? t("one") : `${count} ${t("many")}`;
 }
 
@@ -67,10 +68,11 @@ export function openFinder({ title, pick, only = () => true, actions = [], curre
     );
 
   function drawFound(query) {
-    const found = search(catalog, query, language()).filter(only);
+    const exact = search(catalog, query, language()).filter(only);
+    const found = exact.length ? exact : searchClosest(catalog, query, language()).filter(only);
     const isAsked = ([label]) => withoutAccents(label).includes(withoutAccents(query));
     list.replaceChildren(...found.map(toolOption), ...actionGroup(actions.filter(isAsked)));
-    count.textContent = countText(found.length);
+    count.textContent = countText(found.length, exact.length > 0);
   }
   function drawAll() {
     const first = send

@@ -50,6 +50,9 @@ test("goes to the search with the keyboard", async ({ page }) => {
   await expectAccessible(page);
   await page.keyboard.type("zzzz");
   await expect(page.getByText("No tool matches.")).toBeVisible();
+  await finder(page).fill("cmyk to rgb");
+  await expect(page.getByText("These are the closest.")).toBeVisible();
+  await expect(marked(page)).toContainText("Color converter");
   await finder(page).fill("json");
   await expect(marked(page)).toContainText("JSON");
   const options = page.locator("#found [role=option]");
