@@ -2,7 +2,7 @@ import { fail } from "./fail.js";
 
 const short = (n) => String(Number(n.toFixed(4)));
 // Comments, quoted text and url() pass through untouched.
-const TOKEN = /\/\*[^]*?(?:\*\/|$)|"(?:\\[^]|[^"\\])*"|'(?:\\[^]|[^'\\])*'|url\([^)]*(?:\)|$)|[()]|(?<![\w.#-])([+-]?(?:\d+\.?\d*|\.\d+))(px|rem)?(?![\w.%-])/gi;
+const TOKEN = /\/\*[^]*?(?:\*\/|$)|"(?:\\[^]|[^"\\])*"|'(?:\\[^]|[^'\\])*'|url\([^)]*(?:\)|$)|@(?:media|import|custom-media)\b|[(){;]|(?<![\w.#-])([+-]?(?:\d+\.?\d*|\.\d+))(px|rem)?(?![\w.%-])/gi;
 
 export default {
   name: { en: "px to rem", es: "px a rem" },
@@ -19,14 +19,17 @@ export default {
     if (!(size > 0 && size < Infinity)) throw fail("Type how many pixels 1rem is, such as 16.", "Escribe cuántos píxeles son 1rem, por ejemplo 16.");
     // Numbers without a unit only count when there is nothing but numbers.
     const bare = /^[\s\d.+-]+$/.test(text);
-    let depth = 0;
+    // In a media query 1rem is the size the browser starts with, whatever the page sets on <html>.
+    let depth = 0, media = false;
     return text.replace(TOKEN, (all, number, unit) => {
       if (all === "(") depth++;
       if (all === ")") depth = Math.max(0, depth - 1);
+      if (all[0] === "@") media = true;
+      if (all === "{" || all === ";") media = false;
       if (number === undefined) return all;
-      const from = unit?.toLowerCase() || (bare && (to === "rem" ? "px" : "rem")), n = Number(number);
+      const from = unit?.toLowerCase() || (bare && (to === "rem" ? "px" : "rem")), n = Number(number), one = media ? 16 : size;
       if (!from || from === to || (keep && to === "rem" && Math.abs(n) === 1)) return all;
-      return n ? `${short(to === "rem" ? n / size : n * size)}${to}` : depth ? `0${to}` : "0"; // max(0, 1rem) is not valid CSS: inside a function zero needs its unit.
+      return n ? `${short(to === "rem" ? n / one : n * one)}${to}` : depth ? `0${to}` : "0"; // max(0, 1rem) is not valid CSS: inside a function zero needs its unit.
     });
   },
 };

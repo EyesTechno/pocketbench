@@ -24,6 +24,11 @@ test("keeps the unit of zero inside a function", () => {
   assert.equal(run("clamp(0rem, 1rem, 2rem)", "px"), "clamp(0px, 16px, 32px)");
 });
 
+test("uses 16px in media queries, whatever the root size", () => {
+  assert.equal(run("@media (min-width: 640px) { a { width: 640px } }\n@import 'x.css' (width > 320px); b { top: 10px }", "rem", "10"), "@media (min-width: 40rem) { a { width: 64rem } }\n@import 'x.css' (width > 20rem); b { top: 1rem }");
+  assert.equal(run("@media (min-width: 40rem) { a { width: 1rem } }", "px", "10"), "@media (min-width: 640px) { a { width: 10px } }");
+});
+
 test("stays fast with long input", () => {
   const start = performance.now();
   run("16px ".repeat(100000)); run("'".repeat(20000)); run("/*".repeat(20000)); run("9".repeat(20000)); run("url(".repeat(20000));
