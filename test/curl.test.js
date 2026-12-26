@@ -39,6 +39,17 @@ test("reads headers and passwords", async () => {
   assert.match(curl.run({ text: "curl a.b -b a=1" }), /^\/\/ Browsers ignore/);
 });
 
+test("reads the type and the file name of a form field", async () => {
+  const form = async (field) => { const v = (await sent(`curl a.b -F '${field}'`)).body.get("m"); return typeof v === "string" ? v : [await v.text(), v.type, v.name]; };
+  assert.deepEqual(await form('m={"a":1};type=application/json'), ['{"a":1}', "application/json", "blob"]);
+  assert.deepEqual(await form("m=v;filename=f.csv;type=text/csv;charset=utf-8"), ["v", "text/csv;charset=utf-8", "f.csv"]);
+  assert.equal(await form('m="a;b\\"c"'), 'a;b"c');
+  assert.equal(await form("m=v;x=y"), "v");
+  assert.equal(await form("m="), "");
+  assert.equal((await sent("curl a.b --form-string 'm=v;type=a/b'")).body.get("m"), "v;type=a/b");
+  assert.throws(() => curl.run({ text: "curl a.b -F 'm=v;headers=\"X: 1\"'" }), /cannot add headers/);
+});
+
 test("moves a password in the address to a header", async () => {
   const { url, headers } = await sent("curl 'https://us%40er:p%3Aw@a.b/c@d?e=f@g'");
   assert.equal(url, "https://a.b/c@d?e=f@g");
