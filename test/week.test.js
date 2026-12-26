@@ -39,3 +39,9 @@ test("rejects bad dates and weeks", () => {
   assert.throws(() => run("2025-W53"), /weeks 1 to 52/);
   assert.throws(() => run("2026-W00"), /weeks 1 to 53/);
 });
+
+test("without a date it answers for today", (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date(2026, 11, 26, 0, 30) });
+  assert.equal(week.run({ text: " " })[0].value, "2026-W52");
+  assert.match(week.run({ text: "" })[2].value, /December 26, 2026/);
+});

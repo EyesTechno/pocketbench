@@ -48,7 +48,7 @@ const ASK = {
 const MOST_OPTIONS = 20;
 const LONGEST_EXAMPLE = 120;
 
-const isOptional = (id, field) => /\(optional\)/.test(field.label.en) || (id === "cors" && field.id === "request");
+const isOptional = (id, field) => /\(optional\b/.test(field.label.en) || (id === "cors" && field.id === "request");
 
 // A list of options that is too long to send. Only the time zones have one.
 const isOpen = (field) => field.type === "select" && Object.keys(field.options).length > MOST_OPTIONS;

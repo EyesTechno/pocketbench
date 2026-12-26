@@ -36,3 +36,10 @@ test("rejects anything else", () => {
     assert.throws(() => values(text), /Type a timestamp/);
   }
 });
+
+test("without a date it answers for now, and keeps up with the clock", (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: 1766700000123 });
+  assert.deepEqual(values(""), ["2025-12-25T22:00:00.123Z", "1766700000", "1766700000123"]);
+  assert.ok(timestamp.live({ text: "" }));
+  assert.ok(!timestamp.live({ text: "0" }));
+});
