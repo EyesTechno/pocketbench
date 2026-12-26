@@ -102,7 +102,7 @@ test("offers every tool, by category", async ({ page }) => {
   await expect(all.getByRole("link", { name: "Week number" })).toBeVisible();
   await expect(all.locator("a")).toHaveCount(total);
   await page.keyboard.press("/");
-  await expect(page.locator("#found [role=option] strong")).toHaveCount(total + 2); // And two actions.
+  await expect(page.locator("#found [role=option] strong")).toHaveCount(total + 3); // And three actions.
 });
 
 test("keeps favourites at the top", async ({ page }) => {

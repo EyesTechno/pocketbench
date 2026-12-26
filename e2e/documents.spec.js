@@ -71,6 +71,15 @@ test("follows the language of the page", async ({ page }) => {
   await expect(ownPage).toHaveAttribute("href", "https://eyestechno.github.io/unbinary/es/");
 });
 
+test("the page in the frame has the colors chosen here", async ({ page }) => {
+  await serveUnbinary(page);
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/#documents");
+  await expect(page.locator("#status")).toBeEmpty();
+  await page.getByRole("button", { name: "Dark mode" }).click();
+  await expect(frameOf(page).locator("html")).toHaveCSS("color-scheme", "dark");
+});
+
 test("opens the search from inside the frame", async ({ page }) => {
   await serveUnbinary(page);
   await page.goto("/#documents");

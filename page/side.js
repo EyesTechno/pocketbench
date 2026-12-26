@@ -1,5 +1,5 @@
 // Where the list of tools goes: at the side of a wide screen and, on a narrow one, in a window of its own.
-import { $, button, el, icon, iconButton, isMac } from "./dom.js";
+import { $, button, el, icon, iconButton, isMac, logo } from "./dom.js";
 import { t } from "./language.js";
 import { setSize, size } from "./remembered.js";
 import { drawTree, recentRows } from "./tree.js";
@@ -8,9 +8,8 @@ const isSideOpen = () => size("side") !== false;
 export const toggleSide = () => setSize("side", !isSideOpen());
 
 function homeLink(current) {
-  const logo = el("img", { src: "icon.svg", alt: "", width: 24, height: 24 });
   const link = el("a", { href: "#", className: "brand", ariaLabel: t("home"), title: "Pocketbench" });
-  link.append(logo, el("span", { textContent: "Pocketbench" }));
+  link.append(logo(), el("span", { textContent: "Pocketbench" }));
   if (!current) link.setAttribute("aria-current", "page");
   return link;
 }

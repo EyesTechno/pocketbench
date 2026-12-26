@@ -1,12 +1,13 @@
 // Puts the page together: which tool is on screen, the list beside it, the search and the keyboard.
 import { keep, put, target } from "./page/bench.js";
-import { $, button, canHover, el, iconButton, showIf } from "./page/dom.js";
+import { $, button, canHover, el, icon, iconButton, logo, showIf } from "./page/dom.js";
 import { openFinder } from "./page/finder.js";
-import { drawGuest } from "./page/guest.js";
+import { drawGuest, matchTheme } from "./page/guest.js";
 import { drawHome } from "./page/home.js";
 import { language, setLanguage, t } from "./page/language.js";
 import { visited } from "./page/remembered.js";
 import { drawSide, openList, toggleSide } from "./page/side.js";
+import { onSystemTheme, switchTheme, theme } from "./page/theme.js";
 import { drawTool } from "./page/tool.js";
 import * as tools from "./tools/index.js";
 
@@ -51,6 +52,7 @@ function find() {
     ...showIf(example, [t("example"), example]),
     ...showIf(clear, [t("clear"), clear]),
     [t("keySide"), toggle],
+    [themeLabel(), changeTheme],
     [t("other"), () => changeLanguage(language() === "en" ? "es" : "en")],
   ];
   openFinder({ title: t("find"), pick: go, current, actions });
@@ -78,10 +80,26 @@ function openTool(id) {
 }
 
 function drawTop() {
-  const logo = el("img", { src: "icon.svg", alt: "", width: 28, height: 28 });
-  const home = el("a", { href: "#", ariaLabel: t("home") }, logo, "Pocketbench");
+  const home = el("a", { href: "#", ariaLabel: t("home") }, logo(), "Pocketbench");
   const list = button(t("list"), () => openList(current));
   $("top").replaceChildren(home, list, iconButton("find", t("find"), find));
+}
+
+// The button says which colors it changes to.
+const themeLabel = () => t(theme() === "dark" ? "toLight" : "toDark");
+function drawTheme() {
+  const label = themeLabel();
+  Object.assign($("theme"), { ariaLabel: label, title: label });
+  $("theme").replaceChildren(icon(theme() === "dark" ? "light" : "dark"));
+}
+
+function changeTheme() {
+  switchTheme();
+  showTheme();
+}
+function showTheme() {
+  drawTheme();
+  matchTheme();
 }
 
 // Draws what the address says.
@@ -101,6 +119,7 @@ function route() {
   }
   updateSide();
   drawTop();
+  drawTheme();
   $("lang").setAttribute("aria-label", t("language"));
   $("lang").value = language();
   $("skip").textContent = t("skip");
@@ -124,6 +143,8 @@ function changeLanguage(code) {
 }
 
 $("lang").onchange = () => changeLanguage($("lang").value);
+$("theme").onclick = changeTheme;
+onSystemTheme(showTheme);
 $("skip").onclick = arrive;
 addEventListener("hashchange", () => {
   $("finder").close();

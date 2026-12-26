@@ -3,6 +3,7 @@ import * as tools from "../tools/index.js";
 import { drawAside, heading } from "./aside.js";
 import { $, button, el, paint } from "./dom.js";
 import { language, name, t } from "./language.js";
+import { theme } from "./theme.js";
 
 const PATIENCE = 15000; // Milliseconds.
 const SHARED_KEYS = ["k", "b"]; // With Ctrl or ⌘: the search and the list of tools.
@@ -19,6 +20,12 @@ function openPage() {
   } catch {
     return null;
   }
+}
+
+// The page in the frame would follow the system, and not what someone chose here.
+export function matchTheme() {
+  const page = frame && openPage();
+  if (page) page.documentElement.style.colorScheme = theme();
 }
 
 // On a small screen the frame is as tall as its page, so that there is one thing to scroll and not two.
@@ -54,6 +61,7 @@ function openFrame(id, address, status) {
     if (!page) return fail();
     status.textContent = "";
     frame.classList.remove("opening");
+    matchTheme();
     followHeight(page);
     shareKeys(page);
   };
