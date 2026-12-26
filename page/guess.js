@@ -25,6 +25,7 @@ const KINDS = [
   [/^(export\s+)?[A-Z_][A-Z\d_]*=.*$/m, ["env"]],
   [/^(?=[\s\S]{12})(?=[\s\S]*[A-Z\d+/=])[\w+/-]+={0,2}$/, [["base64", decode]]],
   [/^(---\s|[\w-]+:(\s|$))/m, ["yaml"]],
+  [/^(#{1,6} \S.*|[-*] \[[ x]\] .*|```.*)$/m, ["markdown"]],
 ];
 
 export function guess(source) {

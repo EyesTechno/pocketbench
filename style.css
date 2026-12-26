@@ -166,6 +166,18 @@ footer { display: flex; align-items: center; justify-content: space-between; gap
 .palette { display: flex; height: 72px; margin: 10px 12px; border: 1px solid var(--line); overflow: hidden; }
 .palette span { flex: 1; }
 .qr { width: 260px; max-height: none; padding: 0; }
+.document { margin: 10px 12px; padding: 14px 18px; background: var(--panel); border: 1px solid var(--line); overflow: auto; overflow-wrap: anywhere; font-size: 15px; }
+.document :is(h1, h2, h3, h4, h5, h6) { margin: 1em 0 .4em; line-height: 1.25; font-size: 15px; font-weight: 650; }
+.document h1 { font-size: 26px; } .document h2 { font-size: 21px; } .document h3 { font-size: 18px; }
+.document :is(p, ul, ol, dl, pre, table) { margin: .7em 0; }
+.document > :first-child { margin-top: 0; } .document > :last-child { margin-bottom: 0; }
+.document :is(ul, ol) { padding-left: 28px; } .document ul { list-style: disc; } .document .task { list-style: none; }
+.document li :is(ul, ol) { margin: 0; }
+.document code { font: .9em var(--mono); }
+.document pre { background: var(--head); border: 1px solid var(--line); }
+.document blockquote { margin: 1em 0; padding-left: 14px; border-left: 4px solid var(--line); color: var(--soft); }
+.document table { border-collapse: collapse; } .document :is(th, td) { padding: 6px 12px; border: 1px solid var(--line); overflow-wrap: normal; }
+.document img { max-width: 100%; } .document .absent { color: var(--soft); border: 1px dashed var(--line); padding: 0 6px; }
 
 /* The search */
 dialog { width: min(640px, 100vw); max-width: none; max-height: min(620px, 84vh); margin: 9vh auto 0; padding: 0; color: var(--ink); background: var(--panel); border: 1px solid var(--edge); border-radius: 4px; overflow: hidden; }

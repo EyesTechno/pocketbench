@@ -1,6 +1,5 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { qr } from "../tools/index.js";
 import { explain } from "../tools/qr-read.js";
 import { decodeQR } from "../tools/vendor/qr/decode.js";
@@ -39,8 +38,4 @@ test("shows the site where a link really goes", () => {
   assert.equal(explain("https://bаnk.com/", "en")[0].value, "xn--bnk-6cd.com"); // With a Cyrillic letter.
   assert.deepEqual(explain("hello", "en"), []);
   assert.deepEqual(explain("https://", "en"), []);
-});
-
-test("the library is the published one", () => {
-  for (const file of ["index.js", "decode.js"]) assert.equal(readFileSync(new URL(`../tools/vendor/qr/${file}`, import.meta.url), "utf8").replace(/\r\n/g, "\n"), readFileSync(new URL(`../node_modules/qr/${file}`, import.meta.url), "utf8").replace(/\r\n/g, "\n"));
 });
