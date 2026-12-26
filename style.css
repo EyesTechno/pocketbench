@@ -11,10 +11,10 @@
   --edge: light-dark(#85848d, #7b7a83);
   --accent: light-dark(#b3401f, #f0a585);
   --on-accent: light-dark(#ffffff, #1c1c1f);
-  --deep: light-dark(#2c2c31, #161618);
-  --deep-ink: #e4e2e0;
-  --deep-soft: #aeacb2;
-  --deep-line: light-dark(#45454d, #303036);
+  --deep: light-dark(#e3e3e7, #161618);
+  --deep-ink: light-dark(#29292e, #e4e2e0);
+  --deep-soft: light-dark(#55545c, #aeacb2);
+  --deep-line: light-dark(#cbcbd2, #303036);
   --mark: #f0a585;
   --on-mark: #1c1c1f;
   --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace;
@@ -153,7 +153,7 @@ svg {
 svg.logo {
   width: 28px;
   height: 28px;
-  fill: var(--mark);
+  fill: var(--accent);
   stroke: none;
 }
 .hidden {
@@ -204,7 +204,7 @@ svg.logo {
 }
 #top :focus-visible,
 #side :focus-visible {
-  outline-color: var(--mark);
+  outline-color: var(--accent);
 }
 #side {
   display: none;
@@ -1165,10 +1165,10 @@ footer {
 .tree .favourites [aria-current] {
   background: none;
   color: inherit;
-  box-shadow: inset 4px 0 var(--mark);
+  box-shadow: inset 4px 0 var(--accent);
 }
 .tree :focus-visible {
-  outline: 2px solid var(--mark);
+  outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
 .tree [aria-current]:focus-visible {
@@ -1221,7 +1221,7 @@ footer {
   rotate: 45deg;
 }
 .here .title > [aria-expanded="false"] {
-  box-shadow: inset 4px 0 var(--mark);
+  box-shadow: inset 4px 0 var(--accent);
 }
 .total {
   margin-left: auto;
@@ -1244,7 +1244,7 @@ footer {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--mark);
+  background: var(--accent);
 }
 
 /* The search */
@@ -1422,7 +1422,7 @@ dialog::backdrop {
     border-color: var(--deep-soft);
   }
   footer :focus-visible {
-    outline-color: var(--mark);
+    outline-color: var(--accent);
   }
   main {
     grid-area: 1 / 2 / 3 / 3;
@@ -1493,7 +1493,7 @@ dialog::backdrop {
     flex: none;
   }
   .find:hover {
-    border-color: var(--mark);
+    border-color: var(--accent);
   }
   .find span {
     flex: 1;

@@ -52,3 +52,11 @@ test("changes the colors from the search", async ({ page }) => {
   await page.getByRole("option", { name: "Dark mode" }).click();
   expect(await background(page)).toBe(DARK);
 });
+
+test("the list of tools is light in light mode, and can be read", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "light" });
+  await page.goto("/#json");
+  const bar = page.locator("#side, #top").filter({ visible: true }).first();
+  await expect(bar).toHaveCSS("background-color", "rgb(227, 227, 231)");
+  await expectAccessible(page);
+});
