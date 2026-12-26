@@ -65,10 +65,12 @@ export default {
   run({ text }, lang = "en") {
     const words = split(text.trim().replace(/^\$\s+/, ""));
     if (words.shift() !== "curl") throw fail("The command has to start with curl.", "La orden tiene que empezar por curl.");
-    const headers = [], data = [], form = [], notes = [], es = lang === "es";
-    let url, method, get = false, head = false, seconds = 0;
+    const headers = [], form = [], notes = [], es = lang === "es";
+    let body = null, url, method, user, bearer, get = false, head = false, seconds = 0;
     const has = (name) => headers.some(([k]) => k.toLowerCase() === name.toLowerCase());
-    const later = [];
+    const later = new Map(), cookies = [];
+    // curl puts & between the pieces, except before those of --json.
+    const add = (piece, gap = "&") => { body = (body ? body + gap : "") + piece; };
     const noFile = () => fail("fetch cannot read a file by its name. Put its contents in the command.", "fetch no puede leer un archivo por su nombre. Pon su contenido en la orden.");
     for (const [name, v] of options(words)) {
       if (name === "url") { if (url) throw fail("There is more than one address.", "Hay más de una dirección."); url = v; }
@@ -78,26 +80,26 @@ export default {
         if (!m) throw fail(`"${v}" is not a header such as Name: value.`, `«${v}» no es una cabecera del tipo Nombre: valor.`);
         // "Name:" removes the header in curl; "Name;" sends it empty.
         if (m[2] !== "") headers.push([m[1].trim(), (m[2] ?? "").trim()]);
-      } else if (name === "data-raw") data.push(v);
+      } else if (name === "data-raw") add(v);
       else if (["data", "data-binary", "data-ascii", "json"].includes(name)) {
         if (v.startsWith("@")) throw noFile();
-        data.push(v);
-        if (name === "json") later.push(["Content-Type", "application/json"], ["Accept", "application/json"]);
+        add(v, name === "json" ? "" : "&");
+        if (name === "json") later.set("Content-Type", "application/json").set("Accept", "application/json");
       } else if (name === "data-urlencode") {
         const m = /^([^=@]*)([=@])([^]*)$/.exec(v);
         if (m?.[2] === "@") throw noFile();
         const coded = encodeURIComponent(m ? m[3] : v).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
-        data.push(m?.[1] ? `${m[1]}=${coded}` : coded);
+        add(m?.[1] ? `${m[1]}=${coded}` : coded);
       } else if (name === "form" || name === "form-string") {
         const at = v.indexOf("=");
         if (at < 1) throw fail(`"${v}" is not a form field such as name=value.`, `«${v}» no es un campo del tipo nombre=valor.`);
         if (name === "form" && /^[@<]/.test(v.slice(at + 1))) throw noFile();
         form.push([v.slice(0, at), v.slice(at + 1)]);
-      } else if (name === "user") later.push(["Authorization", `Basic ${utf8(v.includes(":") ? v : `${v}:`)}`]);
-      else if (name === "oauth2-bearer") later.push(["Authorization", `Bearer ${v}`]);
-      else if (name === "cookie") { if (!v.includes("=")) throw noFile(); later.push(["Cookie", v]); }
-      else if (name === "user-agent") later.push(["User-Agent", v]);
-      else if (name === "referer") later.push(["Referer", v]);
+      } else if (name === "user") user = v;
+      else if (name === "oauth2-bearer") bearer = v;
+      else if (name === "cookie") { if (!v.includes("=")) throw noFile(); cookies.push(v); }
+      else if (name === "user-agent") later.set("User-Agent", v);
+      else if (name === "referer") later.set("Referer", v);
       else if (name === "get") get = true;
       else if (name === "head") head = true;
       else if (name === "max-time") { seconds = Number(v); if (!(seconds >= 0)) throw fail("--max-time needs a number of seconds.", "--max-time necesita un número de segundos."); }
@@ -105,11 +107,14 @@ export default {
       else if (!IGNORED.has(name)) throw fail(`fetch has no equivalent of --${name}.`, `fetch no tiene equivalente de --${name}.`);
     }
     if (!url) throw fail("The address is missing.", "Falta la dirección.");
-    if (data.length && form.length) throw fail("Use either data or a form, not both.", "Usa datos o un formulario, no los dos.");
+    if (body !== null && form.length) throw fail("Use either data or a form, not both.", "Usa datos o un formulario, no los dos.");
+    // curl joins the cookies; of any other repeated option it keeps the last one. A token wins over a password.
+    if (cookies.length) later.set("Cookie", cookies.join(";"));
+    if (bearer !== undefined) later.set("Authorization", `Bearer ${bearer}`);
+    else if (user !== undefined) later.set("Authorization", `Basic ${utf8(user.includes(":") ? user : `${user}:`)}`);
     // Values written by hand in -H win over the ones other options add.
     for (const [k, v] of later) if (!has(k)) headers.push([k, v]);
     if (!/^[a-z][a-z\d+.-]*:\/\//i.test(url)) url = `http://${url}`;
-    let body = data.length ? data.join("&") : null;
     if (get && body !== null) {
       const hash = url.indexOf("#"), base = hash < 0 ? url : url.slice(0, hash);
       url = base + (base.includes("?") ? "&" : "?") + body + (hash < 0 ? "" : url.slice(hash)); body = null;
