@@ -25,6 +25,9 @@ const CRON = new RegExp(raw`^(${CRON_WORDS}|(${CRON_NUMBERS}\s+){2}(${CRON_NAMES
 const CSS =
   /^(\/\*[^]*?\*\/\s*)*(@(media|font-face|keyframes|layer|supports|import|charset)\b|(?!<)[^{};=]+\{\s*[\w-]+\s*:[^{}]+[;}])/;
 
+// Elements that XML does not use, or the start of a page.
+const HTML = /^(<!doctype html|<(html|head|body|div|p|h[1-6]|ul|ol|table|article|section|main|span|a\s+href)[\s>])/i;
+
 // A tool that has to start with other options goes as [id, values].
 const decode = { mode: "decode" };
 const KINDS = [
@@ -38,6 +41,7 @@ const KINDS = [
   [/^(<\?xml[^>]*>\s*)?<svg[\s>]/i, ["svg", "xml"]],
   [SQL, ["sql"]],
   [CSS, ["css"]],
+  [HTML, ["htmlToMarkdown"]],
   [/^</, ["xml", "entities"]],
   [/^[a-z][a-z\d+.-]*:\/\/\S+$/i, ["url", "urlEncode"]],
   [/^[\da-f]{8}-([\da-f]{4}-){3}[\da-f]{12}$/i, ["uuidInspect", "idDate"]],

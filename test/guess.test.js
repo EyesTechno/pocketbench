@@ -26,6 +26,7 @@ test("the first guess is the right tool", () => {
     dataUrl: ["data:text/plain,hi", 'url("data:image/png;base64,AAAA")'],
     svg: ["<svg viewBox='0 0 1 1'/>"],
     xml: ["<a><b/></a>"],
+    htmlToMarkdown: ["<!DOCTYPE html><html lang='en'>", "<p>One</p>", '<ul class="a"><li>b</li></ul>'],
     css: [
       "a{color:red}",
       "/* x */\n.card > a:hover {\n  color: red;\n}",

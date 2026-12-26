@@ -43,7 +43,7 @@ It offers seven tools instead of one for each of the page:
 
 npx downloads it the first time. After that the server runs on your computer, does not connect to anything and reads no files. A tool that takes more than 5 seconds or too much memory is stopped. Your client does see what goes in and out, so do not give it real passwords, keys or tokens. The results can repeat text that you did not write, and that text can try to give orders to the client.
 
-Some tools stay on the page: the easing curve and the SVG to CSS converter need a screen, the ones for images and files need a file, and a model writes filler text on its own. To compare documents from a client, use the MCP server of [unbinary](https://github.com/EyesTechno/unbinary).
+Some tools stay on the page: the easing curve and the SVG to CSS converter need a screen, the ones for images and files need a file, HTML to Markdown needs a browser to read the HTML, and a model writes filler text on its own. To compare documents from a client, use the MCP server of [unbinary](https://github.com/EyesTechno/unbinary).
 
 ## Contributing
 

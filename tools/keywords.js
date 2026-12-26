@@ -47,6 +47,9 @@ export default {
   hash: "sha256 sha512 sha1 digest sri",
   hex: "hexdump binary utf-8",
   hmac: "sha256 sign webhook",
+  htmlToMarkdown:
+    "md convert converter convertir turndown copy web website docs word rich text formatted formato clipboard " +
+    "portapapeles texto enriquecido readme",
   httpStatus: "response error codes 500 301",
   iban: "bank account number fake mock ccc cuenta bancaria número banco falso",
   idDate: "snowflake objectid ksuid ulid timestamp",
