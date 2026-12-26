@@ -6,6 +6,7 @@ import { guess } from "../page/guess.js";
 
 test("the first guess is the right tool", () => {
   const known = {
+    sql: ["select a from t where b = 1", "-- all\nSELECT *\nFROM t", "insert into t values (1)", "with a as (select 1) select * from a"],
     jwt: ["eyJhbGciOiJIUzI1NiJ9.eyJhIjoxfQ.c2ln", "Bearer eyJhbGciOiJIUzI1NiJ9.eyJhIjoxfQ.c2ln"], json: ['{"a":1}', " [1]\n"], jsonLines: ['{"a":1}\n{"a":2}'], looseJson: ["{a: 1,}"],
     certificate: ["-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----"], jwk: ["-----BEGIN PUBLIC KEY-----\nMIIB"], sshKey: ["ssh-ed25519 AAAAC3Nz me@host"], curl: ["curl -X POST https://example.com"],
     dataUrl: ["data:text/plain,hi", 'url("data:image/png;base64,AAAA")'], svg: ["<svg viewBox='0 0 1 1'/>"], xml: ["<a><b/></a>"], url: ["https://example.com/a?b=1"], uuidInspect: ["01890a5d-ac96-774b-bcce-b302099a8057"],
@@ -15,6 +16,7 @@ test("the first guess is the right tool", () => {
   for (const [id, texts] of Object.entries(known)) for (const text of texts) assert.equal(guess(text)[0][0], id, text);
   assert.deepEqual(guess(" \n"), []);
   assert.equal(guess("hello there")[0][0], "cases");
+  for (const text of ["Select a gift from the list below", "update the readme and set it live"]) assert.notEqual(guess(text)[0][0], "sql", text);
   assert.equal(guess("internationalization").some(([id, values]) => id === "base64" && values.mode), false);
   for (const text of [...Object.values(known).flat(), "a", "a\nb"]) {
     const found = guess(text);

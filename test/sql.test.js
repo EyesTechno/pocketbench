@@ -1,0 +1,127 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { DatabaseSync } from "node:sqlite";
+import { sql } from "../tools/index.js";
+import { split } from "../tools/sql-split.js";
+
+const run = (text, indent = "2", letters = "upper") => sql.run({ text, indent, letters });
+// What a database reads: the pieces without comments, and words without their size.
+const read = (text) => (split(text, false) || split(text, true)).filter((t) => t.kind !== "comment" && t.kind !== "block").map((t) => (t.low || t.value));
+const WAYS = ["2", "4", "tab", "none"].flatMap((indent) => ["upper", "lower", "keep"].map((letters) => [indent, letters]));
+
+const QUERIES = [
+  sql.fields[0].example,
+  "select 1", "select 1;", "select a,b from t;select c from u;",
+  "select * from (select id, row_number() over (partition by kind order by at desc) as n from logs) x where n = 1",
+  "with recursive n(i) as (select 1 union all select i + 1 from n where i < 10) select i from n where i between 2 and 8 and i % 2 = 0",
+  "with a as (select 1 as x), b as (select 2 as y) select x, y from a cross join b",
+  "select case when a > 1 then 'x' when a < 0 then case b when 1 then 'y' else 'z' end else null end as k from t",
+  "insert into t (a, b) values (1, 'x'), (2, 'it''s') on conflict (a) do update set b = excluded.b returning *",
+  "update t set a = 1, b = b + 1 where id in (select id from u where c is not null)",
+  "delete from t where a = 1 or b = 2 and not exists (select 1 from u where u.id = t.id)",
+  "create table t (id integer primary key, name text not null default 'a,b', price numeric(10, 2) check (price > 0), foreign key (id) references u (id) on delete set null)",
+  "select a - -1, a- -1, -a, 3 - 2, a -(-b), +1 from t",
+  "select data->'a'->>'b', data #>> '{a,b}', tags @> array['x'], id::text, a[1], b[1:2] from t where data ? 'k'",
+  "select [Order ID], [a b].[c d] from [my table] where [x] = N'ñ'",
+  "select `a b`, `c``d` from `t` where x <=> null",
+  "select 'a -- b', 'a /* b */', \"c;d\" from t where e = $1 and f = :name and g = @p and h = ? and i = {{ var('x') }}",
+  "do $$ begin perform 1; select 'x'; end $$; select $tag$ it's $$ here $tag$",
+  "select a is distinct from b, extract(year from at), substring(x from 1 for 2), at at time zone 'UTC' from t",
+  "select date '2026-01-01', interval '1 day', 1e-5, .5, 0xFF, 1_000 from dual",
+  "select count(*) filter (where a = 1), array_agg(b order by c), sum(d) over w from t window w as (order by e rows between 1 preceding and current row)",
+  "select group_concat(distinct a order by b separator ', ') from t for update",
+  "alter table t add column c timestamp with time zone default now()",
+  "select a from t left outer join u using (id) natural join v cross join w right join x on x.id = t.id and x.k = 1 or x.z = 2",
+  "select a from t union select b from u intersect select c from v order by 1 limit 5 offset 2",
+  "merge into t using s on t.id = s.id when matched then update set a = s.a when not matched then insert (id, a) values (s.id, s.a)",
+  "select user.order, t.select, limit_a, \"from\" from user",
+];
+
+test("never changes what a database reads", () => {
+  for (const text of QUERIES) for (const [indent, letters] of WAYS) assert.deepEqual(read(run(text, indent, letters)), read(text), `${indent} ${letters}: ${text}`);
+});
+
+test("gives the same when it is used on its own result", () => {
+  for (const text of QUERIES) for (const [indent, letters] of WAYS) { const once = run(text, indent, letters); assert.equal(run(once, indent, letters), once, text); }
+});
+
+test("goes from one line to several and back", () => {
+  for (const text of QUERIES) assert.equal(run(run(text, "none")), run(text), text);
+});
+
+test("SQLite gives the same rows", () => {
+  const db = new DatabaseSync(":memory:");
+  db.exec("create table users (id integer primary key, name text, country text, created_at text); create table orders (id integer primary key, user_id int, total real, status text)");
+  for (let i = 1; i <= 40; i++) { db.prepare("insert into users values (?, ?, ?, ?)").run(i, `it's ${i}`, ["ES", "IE", "FR"][i % 3], `2026-0${1 + (i % 9)}-01`); for (let k = 0; k < i % 7; k++) db.prepare("insert into orders (user_id, total, status) values (?, ?, ?)").run(i, i * k - 3, ["paid", "sent", "lost"][k % 3]); }
+  const queries = [
+    sql.fields[0].example, QUERIES[5], QUERIES[6],
+    "select id, total - -1 as a, total- -1 as b, -total as c, 5 -(-total) as d, total*-1 as e from orders where total between -2 and 90 and (status = 'paid' or status <> 'lost') order by id",
+    "select name || ' -- ' || country as x, case when id > 20 then 'a' when id < 5 then case country when 'ES' then 'b' else 'c' end else null end as k from users -- the end\norder by id",
+    "select u.id, (select count(*) from orders o where o.user_id = u.id /* all */ and o.total > 0) as n, sum(id) over (partition by country order by id rows between 1 preceding and current row) as s from users u where exists (select 1 from orders where user_id = u.id) order by 1",
+    "select country, count(*) filter (where id > 9) from users group by country having count(*) > 1 union all select 'x', 1 order by 1, 2",
+  ];
+  for (const text of queries) { const all = (query) => db.prepare(query).all().map(Object.values), rows = all(text); assert.ok(rows.length, text); for (const [indent, letters] of WAYS) assert.deepEqual(all(run(text, indent, letters)), rows, `${indent} ${letters}: ${text}`); }
+  db.close();
+});
+
+test("random pieces stay as they were", () => {
+  const parts = ["select", "from", "where", "and", "or", "between", "case", "when", "end", "(", ")", ",", ";", "a", "b.c", "'x''y'", "\"q\"", "1", "-", "+", "*", "::", "->>", "=", "not", "in", "join", "left", "on", "order by", "group by", "with", "as", "union", "is distinct from", "set", "values", "[", "]", ".", "-- c\n", "/* d */", "\n", "limit", "?", "@", "~", "!", "|", "/", "<", ">", ":", "$1", "null"];
+  let seed = 7, made = 0;
+  const refused = [];
+  const pick = () => parts[(seed = (seed * 48271) % 2147483647) % parts.length];
+  for (let i = 0; i < 20000; i++) {
+    const text = Array.from({ length: 1 + (i % 14) }, () => pick() + (seed % 3 ? " " : "")).join("");
+    if (!text.trim()) continue;
+    for (const indent of ["2", "none"]) {
+      let out;
+      try { out = run(text, indent, "keep"); } catch (error) { assert.match(error.message, /not closed|without changing/, `${error.stack}\n${JSON.stringify(text)}`); if (/without/.test(error.message)) refused.push(text); continue; }
+      made++;
+      assert.deepEqual(read(out), read(text), JSON.stringify([text, out]));
+    }
+  }
+  assert.ok(made > 5000, `${made}`);
+  // These pieces make no sense together, so a few cannot be put in order. It has to say so and not change them.
+  assert.ok(refused.length < made / 200, `${refused.length} of ${made}`);
+});
+
+test("keeps every comment", () => {
+  const text = "-- first\nselect a, -- the name\n  b /* two\nlines */ from t # not mysql\nwhere a = 1 -- last";
+  for (const [indent, letters] of WAYS) { const out = run(text.replace(" # not mysql", ""), indent, letters); for (const part of ["first", "the name", "two\nlines", "last"]) assert.ok(out.includes(part), `${indent}: ${out}`); }
+  assert.equal(run("select 1 -- a */ b\n, 2", "none"), "SELECT 1 /* a * / b */, 2");
+});
+
+test("writes a query as people do", () => {
+  assert.equal(run(sql.fields[0].example), `SELECT
+  u.id,
+  u.name,
+  count(o.id) AS orders,
+  sum(o.total) AS spent
+FROM users u
+LEFT JOIN orders o ON o.user_id = u.id
+  AND o.status IN ('paid', 'sent')
+WHERE u.created_at >= '2026-01-01'
+  AND (u.country = 'ES' OR u.country = 'IE')
+GROUP BY
+  u.id,
+  u.name
+HAVING count(o.id) > 3
+ORDER BY spent DESC
+LIMIT 10;`);
+});
+
+test("says what is wrong", () => {
+  assert.throws(() => run(" "), /Paste a query/);
+  assert.throws(() => run("select 'a"), /not closed/);
+  assert.throws(() => run("select (1"), /parenthesis/);
+  assert.throws(() => run("select 1)"), /parenthesis/);
+  assert.throws(() => run("x".repeat(300001)), /too long/);
+});
+
+test("is fast with a long file", () => {
+  const start = performance.now();
+  run(`${sql.fields[0].example}\n`.repeat(700));
+  run(`select ${"(".repeat(150)}1${")".repeat(150)}`);
+  assert.throws(() => run(`select ${"(".repeat(3000)}1${")".repeat(3000)}`), /too many parentheses/);
+  for (const part of ["{{", "$a$ ", "{% ", "${", "[a", "(", "case ", "/", "-", "'' "]) try { run(part.repeat(Math.floor(299000 / part.length))); } catch (error) { assert.ok(error.text, `${part} ${error.stack}`); }
+  assert.ok(performance.now() - start < 30000, `${performance.now() - start}`);
+});

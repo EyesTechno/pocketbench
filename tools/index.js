@@ -78,6 +78,7 @@ export { default as slug } from "./slug.js";
 export { default as spanishIdCheck } from "./spanish-id-check.js";
 export { default as spanishId } from "./spanish-id.js";
 export { default as specificity } from "./specificity.js";
+export { default as sql } from "./sql.js";
 export { default as sshKey } from "./ssh-key.js";
 export { default as svg } from "./svg.js";
 export { default as testCards } from "./test-cards.js";

@@ -10,6 +10,7 @@ const KINDS = [
   [/^curl\s/, ["curl"]],
   [/^(url\(\s*["']?)?data:/i, ["dataUrl"]],
   [/^(<\?xml[^>]*>\s*)?<svg[\s>]/i, ["svg", "xml"]],
+  [/^(--.*\n\s*)*(select\s+([\w.]+|[^]{0,5000}[*,()][^]{0,5000})\sfrom\s|insert\s+into\s|update\s+\S+\s+set\s|delete\s+from\s|create\s+(table|view|index)\s|with\s+\w+\s+as\s*\()/i, ["sql"]],
   [/^</, ["xml", "entities"]],
   [/^[a-z][a-z\d+.-]*:\/\/\S+$/i, ["url", "urlEncode"]],
   [/^[\da-f]{8}-([\da-f]{4}-){3}[\da-f]{12}$/i, ["uuidInspect", "idDate"]],
