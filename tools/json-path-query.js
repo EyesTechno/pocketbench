@@ -1,6 +1,6 @@
 import { fail } from "./fail.js";
 import { same } from "./json-diff.js";
-import { isLongNumber } from "./parse-json.js";
+import { isLongNumber, parseJson } from "./parse-json.js";
 
 // JSONPath as in RFC 9535, without the functions match() and search().
 const FUNCTIONS = { length: "value", count: "nodes", value: "nodes" };
@@ -77,7 +77,7 @@ export function parsePath(text) {
     if (text[at] === "'" || text[at] === '"') return { type: "literal", value: string() };
     if (text[at] === "$" || text[at] === "@") { const root = text[at++] === "$", path = segments(); return { type: "query", root, path, single: single(path) }; }
     const number = match(/-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][-+]?\d+)?/y);
-    if (number !== undefined) return { type: "literal", value: Number(number) };
+    if (number !== undefined) return { type: "literal", value: parseJson(number) };
     const start = at, word = match(/[a-z][a-z_0-9]*/y);
     if (word === "true" || word === "false") return { type: "literal", value: word === "true" };
     if (word === "null") return { type: "literal", value: null };

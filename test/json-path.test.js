@@ -33,6 +33,13 @@ test("filters and slices", () => {
   assert.deepEqual(query(["\uffee", "🎉"], '$[?@ > "\uffee"]'), ["🎉"]);
 });
 
+test("compares long numbers digit by digit", () => {
+  const data = '[{"id":12345678901234567891,"n":1},{"id":12345678901234567892,"n":2},{"id":5,"n":3}]';
+  assert.equal(run(data, "$[?@.id == 12345678901234567891].n")[0], "1");
+  assert.deepEqual(JSON.parse(run(data, "$[?@.id != 12345678901234567891].n")[0]), [2, 3]);
+  assert.deepEqual(JSON.parse(run(data, "$[?@.id > 5].n")[0]), [1, 2]);
+});
+
 test("rejects paths that are not valid", () => {
   for (const path of ["$.", "$[01]", "$[-0]", "$['a", "$[?@.a", "$[?1]", "$[?@.* == 1]", "$[?length(@.*) == 1]", "$ x", "$[]", "$..", '$["\\q"]', "$[9007199254740992]"]) assert.throws(() => parsePath(path), /not valid at|ends too soon/, path);
   assert.throws(() => parsePath("$[?match(@.a, 'x')]"), /match\(\) is not supported/);
