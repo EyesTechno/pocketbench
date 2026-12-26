@@ -3,6 +3,7 @@
 export { default as addresses } from "./addresses.js";
 export { default as base64 } from "./base64.js";
 export { default as basicAuth } from "./basic-auth.js";
+export { default as bcrypt } from "./bcrypt.js";
 export { default as bezier } from "./bezier.js";
 export { default as byteUnits } from "./byte-units.js";
 export { default as cacheControl } from "./cache-control.js";

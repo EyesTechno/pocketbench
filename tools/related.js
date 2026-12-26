@@ -14,6 +14,7 @@ export default [
   ["certificate", "jwk", "sshKey"],
   ["jwt", "jwk", "base64"],
   ["hash", "checksum", "fileHash", "hmac"],
+  ["bcrypt", "password", "basicAuth", "hash"],
   ["password", "passphrase", "randomBytes"],
   ["people", "names", "emails", "addresses", "phones", "spanishId"],
   ["spanishId", "spanishIdCheck"],

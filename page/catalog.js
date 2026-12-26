@@ -29,6 +29,19 @@ export default {
     takes: [{ id: "text", type: "text" }],
     load: () => import("../tools/basic-auth.js"),
   },
+  bcrypt: {
+    name: { en: "Bcrypt hash", es: "Hash bcrypt" },
+    about: {
+      en: "Create the bcrypt hash of a password, also for .htpasswd, or check one",
+      es: "Crea el hash bcrypt de una contraseña, también para .htpasswd, o comprueba uno",
+    },
+    category: "security",
+    takes: [
+      { id: "password", type: "text" },
+      { id: "hash", type: "text" },
+    ],
+    load: () => import("../tools/bcrypt.js"),
+  },
   bezier: {
     name: { en: "Easing curve", es: "Curva de animación" },
     about: { en: "See a CSS cubic-bezier() and how it moves", es: "Mira un cubic-bezier() de CSS y cómo se mueve" },
