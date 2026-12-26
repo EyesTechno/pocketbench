@@ -8,6 +8,7 @@ export const LEFT_OUT = {
   imageBase64: "it needs a file, and this server reads none",
   imageConvert: "it needs a file, and a browser to open it",
   lorem: "a client writes filler text on its own",
+  photoData: "it needs a file, and this server reads none",
   svg: "it needs a browser to check the image and show it",
 };
 export const tools = Object.fromEntries(Object.entries(all).filter(([id]) => !Object.hasOwn(LEFT_OUT, id)));
