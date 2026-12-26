@@ -76,7 +76,12 @@ function readMoment(text) {
   if (!text) seconds = Date.now() / 1000;
   else if (/^\d+(?:\.\d+)?$/.test(text)) seconds = Number(text);
   else seconds = readDate(text) / 1000;
-  if (!(seconds >= 0 && seconds < 1e12)) throw fail("The moment is not valid.", "El momento no es válido.");
+  if (!(seconds >= 0 && seconds < 1e12)) {
+    throw fail(
+      "Write the moment as 1766700000 or 2026-12-31T10:00:00Z, or leave it empty for now.",
+      "Escribe el momento como 1766700000 o 2026-12-31T10:00:00Z, o déjalo vacío para usar el actual.",
+    );
+  }
   return seconds;
 }
 

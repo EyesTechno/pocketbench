@@ -76,7 +76,6 @@ test("rejects anything else", () => {
     "g::",
     "::1.2.3.256",
     "::1.2.3",
-    "1.2.3.4",
     "1.2.3.4::",
     "::1/64/2",
     "::01.2.3.4",
@@ -84,4 +83,8 @@ test("rejects anything else", () => {
     assert.throws(() => run(text), /IPv6 address such as/, text);
   }
   for (const text of ["::/129", "::/", "::/x"]) assert.throws(() => run(text), /\/0 to \/128/, text);
+});
+
+test("sends an IPv4 address to its tool", () => {
+  for (const text of ["10.0.0.1", " 10.0.0.0/8"]) assert.throws(() => run(text), /Open it with IPv4/, text);
 });

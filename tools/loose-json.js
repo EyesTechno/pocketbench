@@ -19,7 +19,17 @@ const KEY = /[\p{ID_Start}$_][\p{ID_Continue}$]*|\d+/uy;
 const NUMBER = /[-+]?(?:0x[0-9a-f]+|(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?)n?(?![\w.])/iy;
 const CODE = /\\(?:u\{[0-9a-fA-F]{1,6}\}|u[0-9a-fA-F]{4}|x[0-9a-fA-F]{2}|U[0-9a-fA-F]{8})/y; // \U is from Python.
 // What goes inside each kind of quotes without a special meaning.
-const PLAIN = { "'": /[^'\\\n]+/y, '"': /[^"\\\n]+/y, "`": /[^`\\$]+/y };
+const PLAIN = {
+  "'": /[^'\\\n]+/y,
+  '"': /[^"\\\n]+/y,
+  "`": /[^`\\$]+/y,
+  "“": /[^“”\\\n]+/y,
+  "‘": /[^‘’\\\n]+/y,
+  "«": /[^«»\\\n]+/y,
+};
+// Word turns straight quotes into these, and some languages open with the one that closes in others.
+const OPEN = { "”": "“", "„": "“", "’": "‘", "‚": "‘" };
+const CLOSE = { "“": "“”", "‘": "‘’", "«": "»" };
 
 // Writes a number as JSON does. Returns null for one such as 010, which each language reads in its own way.
 function writeNumber(text) {
@@ -30,6 +40,8 @@ function writeNumber(text) {
   // .5 needs a zero, and 5. has no use for its point.
   return plain.replace(/^(-?)\./, "$10.").replace(/\.(?!\d)/, "");
 }
+
+const isQuote = (character) => character in PLAIN || character in OPEN;
 
 // Reads JSON5, JavaScript object literals and Python dictionaries, and writes strict JSON.
 function convert(text) {
@@ -82,7 +94,7 @@ function convert(text) {
   }
 
   function readString() {
-    const quote = text[at];
+    const quote = OPEN[text[at]] ?? text[at];
     const start = at;
     at++;
     let value = "";
@@ -93,7 +105,7 @@ function convert(text) {
         at = start;
         throw fail("A quote never closes.", "Hay unas comillas sin cerrar.");
       }
-      if (next === quote) {
+      if ((CLOSE[quote] ?? quote).includes(next)) {
         at++;
         return value;
       }
@@ -124,7 +136,7 @@ function convert(text) {
   }
 
   function readMember() {
-    const name = /["'`]/.test(text[at]) ? readString() : take(KEY);
+    const name = isQuote(text[at]) ? readString() : take(KEY);
     if (name === undefined) throw wrong();
     skipBlank();
     if (!take(/:/y)) throw wrong();
@@ -149,7 +161,7 @@ function convert(text) {
     if (first === "{") return `{${readList(/\}/y, readMember)}}`;
     if (first === "[") return `[${readList(/\]/y, readValue)}]`;
     if (first === "(") return `[${readList(/\)/y, readValue)}]`; // A Python tuple.
-    if (Object.hasOwn(PLAIN, first ?? "")) return JSON.stringify(readString());
+    if (isQuote(first)) return JSON.stringify(readString());
     const number = take(NUMBER);
     if (!number) return readWord();
     const written = writeNumber(number);

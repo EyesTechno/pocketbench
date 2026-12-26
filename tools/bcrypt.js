@@ -32,6 +32,9 @@ async function create({ password, cost, user }, isStale) {
 
 function readHash(text) {
   const [, cost, salt, hash] = HASH.exec(text.trim().replace(/^[^:$]*:/, "")) ?? [];
+  if (!text.trim()) {
+    throw fail("Paste the hash to compare with the password.", "Pega el hash que quieres comparar con la contraseña.");
+  }
   if (!hash) {
     throw fail(
       "This is not a bcrypt hash. It starts with $2a$, $2b$ or $2y$ and has 60 characters.",

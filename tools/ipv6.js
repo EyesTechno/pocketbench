@@ -105,6 +105,12 @@ const cleanAddress = (text) =>
     .replace(/^\[(.*)\]$/, "$1")
     .replace(/%.+$/, "");
 
+const wrongKind = () =>
+  fail(
+    "This is an IPv4 address. Open it with IPv4 networks (CIDR).",
+    "Esta dirección es IPv4. Ábrela con Redes IPv4 (CIDR).",
+  );
+
 export default {
   name: { en: "IPv6 addresses and networks", es: "Direcciones y redes IPv6" },
   about: {
@@ -125,6 +131,7 @@ export default {
   ],
 
   run({ text }, lang) {
+    if (/^\d+(?:\.\d+){3}(?:\/|$)/.test(text.trim())) throw wrongKind();
     const [ip, bits, ...rest] = text.trim().split("/");
     if (rest.length) throw wrong();
     const address = parse(cleanAddress(ip));

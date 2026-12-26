@@ -44,6 +44,7 @@ test("says what is wrong", async () => {
   await assert.rejects(run({ password: "" }), saying("Write a password"));
   await assert.rejects(run({ password: "ñ".repeat(37) }), saying("has 74"));
   await assert.rejects(run({ password: "a", user: "a:b" }), saying("colon"));
+  await assert.rejects(check("a", " "), saying("Paste the hash"));
   await assert.rejects(check("a", "$1$abc"), saying("not a bcrypt hash"));
   await assert.rejects(check("a", `$2b$31$${"a".repeat(53)}`), saying("cost is 31"));
 });

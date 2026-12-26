@@ -14,4 +14,7 @@ test("encodes and decodes any text", () => {
 
 test("rejects text that is not Base64", () => {
   assert.throws(() => base64.run({ text: "%%%", mode: "decode" }), /not Base64/);
+  for (const text of ["data:image/png;base64,iVBORw0KGgo=", "iVBORw0KGgo="]) {
+    assert.throws(() => base64.run({ text, mode: "decode" }), /Open it with Base64 to image or file/);
+  }
 });

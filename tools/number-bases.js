@@ -5,12 +5,21 @@ const PREFIX = { 2: "0b", 8: "0o", 10: "", 16: "0x" };
 const DIGITS = { 2: /^[01]+$/, 8: /^[0-7]+$/, 10: /^\d+$/, 16: /^[\da-f]+$/ };
 const LIMIT = 4096;
 
+// "1e3" is more likely a thousand.
+const looksHexadecimal = (digits) => DIGITS[16].test(digits) && !DIGITS[10].test(digits) && !/^\d+e\d+$/.test(digits);
+
 function parse(text, chosen) {
   const clean = text.toLowerCase().replace(/[\s_]/g, "");
   const isNegative = clean.startsWith("-");
   let digits = clean.replace(/^[+-]/, "");
   const base = chosen === "auto" ? { "0b": 2, "0o": 8, "0x": 16 }[digits.slice(0, 2)] || 10 : chosen;
   if (PREFIX[base] && digits.startsWith(PREFIX[base])) digits = digits.slice(2);
+  if (chosen === "auto" && base === 10 && looksHexadecimal(digits)) {
+    throw fail(
+      `If this is hexadecimal, write 0x${digits} or choose its base.`,
+      `Si es hexadecimal, escribe 0x${digits} o elige su base.`,
+    );
+  }
   if (!DIGITS[base].test(digits)) {
     throw fail(`This is not a whole number in base ${base}.`, `Esto no es un número entero en base ${base}.`);
   }
