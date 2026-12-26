@@ -46,6 +46,9 @@ test("checks the preflight", () => {
   assert.match(run(json)["Does the browser ask first (preflight)?"], /PATCH[\s\S]*application\/json[\s\S]*Authorization[\s\S]*X-Id/);
   assert.match(result({ ...json, response: allow("Origin: *", "Methods: GET, PATCH", "Headers: content-type, authorization, x-id") }), /will send the request/);
   assert.match(result({ ...json, response: allow("Origin: *", "Methods: patch", "Headers: *") }), /capital letters[\s\S]*\* does not include it/);
+  // Chromium and WebKit accept it.
+  assert.match(result({ ...json, response: allow("Origin: *", "Methods: PATCH", "Headers: *") }), /^Some browsers may block it[^]*Add Authorization/);
+  assert.match(result({ ...json, credentials: true, response: allow("Origin: https://a.com", "Credentials: true", "Methods: PATCH", "Headers: *") }), /^The browser blocks it[^]*Add Authorization to Access-Control-Allow-Headers\.\n/);
   assert.doesNotMatch(result({ ...json, response: allow("Origin: *", "Methods: *", "Headers: *, Authorization") }), /blocks/);
   // POST needs no permission, even when its headers cause a preflight.
   assert.match(result({ method: "POST", request: "X-A: 1", response: allow("Origin: *", "Headers: X-A") }), /will send/);
