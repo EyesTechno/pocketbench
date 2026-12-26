@@ -23,6 +23,7 @@ test("accepts a Bearer header, line breaks and Unicode", async () => {
 test("keeps long numbers exact", async () => {
   assert.equal((await read(token('{"id":12345678901234567891}'))).Claims, '{\n  "id": 12345678901234567891\n}');
   await assert.rejects(read(token("12345678901234567891")), /claims/);
+  assert.match(Object.values(await read(token('{"exp":1700000000.12345678901}'))).join("\n"), /2023-11-14T22:13:20.123Z/);
 });
 
 test("marks future dates and leaves out impossible ones", async () => {

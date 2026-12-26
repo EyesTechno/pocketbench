@@ -75,7 +75,7 @@ export default {
     });
     const t = TEXT[lang], now = Date.now(), dates = [];
     for (const claim of ["iat", "nbf", "exp"]) {
-      const date = new Date(typeof payload[claim] === "number" ? payload[claim] * 1000 : NaN);
+      const date = new Date(typeof payload[claim] === "number" ? payload[claim] * 1000 : isLongNumber(payload[claim]) ? Number(payload[claim].rawJSON) * 1000 : NaN);
       if (Number.isNaN(date.getTime())) continue;
       const past = date.getTime() <= now;
       dates.push(`${t[claim]}: ${date.toISOString()}${claim === "exp" ? (past ? ` (${t.expired})` : "") : past ? "" : ` (${t.future})`}`);
