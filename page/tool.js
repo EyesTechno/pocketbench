@@ -97,16 +97,18 @@ export function drawTool(id, { replaced, send, restore, changed }) {
   function draw({ label, value, show, blob, preview, mark, file }, alone) {
     const text = label[language()], pre = el("pre", { tabIndex: 0, role: "group", ariaLabel: text }, ...(mark ? marked(value, mark) : [show ?? value])), now = { value, pre, blob };
     shown.push(now);
+    // What someone does in a preview can change the result.
+    const change = (text) => { now.value = pre.textContent = text; };
     // The name of an image is no use to copy, but the image is.
     now.copies = !blob || !blob.type.startsWith("image/") || (blob.type === "image/png" && !!window.ClipboardItem);
     if (blob && blob.type !== "image/png") now.blob = null;
     const buttons = [...(blob ? [] : [iconButton("send", `${t("send")}: ${text}`, () => send(now.value))]), ...(now.copies ? [button(t("copy"), () => copy(now), { ariaLabel: `${t("copy")}: ${text}` })] : [])];
     // A short result is quicker to copy.
     if (file || blob || value.length > 200 || value.includes("\n")) buttons.unshift(iconButton("save", `${t("save")}: ${text}`, () => download(file || `${id}.txt`, blob || now.value)));
-    if (alone) { title.textContent = text; tray.replaceChildren(...buttons); return el("section", { className: "block" }, ...(preview ? [preview()] : []), pre); }
+    if (alone) { title.textContent = text; tray.replaceChildren(...buttons); return el("section", { className: "block" }, ...(preview ? [preview(change)] : []), pre); }
     tray.replaceChildren(); title.textContent = t("result");
     const short = !preview && !mark && !blob && value.length <= 200 && !value.includes("\n");
-    return el("section", { className: short ? "row" : "block" }, el("header", {}, el("h3", { textContent: text }), el("div", { className: "buttons" }, ...buttons)), ...(preview ? [preview()] : []), pre);
+    return el("section", { className: short ? "row" : "block" }, el("header", {}, el("h3", { textContent: text }), el("div", { className: "buttons" }, ...buttons)), ...(preview ? [preview(change)] : []), pre);
   }
   // A live tool runs again each second and only its texts change: the buttons keep the focus and nothing is announced.
   async function tick(turn) {
@@ -123,7 +125,9 @@ export function drawTool(id, { replaced, send, restore, changed }) {
     const turn = ++last, values = read();
     // A field can depend on what the others say.
     for (const f of tool.fields) if (f.when) inputs[f.id].parentNode.hidden = !f.when(values);
-    if (needed.length && needed.every((f) => !values[f.id] || f.when?.(values) === false)) { empty(el("p", { className: "hint", textContent: t(needed[0].type === "file" ? "waitingFile" : "waiting") })); say(""); return; }
+    const asked = needed.filter((f) => !f.when || f.when(values));
+    sample.hidden = !texts.some((f) => asked.includes(f));
+    if (asked.length && asked.every((f) => !values[f.id])) { empty(el("p", { className: "hint", textContent: t(needed[0].type === "file" ? "waitingFile" : "waiting") })); say(""); return; }
     const slow = setTimeout(() => { if (turn === last) { empty(); say(t("working")); } }, 400);
     try {
       const made = copying ? generate(id, values) : { result: tool.run(values, language()) };
@@ -178,6 +182,7 @@ export function drawTool(id, { replaced, send, restore, changed }) {
     update();
   };
   const example = () => use(Object.fromEntries(texts.map((f) => [f.id, f.example])));
+  const sample = button(t("example"), example);
   // A text that someone typed has only one result, so a new one starts without it.
   const renew = () => { for (const f of tool.fields) if (f.type === "text") inputs[f.id].value = ""; update(true); };
   const clear = () => { drop(id); restore(null); };
@@ -189,7 +194,7 @@ export function drawTool(id, { replaced, send, restore, changed }) {
   // Enter in a field does the same as "Generate and copy". Opening the tool or changing an option makes a new result without copying it.
   const actions = [
     ...(tool.again ? [el("button", { type: "submit", className: "primary", textContent: t("again") })] : []),
-    ...(texts.length ? [button(t("example"), example)] : []), ...(needed.length ? [button(t("clear"), clear)] : []),
+    ...(texts.length ? [sample] : []), ...(needed.length ? [button(t("clear"), clear)] : []),
   ];
   const form = el("form", { ariaLabel: t("input"), onsubmit: (e) => { e.preventDefault(); if (tool.again) renew(); } },
     ...(replaced ? [el("p", { className: "note" }, t("replaced"), " ", button(t("undo"), () => restore(replaced)))] : []),
