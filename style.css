@@ -1,4 +1,5 @@
-/* A bench: the list of tools on dark metal, the work on white, the result on a tinted tray. Nothing floats and nothing is rounded more than a tool would be. */
+/* A bench: the list of tools on dark metal, the work on white, the result on a tinted tray. Nothing floats and nothing is
+   rounded more than a tool would be. */
 :root {
   color-scheme: light dark;
   --desk: light-dark(#eaf0ed, #0d1719); --panel: light-dark(#ffffff, #142124); --head: light-dark(#f5f8f6, #18282b);

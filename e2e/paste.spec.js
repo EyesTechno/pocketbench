@@ -1,7 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { allowClipboard, expectAccessible, expectNoSideScroll, PNG } from "./helpers.js";
 
-// Only Chromium lets a test read the real clipboard. This one holds what the test puts in it: a text, { image: true }, or null
+// Only Chromium lets a test read the real clipboard. This one holds what the test puts in it: a text, { image: true },
+// or null
 // if the browser refuses. `reads` counts how many times the page reads it.
 const mockClipboard = (page, content) =>
   page.addInitScript(

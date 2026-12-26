@@ -5,10 +5,25 @@ import { xml } from "../tools/index.js";
 const run = (text, indent = "2") => xml.run({ text, indent });
 
 test("indents and compacts", () => {
-  const text = `<?xml version="1.0"?>\n<!DOCTYPE a [<!ENTITY x "]>">]><a  k = "1>2"\n b='"'><!-- hi --><b><c/><d></d></b>  <e>x</e></a>`;
+  const text = [
+    '<?xml version="1.0"?>',
+    '<!DOCTYPE a [<!ENTITY x "]>">]><a  k = "1>2"',
+    ` b='"'><!-- hi --><b><c/><d></d></b>  <e>x</e></a>`,
+  ].join("\n");
   assert.equal(
     run(text),
-    `<?xml version="1.0"?>\n<!DOCTYPE a [<!ENTITY x "]>">]>\n<a k="1>2" b='"'>\n  <!-- hi -->\n  <b>\n    <c/>\n    <d/>\n  </b>\n  <e>x</e>\n</a>`,
+    [
+      '<?xml version="1.0"?>',
+      '<!DOCTYPE a [<!ENTITY x "]>">]>',
+      `<a k="1>2" b='"'>`,
+      "  <!-- hi -->",
+      "  <b>",
+      "    <c/>",
+      "    <d/>",
+      "  </b>",
+      "  <e>x</e>",
+      "</a>",
+    ].join("\n"),
   );
   assert.equal(
     run(run(text), "0"),

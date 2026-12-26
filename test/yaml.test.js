@@ -129,7 +129,9 @@ test("reads anchors, aliases and merged keys", () => {
     ),
     { base: { x: 1, y: 2 }, use: { x: 1, y: 3 }, list: [1], again: [1], many: { x: 1, y: 2, w: 0 } },
   );
-  const bomb = `a0: &a0 [x, x]\n${Array.from({ length: 40 }, (_, i) => `a${i + 1}: &a${i + 1} [*a${i}, *a${i}, *a${i}]`).join("\n")}`;
+  // Each line repeats the one before three times.
+  const levels = Array.from({ length: 40 }, (_, i) => `a${i + 1}: &a${i + 1} [*a${i}, *a${i}, *a${i}]`);
+  const bomb = ["a0: &a0 [x, x]", ...levels].join("\n");
   assert.throws(() => read(bomb), /too many values/);
 });
 

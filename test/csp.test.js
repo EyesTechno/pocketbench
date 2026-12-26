@@ -63,7 +63,7 @@ test("reads several headers and tells which one only reports", () => {
 
 test("reads a <meta> tag and several policies", async () => {
   const page = await readFile(new URL("../index.html", import.meta.url), "utf8");
-  const tag = page.match(/<meta http-equiv="Content-Security-Policy".*?>/)[0];
+  const tag = page.match(/<meta\s+http-equiv="Content-Security-Policy"[^>]*>/)[0];
   assert.match(run(tag)["What it allows"], /connect-src: .*\n {2}nothing/);
   assert.match(review(tag), /ignore frame-ancestors/);
   assert.deepEqual(Object.keys(run("default-src 'self', script-src 'none'")), [
