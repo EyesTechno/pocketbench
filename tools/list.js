@@ -10,6 +10,16 @@ const FORMATS = {
   plain: { text: (item) => item },
 };
 
+function write({ text, format, numbers, wrap }) {
+  const items = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean), { open = "", close = "", gap = ", ", text: one } = FORMATS[format];
+  if (!items.length) throw fail("Type at least one value.", "Escribe al menos un valor.");
+  const parts = items.map((item) => (numbers && isNumber(item) && (format === "json" || format === "sql") ? item : one(item)));
+  // A line break would change a regular expression.
+  if (!wrap || format === "regex") return open + parts.join(gap) + close;
+  if (format === "shell") return parts.join(" \\\n  ");
+  return open ? `${open}\n  ${parts.join(",\n  ")}\n${close}` : parts.join(",\n");
+}
+
 export default {
   name: { en: "Lines to list", es: "Líneas a lista" },
   about: { en: "Join lines into a JSON list, an SQL IN, shell arguments and more", es: "Une líneas en una lista JSON, un IN de SQL, argumentos de consola y más" },
@@ -20,13 +30,13 @@ export default {
     { id: "numbers", type: "checkbox", label: { en: "Leave numbers without quotes", es: "Dejar los números sin comillas" } },
     { id: "wrap", type: "checkbox", label: { en: "One per line", es: "Uno por línea" } },
   ],
-  run({ text, format, numbers, wrap }) {
-    const items = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean), { open = "", close = "", gap = ", ", text: write } = FORMATS[format];
-    if (!items.length) throw fail("Type at least one value.", "Escribe al menos un valor.");
-    const parts = items.map((item) => (numbers && isNumber(item) && (format === "json" || format === "sql") ? item : write(item)));
-    // A line break would change a regular expression.
-    if (!wrap || format === "regex") return open + parts.join(gap) + close;
-    if (format === "shell") return parts.join(" \\\n  ");
-    return open ? `${open}\n  ${parts.join(",\n  ")}\n${close}` : parts.join(",\n");
+  run(values, lang = "en") {
+    const value = write(values);
+    // Standard SQL takes \ as it is, so doubling it for everyone would be wrong.
+    if (values.format !== "sql" || !value.includes("\\")) return value;
+    return [
+      { label: { en: "Result", es: "Resultado" }, value },
+      { label: { en: "Keep in mind", es: "Ten en cuenta" }, value: { en: "Not for MySQL or MariaDB: they read \\ as an escape, unless NO_BACKSLASH_ESCAPES is on. Write each \\ twice there.", es: "No sirve para MySQL ni MariaDB: leen \\ como escape, salvo con NO_BACKSLASH_ESCAPES. Ahí escribe cada \\ dos veces." }[lang] },
+    ];
   },
 };

@@ -15,6 +15,13 @@ test("writes each format", () => {
   assert.throws(() => run(" \n", "json"), /at least one value/);
 });
 
+test("warns when MySQL would read the list differently", () => {
+  const [result, note] = run("C:\\new\n\\' OR 1=1", "sql");
+  assert.equal(result.value, "('C:\\new', '\\'' OR 1=1')");
+  assert.match(note.value, /MySQL/);
+  assert.equal(typeof run("C:\\new", "json"), "string");
+});
+
 test("quotes what zsh would replace", () => {
   assert.equal(run("=ls\na=b", "shell"), "'=ls' a=b");
 });
