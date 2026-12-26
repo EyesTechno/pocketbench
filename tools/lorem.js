@@ -23,6 +23,7 @@ export default {
   name: { en: "Lorem ipsum", es: "Lorem ipsum" },
   about: { en: "Filler text for a design, by paragraphs, sentences or words", es: "Texto de relleno para un diseño, por párrafos, frases o palabras" },
   category: "text",
+  again: true,
   fields: [
     { id: "count", type: "number", label: { en: "How many", es: "Cuántos" }, value: "3", min: 1, max: 20000, step: 1 },
     { id: "unit", type: "select", label: { en: "Of", es: "De" }, options: { paragraphs: { en: "Paragraphs", es: "Párrafos" }, sentences: { en: "Sentences", es: "Frases" }, words: { en: "Words", es: "Palabras" } } },

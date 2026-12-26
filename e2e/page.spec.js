@@ -147,11 +147,109 @@ test("keeps favourites at the top", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Favourites" })).toHaveCount(0);
 });
 
-test("generates another result", async ({ page }) => {
+// A real Chrome allows it after a click. The one of the tests has to be told.
+const allowCopying = (page, browserName) => browserName === "chromium" && page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+// The real clipboard, read by pasting it into a field: not every browser lets a page read it.
+async function pasted(page) {
+  await page.evaluate(() => { const t = document.createElement("textarea"); t.id = "paste"; document.body.append(t); t.focus(); });
+  await page.keyboard.press("ControlOrMeta+v");
+  const text = await page.locator("#paste").inputValue();
+  await page.evaluate(() => document.getElementById("paste").remove());
+  return text;
+}
+// Counts what the page tries to copy.
+const spy = (page, refuse = false) => page.addInitScript((no) => {
+  window.copies = [];
+  for (const name of ["writeText", "write"]) {
+    const real = navigator.clipboard[name].bind(navigator.clipboard);
+    navigator.clipboard[name] = (data) => { window.copies.push([name, navigator.userActivation?.isActive ?? true]); return no ? Promise.reject(new DOMException("No", "NotAllowedError")) : real(data); };
+  }
+}, refuse);
+
+test("generates and copies with one click or key", async ({ page, browserName }) => {
+  await allowCopying(page, browserName);
+  await spy(page);
+  for (const [id, message] of [["uuid", "New result copied"], ["password", "New result copied: Password"], ["randomBytes", "New result copied: Hexadecimal"], ["pkce", "New result copied: Code verifier"], ["lorem", "New result copied"]]) {
+    await page.goto(`/#${id}`);
+    const pre = page.locator("pre").first(), button = page.getByRole("button", { name: "Generate and copy" });
+    await expect(pre).not.toBeEmpty();
+    // Opening and changing options do not touch the clipboard.
+    if (id === "uuid") await page.locator("#field-version").selectOption("7");
+    expect(await page.evaluate(() => window.copies.splice(0))).toEqual([]);
+    const click = () => button.click();
+    for (const act of [click, () => button.press("Enter"), () => button.press("Space")]) {
+      const before = await pre.textContent();
+      await act();
+      await expect(pre).not.toHaveText(before);
+      await expect(page.getByRole("status")).toHaveText(message);
+      // Safari does not focus a button when it is clicked.
+      if (act !== click) await expect(button).toBeFocused();
+      expect(await page.evaluate(() => window.copies.splice(0))).toEqual([[id === "pkce" ? "write" : "writeText", true]]);
+      expect(await pasted(page)).toBe(await pre.textContent());
+      await button.focus();
+    }
+  }
+  // Enter in a field.
   await page.goto("/#uuid");
-  const before = await page.locator("pre").textContent();
-  await page.getByRole("button", { name: "Generate again" }).click();
-  await expect(page.locator("pre")).not.toHaveText(before);
+  await page.locator("#field-count").fill("3");
+  await page.locator("#field-count").press("Enter");
+  await expect(page.getByRole("status")).toHaveText("New result copied");
+  expect((await pasted(page)).split("\n")).toHaveLength(3);
+});
+
+test("copies the format chosen, and not a verifier that was typed", async ({ page, browserName }) => {
+  await allowCopying(page, browserName);
+  await page.goto("/#randomBytes");
+  await page.getByLabel("Format to copy").selectOption("url");
+  await page.getByRole("button", { name: "Generate and copy" }).click();
+  await expect(page.getByRole("status")).toHaveText("New result copied: Base64, safe for URLs");
+  expect(await pasted(page)).toMatch(/^[\w-]{43}$/);
+  await page.goto("/#pkce");
+  await page.locator("#field-verifier").fill("a".repeat(43));
+  await expect(page.locator("pre").first()).toHaveText("a".repeat(43));
+  await page.getByRole("button", { name: "Generate and copy" }).click();
+  await expect(page.locator("pre").first()).not.toHaveText("a".repeat(43));
+  await expect(page.locator("#field-verifier")).toHaveValue("");
+});
+
+test("shows and selects the new result when the browser refuses to copy", async ({ page }) => {
+  await spy(page, true);
+  await page.goto("/#uuid");
+  const pre = page.locator("pre"), before = await pre.textContent();
+  await page.getByRole("button", { name: "Generate and copy" }).click();
+  await expect(page.getByRole("status")).toContainText("The text is selected");
+  await expect(pre).not.toHaveText(before);
+  expect(await page.evaluate(() => getSelection().toString())).toBe(await pre.textContent());
+  await page.locator("#field-count").fill("0");
+  await page.getByRole("button", { name: "Generate and copy" }).click();
+  await expect(page.getByRole("status")).toHaveText("Choose from 1 to 1000.");
+});
+
+test("uses a favourite generator from the list, with its last options", async ({ page, browserName }) => {
+  await allowCopying(page, browserName);
+  await page.goto("/#uuid");
+  await page.locator("#field-version").selectOption("7");
+  await page.locator("#field-count").fill("2");
+  await page.getByRole("button", { name: "Favourite" }).click();
+  await page.goto("/#pkce");
+  await page.locator("#field-verifier").fill("b".repeat(43));
+  await expect(page.locator("pre").first()).toHaveText("b".repeat(43));
+  expect(await page.evaluate(() => JSON.stringify({ ...localStorage }))).not.toContain("bbb");
+  await page.goto("/");
+  await page.reload();
+  const card = page.getByRole("list").first().getByRole("listitem");
+  await card.getByRole("button", { name: "Generate and copy: UUID generator" }).click();
+  await expect(card.getByRole("status")).toHaveText("New result copied");
+  const text = await card.locator("pre").textContent();
+  expect(text).toMatch(/^[\da-f-]{14}7[\da-f-]{21}\n[\da-f-]{14}7[\da-f-]{21}$/);
+  expect(await pasted(page)).toBe(text);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  // Options that no longer exist are ignored.
+  await page.evaluate(() => localStorage.setItem("pocketbench-options", '{"uuid":{"version":"9","count":5}}'));
+  await page.goto("/#uuid");
+  await expect(page.locator("#field-version")).toHaveValue("4");
+  await expect(page.locator("#field-count")).toHaveValue("1");
 });
 
 test("names the download after the format chosen", async ({ page }) => {
