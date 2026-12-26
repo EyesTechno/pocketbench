@@ -4,19 +4,34 @@ on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: "41 4 * * 3"
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   test:
-    runs-on: ubuntu-latest
-    steps:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps: &steps
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: npm test
+  # GitHub often has no free macOS runner and cancels the job, which made good commits look broken.
+  # So it runs every week, and by hand before a release.
+  macos:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps: *steps
   page:
     runs-on: ubuntu-latest
     # Installing a browser sometimes hangs, and without this the job would wait for up to 6 hours. It normally takes 1 to 3 minutes.
