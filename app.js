@@ -4,15 +4,64 @@ import { search as find } from "./tools/search.js";
 import related from "./tools/related.js";
 
 const TEXT = {
-  en: { lead: "Small developer tools. Everything runs in this page: nothing you type leaves your browser.", search: "Find a tool", press: "(press /)", none: "No tool matches.", one: "1 tool", many: "tools", back: "All tools", copy: "Copy", copied: "Copied", blocked: "Select the text and copy it", save: "Download", file: "Open a file", working: "Working…", large: "That file is too large: the limit is 20 MB.", binary: "That file is not text.", example: "Use an example", again: "Generate again", result: "Result", language: "Language", categories: "Categories", related: "Related tools", favourite: "Favourite", favourites: "Favourites", missing: "That tool does not exist." },
-  es: { lead: "Pequeñas herramientas para programar. Todo funciona en esta página: lo que escribes no sale de tu navegador.", search: "Buscar una herramienta", press: "(pulsa /)", none: "Ninguna herramienta coincide.", one: "1 herramienta", many: "herramientas", back: "Todas las herramientas", copy: "Copiar", copied: "Copiado", blocked: "Selecciona el texto y cópialo", save: "Descargar", file: "Abrir un archivo", working: "Calculando…", large: "El archivo es demasiado grande: el límite son 20 MB.", binary: "Ese archivo no es de texto.", example: "Usar un ejemplo", again: "Generar otra vez", result: "Resultado", language: "Idioma", categories: "Categorías", related: "Herramientas relacionadas", favourite: "Favorita", favourites: "Favoritas", missing: "Esa herramienta no existe." },
+  en: { lead: "Small developer tools. Everything runs in this page: nothing you type leaves your browser.", search: "Find a tool", press: "(press /)", none: "No tool matches.", one: "1 tool", many: "tools", back: "All tools", copy: "Copy", copied: "Copied", blocked: "The browser did not let the page copy it. The text is selected: copy it with the keyboard or the menu.", fresh: "New result copied", save: "Download", file: "Open a file", working: "Working…", large: "That file is too large: the limit is 20 MB.", binary: "That file is not text.", example: "Use an example", again: "Generate and copy", result: "Result", language: "Language", categories: "Categories", related: "Related tools", favourite: "Favourite", favourites: "Favourites", missing: "That tool does not exist." },
+  es: { lead: "Pequeñas herramientas para programar. Todo funciona en esta página: lo que escribes no sale de tu navegador.", search: "Buscar una herramienta", press: "(pulsa /)", none: "Ninguna herramienta coincide.", one: "1 herramienta", many: "herramientas", back: "Todas las herramientas", copy: "Copiar", copied: "Copiado", blocked: "El navegador no ha dejado que la página lo copie. El texto está seleccionado: cópialo con el teclado o el menú.", fresh: "Nuevo resultado copiado", save: "Descargar", file: "Abrir un archivo", working: "Calculando…", large: "El archivo es demasiado grande: el límite son 20 MB.", binary: "Ese archivo no es de texto.", example: "Usar un ejemplo", again: "Generar y copiar", result: "Resultado", language: "Idioma", categories: "Categorías", related: "Herramientas relacionadas", favourite: "Favorita", favourites: "Favoritas", missing: "Esa herramienta no existe." },
 };
 const stored = () => { try { return localStorage.getItem("pocketbench-lang"); } catch { return null; } };
 let lang = [stored(), ...navigator.languages.map((l) => l.slice(0, 2))].find((l) => l in TEXT) || "en";
 const readFavourites = () => { try { const list = JSON.parse(localStorage.getItem("pocketbench-favourites")); return Array.isArray(list) ? list : []; } catch { return null; } };
 let favourites = readFavourites() || [];
+// The options chosen in each generator, so that a favourite one is ready to use. Never a text that someone typed.
+const OPTIONS = ["select", "number", "checkbox"];
+const readOptions = () => { try { return Object(JSON.parse(localStorage.getItem("pocketbench-options"))); } catch { return {}; } };
+function chosen(id) {
+  const saved = tools[id].again && Object.hasOwn(readOptions(), id) ? Object(readOptions()[id]) : {};
+  return Object.fromEntries(tools[id].fields.filter((f) => OPTIONS.includes(f.type) && Object.hasOwn(saved, f.id) && typeof saved[f.id] === (f.type === "checkbox" ? "boolean" : "string") && (!f.options || Object.hasOwn(f.options, saved[f.id]))).map((f) => [f.id, saved[f.id]]));
+}
+function remember(id, values) {
+  const options = Object.fromEntries(tools[id].fields.filter((f) => OPTIONS.includes(f.type)).map((f) => [f.id, values[f.id]]));
+  try { localStorage.setItem("pocketbench-options", JSON.stringify({ ...readOptions(), [id]: options })); } catch { /* blocked storage */ }
+}
 const $ = (id) => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+
+const partsOf = (result) => (typeof result === "string" ? [{ label: { en: TEXT.en.result, es: TEXT.es.result }, value: result }] : result);
+
+// Copies a text, or the promise of one. Safari only allows it if it starts in the click itself, so nothing can be awaited before calling this.
+async function write(text) {
+  if (typeof text === "string") return navigator.clipboard.writeText(text);
+  if (!window.ClipboardItem || !navigator.clipboard.write) return navigator.clipboard.writeText(await text);
+  return navigator.clipboard.write([new ClipboardItem({ "text/plain": text.then((s) => new Blob([s], { type: "text/plain" })) })]);
+}
+// Runs a generator and copies its first result. `copied` says whether it could.
+function generate(id, values) {
+  const result = tools[id].run(values, lang), first = (r) => partsOf(r)[0].value;
+  return { result, copied: write(result instanceof Promise ? result.then(first) : first(result)).then(() => true, () => false) };
+}
+const select = (pre) => getSelection().selectAllChildren(pre);
+
+// A favourite generator works from the list, with the options of the last time.
+function quick(id) {
+  const t = TEXT[lang], tool = tools[id], status = el("p", { role: "status" }), out = el("div");
+  const button = el("button", { type: "button", textContent: t.again, ariaLabel: `${t.again}: ${tool.name[lang]}` });
+  let last = 0;
+  button.onclick = async () => {
+    const turn = ++last;
+    status.textContent = "";
+    try {
+      const values = { ...Object.fromEntries(tool.fields.map((f) => [f.id, f.value ?? (f.type === "checkbox" ? false : f.options ? Object.keys(f.options)[0] : "")])), ...chosen(id) };
+      const { result, copied } = generate(id, values), [{ label, value }] = partsOf(await result);
+      if (turn !== last) return;
+      const pre = el("pre", { tabIndex: 0, role: "group", ariaLabel: label[lang], textContent: value });
+      out.replaceChildren(pre);
+      const done = await copied;
+      if (turn !== last) return;
+      if (!done) select(pre);
+      status.textContent = done ? t.fresh : t.blocked;
+    } catch (e) { if (turn === last) { out.replaceChildren(); status.textContent = e.text?.[lang] || e.message; } }
+  };
+  return [button, status, out];
+}
 
 function home() {
   const t = TEXT[lang], list = el("div"), count = el("p", { id: "count", role: "status" });
@@ -20,10 +69,10 @@ function home() {
   const draw = () => {
     const found = find(tools, search.value, lang).map((id) => [id, tools[id]]);
     count.textContent = !found.length ? t.none : !search.value.trim() ? "" : found.length === 1 ? t.one : `${found.length} ${t.many}`;
-    const links = (group) => el("ul", {}, ...group.map(([id, tool]) => el("li", {}, el("a", { href: `#${id}` }, el("strong", { textContent: tool.name[lang] }), el("span", { textContent: tool.about[lang] })))));
+    const starred = found.filter(([id]) => favourites.includes(id));
+    const links = (group) => el("ul", {}, ...group.map(([id, tool]) => el("li", {}, el("a", { href: `#${id}` }, el("strong", { textContent: tool.name[lang] }), el("span", { textContent: tool.about[lang] })), ...(group === starred && tool.again ? quick(id) : []))));
     // Search results come in one list; without a search, by category.
     const groups = search.value.trim() ? [] : Object.entries(categories).map(([key, name]) => [name[lang], found.filter(([, tool]) => (tool.category || "other") === key)]).filter(([, group]) => group.length);
-    const starred = found.filter(([id]) => favourites.includes(id));
     if (groups.length && starred.length) groups.unshift([t.favourites, starred]);
     const titles = groups.map(([name]) => el("h2", { textContent: name, tabIndex: -1 }));
     // The list is several screens long on a phone.
@@ -73,6 +122,7 @@ function control(field, update) {
 
 function open(id, kept = {}) {
   const tool = tools[id];
+  kept = { ...chosen(id), ...kept };
   const t = TEXT[lang], out = el("div", { id: "result" }), status = el("p", { id: "status" });
   status.setAttribute("role", "status");
   const inputs = {};
@@ -80,7 +130,7 @@ function open(id, kept = {}) {
   const texts = tool.fields.filter((f) => "example" in f);
   // With none of these there is nothing to work on yet.
   const needed = tool.fields.filter((f) => f.type === "file" || "example" in f);
-  let last = 0, shown = [];
+  let last = 0, shown = [], changed = false;
   // A live tool runs again each second and only its texts change: the buttons keep the focus and nothing is announced.
   async function tick(turn) {
     if (turn !== last || !out.isConnected) return;
@@ -92,28 +142,37 @@ function open(id, kept = {}) {
       setTimeout(tick, 1000 - (Date.now() % 1000), turn);
     } catch { if (turn === last) update(); }
   }
-  async function update() {
+  async function update(copy = false) {
     const turn = ++last;
     const values = read();
     if (needed.length && needed.every((f) => !values[f.id])) { out.replaceChildren(); status.textContent = ""; return; }
     const slow = setTimeout(() => { if (turn === last) { out.replaceChildren(); status.textContent = t.working; } }, 400);
     try {
-      const result = await tool.run(values, lang);
+      const made = copy ? generate(id, values) : { result: tool.run(values, lang) };
+      const parts = partsOf(await made.result);
+      clearTimeout(slow);
       if (turn !== last) return;
+      if (tool.again && changed) remember(id, values);
       const name = typeof tool.file === "function" ? tool.file(values) : tool.file;
-      const parts = typeof result === "string" ? [{ label: { en: TEXT.en.result, es: TEXT.es.result }, value: result }] : result;
       status.textContent = "";
       shown = [];
       out.replaceChildren(...parts.map(({ label, value, preview, mark, file = name }) => {
         const pre = el("pre", { tabIndex: 0, role: "group", ariaLabel: label[lang] }, ...(mark ? marked(value, mark) : [value])), now = { value, pre };
         shown.push(now);
         const copy = el("button", { type: "button", textContent: t.copy, ariaLabel: `${t.copy}: ${label[lang]}` });
-        copy.onclick = async () => { try { await navigator.clipboard.writeText(now.value); status.textContent = t.copied; } catch { status.textContent = t.blocked; } };
+        copy.onclick = async () => { try { await write(now.value); status.textContent = t.copied; } catch { select(pre); status.textContent = t.blocked; } };
         const buttons = [copy];
         // A short result is quicker to copy.
         if (file || value.length > 200 || value.includes("\n")) buttons.unshift(el("button", { type: "button", textContent: t.save, ariaLabel: `${t.save}: ${label[lang]}`, onclick: () => download(file || `${id}.txt`, now.value) }));
         return el("section", {}, el("header", {}, el("h2", { textContent: label[lang] }), ...buttons), ...(preview ? [preview()] : []), pre);
       }));
+      if (made.copied) {
+        const done = await made.copied;
+        if (turn !== last) return;
+        if (!done) select(shown[0].pre);
+        // The name of what was copied, without its explanation.
+        status.textContent = !done ? t.blocked : parts.length > 1 ? `${t.fresh}: ${parts[0].label[lang].split(":")[0]}` : t.fresh;
+      }
       if (tool.live?.(values)) setTimeout(tick, 1000 - (Date.now() % 1000), turn);
     } catch (e) {
       if (turn !== last) return;
@@ -121,8 +180,10 @@ function open(id, kept = {}) {
       out.replaceChildren(); status.textContent = e.text?.[lang] || e.message;
     } finally { clearTimeout(slow); }
   }
-  const form = el("form", { onsubmit: (e) => e.preventDefault() }, ...tool.fields.map((f) => {
-    inputs[f.id] = control(f.id in kept ? { ...f, value: kept[f.id] } : f, update);
+  // A text that someone typed has only one result, so a new one starts without it.
+  const renew = () => { for (const f of tool.fields) if (f.type === "text") inputs[f.id].value = ""; update(true); };
+  const form = el("form", { onsubmit: (e) => { e.preventDefault(); if (tool.again) renew(); } }, ...tool.fields.map((f) => {
+    inputs[f.id] = control(f.id in kept ? { ...f, value: kept[f.id] } : f, () => { changed = true; update(); });
     const label = el("label", { htmlFor: `field-${f.id}`, textContent: f.label[lang] });
     if (f.type !== "textarea") return el("p", { className: f.type }, label, inputs[f.id]);
     const load = async (file) => {
@@ -152,7 +213,8 @@ function open(id, kept = {}) {
     star.ariaPressed = String(on);
     try { localStorage.setItem("pocketbench-favourites", JSON.stringify(favourites)); } catch { /* blocked storage */ }
   };
-  if (tool.again) form.append(el("button", { type: "button", textContent: t.again, onclick: update }));
+  // Enter in a field does the same as this button. Opening the page or changing an option makes a new result without copying it.
+  if (tool.again) form.append(el("button", { type: "submit", className: "main", textContent: t.again }));
   const others = [...new Set(related.filter((group) => group.includes(id)).flat())].filter((other) => other !== id);
   const links = others.length ? [el("nav", { className: "related", ariaLabel: t.related }, el("h2", { textContent: t.related }), ...others.map((other) => el("a", { href: `#${other}`, textContent: tools[other].name[lang] })))] : [];
   document.title = `${tool.name[lang]} | Pocketbench`;
