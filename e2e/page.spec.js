@@ -70,6 +70,19 @@ test("opens a text file, chosen or dropped", async ({ page }) => {
   await expect(field).toHaveValue("[2]");
 });
 
+test("keeps the invisible mark at the start of a file where each byte counts", async ({ page }) => {
+  const open = (text) => page.locator("input[type=file]").setInputFiles({ name: "a.txt", mimeType: "text/plain", buffer: Buffer.from(text) });
+  await page.goto("/#unicode");
+  await open("\ufeffa");
+  await expect(page.locator("pre").first()).toContainText("U+FEFF");
+  await page.goto("/#hash");
+  await open("\ufeffa");
+  await expect(page.locator("pre").first()).toHaveText("1951c7860e968e742658b3af34e60741eb4aaf2a8d2ecc3993727016b12e81e8");
+  await page.goto("/#json");
+  await open("\ufeff[1]");
+  await expect(page.locator("pre")).toHaveText("[\n  1\n]");
+});
+
 test("moves the focus to the new page", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("link", { name: /^Base64 / }).press("Enter");

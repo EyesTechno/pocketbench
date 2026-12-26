@@ -32,7 +32,7 @@ export default {
   about: { en: "Turn text into hexadecimal bytes, or bytes into text", es: "Pasa texto a bytes en hexadecimal, o bytes a texto" },
   category: "encode",
   fields: [
-    { id: "text", type: "textarea", label: { en: "Text or bytes", es: "Texto o bytes" }, example: "Olá 🎉" },
+    { id: "text", type: "textarea", exact: true, label: { en: "Text or bytes", es: "Texto o bytes" }, example: "Olá 🎉" },
     { id: "mode", type: "select", label: { en: "Action", es: "Acción" }, options: { encode: { en: "Text to bytes", es: "De texto a bytes" }, decode: { en: "Bytes to text", es: "De bytes a texto" } } },
     { id: "style", type: "select", label: { en: "Style of the bytes", es: "Estilo de los bytes" }, options: { spaces: { en: "48 6f 6c 61", es: "48 6f 6c 61" }, plain: { en: "486f6c61", es: "486f6c61" }, array: { en: "0x48, 0x6f, 0x6c, 0x61", es: "0x48, 0x6f, 0x6c, 0x61" }, escape: { en: "\\x48\\x6f\\x6c\\x61", es: "\\x48\\x6f\\x6c\\x61" } } },
   ],
