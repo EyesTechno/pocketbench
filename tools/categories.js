@@ -2,6 +2,7 @@
 export default {
   data: { en: "Data and formats", es: "Datos y formatos" },
   encode: { en: "Encoding", es: "Codificación" },
+  images: { en: "Images and files", es: "Imágenes y archivos" },
   security: { en: "Security", es: "Seguridad" },
   text: { en: "Text", es: "Texto" },
   web: { en: "Web and networks", es: "Web y redes" },

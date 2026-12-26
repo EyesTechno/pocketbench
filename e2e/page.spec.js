@@ -106,7 +106,7 @@ test("uses the real line breaks of a file where each byte counts", async ({ page
 
 test("moves the focus to the new page", async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: /^Base64 / }).press("Enter");
+  await page.getByRole("link", { name: /^Base64 Encode/ }).press("Enter");
   await expect(page.getByRole("heading", { level: 1, name: "Base64" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByLabel("Text", { exact: true }).or(page.getByRole("button", { name: "Open a file: Text" })).and(page.locator(":focus"))).toBeVisible();

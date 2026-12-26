@@ -4,8 +4,8 @@ import { search as find } from "./tools/search.js";
 import related from "./tools/related.js";
 
 const TEXT = {
-  en: { lead: "Small developer tools. Everything runs in this page: nothing you type leaves your browser.", search: "Find a tool", press: "(press /)", none: "No tool matches.", one: "1 tool", many: "tools", back: "All tools", copy: "Copy", copied: "Copied", blocked: "The browser did not let the page copy it. The text is selected: copy it with the keyboard or the menu.", fresh: "New result copied", save: "Download", file: "Open a file", working: "Working…", large: "That file is too large: the limit is 20 MB.", binary: "That file is not text.", example: "Use an example", again: "Generate and copy", result: "Result", language: "Language", categories: "Categories", related: "Related tools", favourite: "Favourite", favourites: "Favourites", missing: "That tool does not exist." },
-  es: { lead: "Pequeñas herramientas para programar. Todo funciona en esta página: lo que escribes no sale de tu navegador.", search: "Buscar una herramienta", press: "(pulsa /)", none: "Ninguna herramienta coincide.", one: "1 herramienta", many: "herramientas", back: "Todas las herramientas", copy: "Copiar", copied: "Copiado", blocked: "El navegador no ha dejado que la página lo copie. El texto está seleccionado: cópialo con el teclado o el menú.", fresh: "Nuevo resultado copiado", save: "Descargar", file: "Abrir un archivo", working: "Calculando…", large: "El archivo es demasiado grande: el límite son 20 MB.", binary: "Ese archivo no es de texto.", example: "Usar un ejemplo", again: "Generar y copiar", result: "Resultado", language: "Idioma", categories: "Categorías", related: "Herramientas relacionadas", favourite: "Favorita", favourites: "Favoritas", missing: "Esa herramienta no existe." },
+  en: { lead: "Small developer tools. Everything runs in this page: nothing you type leaves your browser.", search: "Find a tool", press: "(press /)", none: "No tool matches.", one: "1 tool", many: "tools", back: "All tools", copy: "Copy", copied: "Copied", blocked: "The browser did not let the page copy it. The text is selected: copy it with the keyboard or the menu.", failed: "The browser did not allow copying the image. Download it.", fresh: "New result copied", save: "Download", file: "Open a file", drop: "You can also drop it or paste it anywhere on this page.", working: "Working…", large: "That file is too large: the limit is 20 MB.", binary: "That file is not text.", example: "Use an example", again: "Generate and copy", result: "Result", language: "Language", categories: "Categories", related: "Related tools", favourite: "Favourite", favourites: "Favourites", missing: "That tool does not exist." },
+  es: { lead: "Pequeñas herramientas para programar. Todo funciona en esta página: lo que escribes no sale de tu navegador.", search: "Buscar una herramienta", press: "(pulsa /)", none: "Ninguna herramienta coincide.", one: "1 herramienta", many: "herramientas", back: "Todas las herramientas", copy: "Copiar", copied: "Copiado", blocked: "El navegador no ha dejado que la página lo copie. El texto está seleccionado: cópialo con el teclado o el menú.", failed: "El navegador no ha permitido copiar la imagen. Descárgala.", fresh: "Nuevo resultado copiado", save: "Descargar", file: "Abrir un archivo", drop: "También puedes soltarlo o pegarlo en cualquier parte de esta página.", working: "Calculando…", large: "El archivo es demasiado grande: el límite son 20 MB.", binary: "Ese archivo no es de texto.", example: "Usar un ejemplo", again: "Generar y copiar", result: "Resultado", language: "Idioma", categories: "Categorías", related: "Herramientas relacionadas", favourite: "Favorita", favourites: "Favoritas", missing: "Esa herramienta no existe." },
 };
 const stored = () => { try { return localStorage.getItem("pocketbench-lang"); } catch { return null; } };
 let lang = [stored(), ...navigator.languages.map((l) => l.slice(0, 2))].find((l) => l in TEXT) || "en";
@@ -87,8 +87,8 @@ function home() {
   $("view").replaceChildren(el("h1", { textContent: "Pocketbench" }), el("p", { textContent: t.lead }), search, count, list);
 }
 
-function download(name, text) {
-  const link = el("a", { href: URL.createObjectURL(new Blob([text])), download: name });
+function download(name, content) {
+  const link = el("a", { href: URL.createObjectURL(new Blob([content])), download: name });
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 60000);
 }
@@ -111,7 +111,7 @@ function control(field, update) {
   const input = el(field.type === "textarea" ? "textarea" : field.type === "select" ? "select" : "input", { id: `field-${field.id}` });
   if (field.type === "textarea") { input.rows = 7; input.spellcheck = false; }
   else if (field.type === "select") for (const [value, label] of Object.entries(field.options)) input.append(el("option", { value, textContent: label[lang] }));
-  else { input.type = field.type; input.autocomplete = "off"; for (const k of ["min", "max", "step"]) if (k in field) input[k] = field[k]; }
+  else { input.type = field.type; input.autocomplete = "off"; for (const k of ["min", "max", "step", "accept"]) if (k in field) input[k] = field[k]; }
   if (field.type === "checkbox") input.checked = !!field.value;
   else if (field.type === "file") { if (field.value) { const list = new DataTransfer(); list.items.add(field.value); input.files = list.files; } }
   else if (field.value !== undefined) fill(input, field, field.value);
@@ -156,14 +156,17 @@ function open(id, kept = {}) {
       const name = typeof tool.file === "function" ? tool.file(values) : tool.file;
       status.textContent = "";
       shown = [];
-      out.replaceChildren(...parts.map(({ label, value, preview, mark, file = name }) => {
-        const pre = el("pre", { tabIndex: 0, role: "group", ariaLabel: label[lang] }, ...(mark ? marked(value, mark) : [value])), now = { value, pre };
+      out.replaceChildren(...parts.map(({ label, value, show, blob, preview, mark, file = name }) => {
+        const pre = el("pre", { tabIndex: 0, role: "group", ariaLabel: label[lang] }, ...(mark ? marked(value, mark) : [show ?? value])), now = { value, pre };
         shown.push(now);
         const copy = el("button", { type: "button", textContent: t.copy, ariaLabel: `${t.copy}: ${label[lang]}` });
-        copy.onclick = async () => { try { await write(now.value); status.textContent = t.copied; } catch { select(pre); status.textContent = t.blocked; } };
+        copy.onclick = async () => { try { await write(now.value); status.textContent = t.copied; } catch { if (show) pre.textContent = now.value; select(pre); status.textContent = t.blocked; } };
         const buttons = [copy];
+        if (blob?.type === "image/png" && window.ClipboardItem) copy.onclick = async () => { try { await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]); status.textContent = t.copied; } catch { status.textContent = t.failed; } };
+        // The name of an image is no use to copy.
+        else if (blob?.type.startsWith("image/")) buttons.pop();
         // A short result is quicker to copy.
-        if (file || value.length > 200 || value.includes("\n")) buttons.unshift(el("button", { type: "button", textContent: t.save, ariaLabel: `${t.save}: ${label[lang]}`, onclick: () => download(file || `${id}.txt`, now.value) }));
+        if (file || blob || value.length > 200 || value.includes("\n")) buttons.unshift(el("button", { type: "button", textContent: t.save, ariaLabel: `${t.save}: ${label[lang]}`, onclick: () => download(file || `${id}.txt`, blob || now.value) }));
         return el("section", {}, el("header", {}, el("h2", { textContent: label[lang] }), ...buttons), ...(preview ? [preview()] : []), pre);
       }));
       if (made.copied) {
@@ -180,11 +183,14 @@ function open(id, kept = {}) {
       out.replaceChildren(); status.textContent = e.text?.[lang] || e.message;
     } finally { clearTimeout(slow); }
   }
+  const files = tool.fields.find((f) => f.type === "file");
+  receive = files && ((list) => { inputs[files.id].files = list; changed = true; update(); });
   // A text that someone typed has only one result, so a new one starts without it.
   const renew = () => { for (const f of tool.fields) if (f.type === "text") inputs[f.id].value = ""; update(true); };
   const form = el("form", { onsubmit: (e) => { e.preventDefault(); if (tool.again) renew(); } }, ...tool.fields.map((f) => {
     inputs[f.id] = control(f.id in kept ? { ...f, value: kept[f.id] } : f, () => { changed = true; update(); });
     const label = el("label", { htmlFor: `field-${f.id}`, textContent: f.label[lang] });
+    if (f.type === "file") return el("p", { className: f.type }, label, inputs[f.id], ...(matchMedia("(any-hover: hover)").matches ? [el("small", { textContent: t.drop })] : []));
     if (f.type !== "textarea") return el("p", { className: f.type }, label, inputs[f.id]);
     const load = async (file) => {
       if (!file) return;
@@ -223,13 +229,14 @@ function open(id, kept = {}) {
   return read;
 }
 
+let receive; // Takes the files dropped or pasted on the page, if the tool on screen wants one.
 let read = null; // The values of the tool on screen.
 function route(kept) {
   document.documentElement.lang = lang;
   $("lang").setAttribute("aria-label", TEXT[lang].language);
   const id = location.hash.slice(1);
   if (Object.hasOwn(tools, id)) read = open(id, kept);
-  else { read = null; home(); if (id) $("view").prepend(el("p", { textContent: TEXT[lang].missing })); }
+  else { read = receive = null; home(); if (id) $("view").prepend(el("p", { textContent: TEXT[lang].missing })); }
 }
 $("lang").value = lang;
 $("lang").onchange = () => { lang = $("lang").value; try { localStorage.setItem("pocketbench-lang", lang); } catch { /* blocked storage */ } route(read?.()); };
@@ -240,7 +247,19 @@ addEventListener("hashchange", () => {
   title.tabIndex = -1; title.focus({ preventScroll: true });
 });
 // A file dropped outside a text field must not replace the page.
-for (const type of ["dragover", "drop"]) addEventListener(type, (e) => { if (e.dataTransfer?.types.includes("Files")) e.preventDefault(); });
+for (const type of ["dragover", "drop"]) addEventListener(type, (e) => {
+  if (!e.dataTransfer?.types.includes("Files")) return;
+  const taken = e.defaultPrevented;
+  e.preventDefault();
+  if (type === "drop" && !taken && e.dataTransfer.files.length) receive?.(e.dataTransfer.files);
+});
+// Some programs copy a picture of the text along with it: a text field gets the text.
+addEventListener("paste", (e) => {
+  const { files, types } = e.clipboardData;
+  if (!receive || !files.length || (types.includes("text/plain") && e.target.closest?.("textarea, input:not([type=file])"))) return;
+  e.preventDefault();
+  receive(files);
+});
 // "/" or Ctrl+K (Command+K on a Mac) goes to the search, from any tool.
 addEventListener("keydown", (e) => {
   const slash = e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.closest("input:not([type=checkbox]), textarea, select");
