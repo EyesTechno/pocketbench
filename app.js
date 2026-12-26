@@ -55,7 +55,7 @@ function change(lang) { save(); setLanguage(lang); route(); }
 
 $("lang").onchange = () => change($("lang").value);
 $("skip").onclick = () => arrive();
-addEventListener("hashchange", () => { save(); route(); arrive(); });
+addEventListener("hashchange", () => { $("finder").close(); save(); route(); arrive(); });
 // A file dropped outside a text field must not replace the page.
 for (const type of ["dragover", "drop"]) addEventListener(type, (e) => {
   if (!e.dataTransfer?.types.includes("Files")) return;
