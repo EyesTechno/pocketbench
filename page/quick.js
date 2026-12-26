@@ -22,9 +22,9 @@ export function drawQuick(id) {
     try {
       const result = make(id);
       const copied = copyFirstOf(result);
-      const [{ label, value }] = partsOf(await result);
+      const [{ label, value, dir = "" }] = partsOf(await result);
       if (!isLast()) return;
-      const pre = el("pre", { tabIndex: 0, role: "group", ariaLabel: label[language()], textContent: value });
+      const pre = el("pre", { tabIndex: 0, role: "group", ariaLabel: label[language()], textContent: value, dir });
       // Some results need a warning, which goes after the name.
       const warning = el("p", { textContent: label[language()] });
       out.replaceChildren(...showIf(warning.textContent.includes(": "), warning), pre);

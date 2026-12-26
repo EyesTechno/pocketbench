@@ -4,8 +4,8 @@ export default {
   addresses: {
     name: { en: "Test addresses", es: "Direcciones de prueba" },
     about: {
-      en: "Postal addresses in real cities of the United States or Spain, in streets that do not exist",
-      es: "Direcciones postales en ciudades reales de España o Estados Unidos, en calles que no existen",
+      en: "Postal addresses in real towns of any country, written as people do there, in streets that do not exist",
+      es: "Direcciones postales en ciudades reales de cualquier país, escritas como allí, en calles que no existen",
     },
     category: "generate",
     again: true,

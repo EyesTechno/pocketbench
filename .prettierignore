@@ -8,3 +8,6 @@ tools/vendor/
 
 # Written by scripts/phones/update.js, with one country in each line.
 scripts/phones/source.json
+
+# Written by scripts/addresses/update.js, with one country in each line.
+scripts/addresses/rules.json

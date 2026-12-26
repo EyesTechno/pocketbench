@@ -11,6 +11,7 @@ The page needs no build. To see it, run `python3 -m http.server` and open http:/
 | `tools/` | One file per tool, and what several of them share. They also run without a page |
 | `tools/index.js` | The list of tools |
 | `tools/vendor/` | Copies of other projects, or part of their data. Do not edit them: `npm test` compares them with their source |
+| `scripts/addresses/` | Makes the towns, postcodes and address formats of each country from GeoNames, Wikidata and libaddressinput. `update.js` says how |
 | `scripts/phones/` | Makes the phone numbers of each country from the data of libphonenumber. `update.js` says how |
 | `app.js`, `page/` | The page. Its texts are in `page/text.js` |
 | `page/catalog.js` | What the page knows about each tool before it loads it. `npm run catalog` writes it from `tools/` |
@@ -70,6 +71,7 @@ A result is a text or a list of parts with `label` and `value`. A part can also 
 - `show`: a shorter text to show in place of a very long `value`. Copy and Download still take it all.
 - `blob`: a file to download in place of the text. If it is a PNG image, Copy copies the image.
 - `make` and `type`: in place of `blob`, a function that returns the file, or its promise, when someone asks for it, and the type that it will have.
+- `dir`: `"auto"` if each line can be in Arabic, Hebrew or another language that goes from right to left.
 - `preview`: a function that returns an element to show above the text. It gets a function to change the text, for previews where people choose something.
 - `mark`: a function that gets each line and its number, and returns `ins` or `del` to color it.
 

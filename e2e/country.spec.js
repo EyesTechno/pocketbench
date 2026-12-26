@@ -149,9 +149,48 @@ test("has only the countries of each tool", async ({ page }) => {
   await expect(page.getByText("No country")).toBeVisible();
 
   await page.goto("/#addresses");
-  await field(page).fill("es");
-  await expect(list(page).getByRole("option")).toHaveCount(2);
-  await expect(marked(page)).toContainText("Spain");
-  await page.keyboard.press("Enter");
-  await expect(result(page)).toContainText(/, \d{5} /);
+  await field(page).fill("antarctica");
+  await expect(page.getByText("No country")).toBeVisible();
 });
+
+test("writes the addresses of a country with its letters or in Latin ones", async ({ page }) => {
+  const continents = [];
+  page.on("request", (request) => {
+    const [, name] = /geonames\/([\w-]+)\.js/.exec(request.url()) ?? [];
+    if (name && name !== "index") continents.push(name);
+  });
+  await page.goto("/#addresses");
+  await expect(result(page)).toContainText(/, [A-Z]{2} \d{5}/);
+  await expect(page.getByLabel("Letters")).toBeHidden();
+  await field(page).fill("japan");
+  await page.keyboard.press("Enter");
+  await expect(result(page)).toContainText(/〒\d{3}-\d{4} .+丁目/);
+  await page.getByLabel("Letters").selectOption("latin");
+  await expect(result(page)).toContainText(/^9\d-\d+-\d+, [A-Z][\w-]+, /);
+  // Each continent loads when someone needs it.
+  expect(continents).toEqual(["north-america", "asia"]);
+});
+
+test("writes the addresses in Arabic from right to left", async ({ page }) => {
+  await page.goto("/#addresses");
+  await field(page).fill("egypt");
+  await page.keyboard.press("Enter");
+  await expect(result(page)).toContainText("شارع");
+  await expect(result(page)).toHaveCSS("direction", "rtl");
+  await field(page).fill("germany");
+  await page.keyboard.press("Enter");
+  await expect(result(page)).toHaveCSS("direction", "ltr");
+});
+
+for (const country of ["Egypt", "Thailand", "Papua New Guinea"]) {
+  test(`fits and is accessible with the addresses of ${country}`, async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await page.goto("/#addresses");
+    await field(page).fill(country);
+    await page.keyboard.press("Enter");
+    await expect(field(page)).toHaveValue(country);
+    await expect(result(page)).not.toContainText(/, [A-Z]{2} \d{5}/);
+    await expectNoSideScroll(page);
+    await expectAccessible(page, country);
+  });
+}

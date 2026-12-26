@@ -98,12 +98,12 @@ export function createResult(id, { send }) {
   }
 
   function draw(
-    { label, value, show, blob, type = blob?.type, make = blob && (() => blob), preview, mark, file },
+    { label, value, show, blob, type = blob?.type, make = blob && (() => blob), preview, mark, file, dir = "" },
     isAlone,
   ) {
     const text = label[language()];
     const content = mark ? marked(value, mark) : [show ?? value];
-    const pre = el("pre", { tabIndex: 0, role: "group", ariaLabel: text }, ...content);
+    const pre = el("pre", { tabIndex: 0, role: "group", ariaLabel: text, dir }, ...content);
     const part = { value, pre, type, make, canCopy: canCopy(type) };
     shown.push(part);
     const buttons = buttonsFor(part, text, file);

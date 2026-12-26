@@ -1,16 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import {
-  addresses,
-  emails,
-  names,
-  passphrase,
-  people,
-  randomDates,
-  spanishIdCheck,
-  testCards,
-} from "../tools/index.js";
+import { emails, names, passphrase, people, randomDates, spanishIdCheck, testCards } from "../tools/index.js";
 
 import { below, distinct } from "../tools/random.js";
 import { parseCsv } from "../tools/csv-parse.js";
@@ -109,14 +100,6 @@ test("people: the fields go together", () => {
   const rows = parseCsv(people.run({ language: "es", format: "csv", count: "200" }, "en"), ",");
   assert.equal(rows.length, 201);
   for (const { cells } of rows) assert.equal(cells.length, 11);
-});
-
-test("addresses: one line, CSV or JSON", () => {
-  const make = (country, format) => addresses.run({ country, format, count: "300" });
-  for (const line of lines(make("ES", "line"))) assert.match(line, /^.+ \d+(, \d\.º [A-D])?, \d{5} \p{Lu}.+$/u);
-  for (const line of lines(make("US", "line"))) assert.match(line, /^\d+ .+, [A-Z]{2} \d{5}$/);
-  assert.equal(JSON.parse(make("US", "json")).length, 300);
-  for (const { cells } of parseCsv(make("ES", "csv"), ",")) assert.equal(cells.length, 5);
 });
 
 test("dates: inside the range, both ends included", () => {

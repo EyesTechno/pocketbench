@@ -1,6 +1,7 @@
 // Other words people search for, in both languages, when the name and description of a tool do not have them.
 export default {
-  addresses: "fake mock dummy street city zip postcode postal code dirección calle código postal falsas ciudad",
+  addresses:
+    "fake mock dummy street city town international world zip postcode postal code dirección calle código postal falsas ciudad mundo internacional",
   base64: "btoa atob convert convertir",
   basicAuth: "authorization login header",
   bezier: "transition timing function animation transición",

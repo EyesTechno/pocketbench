@@ -101,6 +101,20 @@ export default {
         "programa que además compruebe el dígito del banco puede rechazarlo.",
     },
   },
+  addresses: {
+    text: {
+      en:
+        "A town has no postcode here when its country does not use them, or when no open list has it: we never make " +
+        "one up. In a few languages the streets only have plain names, such as Test Street. Towns and postcodes: " +
+        "GeoNames.org (CC BY 4.0) and Wikidata. The British ones contain Royal Mail data © Royal Mail copyright and " +
+        "database right 2026.",
+      es:
+        "Una ciudad sale aquí sin código postal si su país no los usa o si ninguna lista abierta lo tiene: nunca nos " +
+        "lo inventamos. En algunos idiomas las calles solo tienen nombres sencillos, como «calle de Prueba». Ciudades " +
+        "y códigos: GeoNames.org (CC BY 4.0) y Wikidata. Los británicos contienen datos de Royal Mail © Royal Mail " +
+        "copyright and database right 2026.",
+    },
+  },
   phones: {
     text: {
       en:
