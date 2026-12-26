@@ -22,11 +22,17 @@ function findButton(find) {
   return element;
 }
 
+// A list that was not there shows the tool on screen. One that was stays where it was: someone can be pointing at it.
+function placeList(tree, scrolled) {
+  if (scrolled !== undefined) tree.scrollTop = scrolled;
+  else tree.querySelector("ul:not([hidden]) [aria-current]")?.scrollIntoView({ block: "nearest" });
+}
+
 export function drawSide(current, { find, toggle }) {
   recentRows(); // Also with the list closed, so that no tool is missed.
   const side = $("side");
   const isOpen = isSideOpen();
-  const scrolled = side.querySelector(".tree")?.scrollTop || 0;
+  const scrolled = side.querySelector(".tree")?.scrollTop;
   document.documentElement.dataset.side = isOpen ? "open" : "closed";
   const toggleButton = iconButton("side", t(isOpen ? "hideList" : "showList"), toggle, {
     id: "toggle-side",
@@ -37,11 +43,11 @@ export function drawSide(current, { find, toggle }) {
   if (!isOpen) return;
   const tree = drawTree(current, "side");
   side.append(tree);
-  tree.scrollTop = scrolled;
+  placeList(tree, scrolled);
 }
 
 // The same list on a narrow screen.
-let scrolledList = 0;
+let scrolledList;
 export function openList(current) {
   const dialog = $("finder");
   const tree = drawTree(current, "list");
@@ -59,6 +65,6 @@ export function openList(current) {
     el("nav", { ariaLabel: t("list") }, tree),
   );
   dialog.showModal();
-  tree.scrollTop = scrolledList;
+  placeList(tree, scrolledList);
   close.focus();
 }
