@@ -6,6 +6,10 @@ import related from "../tools/related.js";
 
 const both = (text, where) => { for (const lang of ["en", "es"]) assert.ok(text?.[lang], `${where} needs a text in "${lang}"`); };
 
+// These need a browser to open images. test/ covers their other parts, and e2e/ runs them.
+const BROWSER = new Set(["imageConvert"]);
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+
 for (const [id, tool] of Object.entries(tools)) test(`${id} is complete and its example works`, async () => {
   both(tool.name, "name"); both(tool.about, "about");
   // Without one it still works, under Other.
@@ -15,8 +19,9 @@ for (const [id, tool] of Object.entries(tools)) test(`${id} is complete and its 
     assert.ok(["text", "textarea", "number", "select", "checkbox", "date", "datetime-local", "file"].includes(f.type), f.type);
     both(f.label, f.id);
     for (const [value, label] of Object.entries(f.options || {})) both(label, `${f.id}.${value}`);
-    values[f.id] = f.example ?? f.value ?? (f.type === "file" ? new File(["Hello"], "hello.txt") : f.type === "checkbox" ? false : f.options ? Object.keys(f.options)[0] : "");
+    values[f.id] = f.example ?? f.value ?? (f.type === "file" ? f.multiple ? [new File([PNG], "a.png")] : new File([PNG], "a.png") : f.type === "checkbox" ? false : f.options ? Object.keys(f.options)[0] : "");
   }
+  if (BROWSER.has(id)) return;
   for (const lang of ["en", "es"]) {
     const result = await tool.run(values, lang);
     if (typeof result === "string") { assert.ok(result); continue; }

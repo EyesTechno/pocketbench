@@ -4,8 +4,8 @@ import { search as find } from "./tools/search.js";
 import related from "./tools/related.js";
 
 const TEXT = {
-  en: { lead: "Small developer tools. Everything runs in this page: nothing you type leaves your browser.", search: "Find a tool", press: "(press /)", none: "No tool matches.", one: "1 tool", many: "tools", back: "All tools", copy: "Copy", copied: "Copied", blocked: "The browser did not let the page copy it. The text is selected: copy it with the keyboard or the menu.", failed: "The browser did not allow copying the image. Download it.", fresh: "New result copied", save: "Download", file: "Open a file", drop: "You can also drop it or paste it anywhere on this page.", working: "Working…", large: "That file is too large: the limit is 20 MB.", binary: "That file is not text.", example: "Use an example", again: "Generate and copy", result: "Result", language: "Language", categories: "Categories", related: "Related tools", favourite: "Favourite", favourites: "Favourites", missing: "That tool does not exist." },
-  es: { lead: "Pequeñas herramientas para programar. Todo funciona en esta página: lo que escribes no sale de tu navegador.", search: "Buscar una herramienta", press: "(pulsa /)", none: "Ninguna herramienta coincide.", one: "1 herramienta", many: "herramientas", back: "Todas las herramientas", copy: "Copiar", copied: "Copiado", blocked: "El navegador no ha dejado que la página lo copie. El texto está seleccionado: cópialo con el teclado o el menú.", failed: "El navegador no ha permitido copiar la imagen. Descárgala.", fresh: "Nuevo resultado copiado", save: "Descargar", file: "Abrir un archivo", drop: "También puedes soltarlo o pegarlo en cualquier parte de esta página.", working: "Calculando…", large: "El archivo es demasiado grande: el límite son 20 MB.", binary: "Ese archivo no es de texto.", example: "Usar un ejemplo", again: "Generar y copiar", result: "Resultado", language: "Idioma", categories: "Categorías", related: "Herramientas relacionadas", favourite: "Favorita", favourites: "Favoritas", missing: "Esa herramienta no existe." },
+  en: { lead: "Small developer tools. Everything runs in this page: nothing you type leaves your browser.", search: "Find a tool", press: "(press /)", none: "No tool matches.", one: "1 tool", many: "tools", back: "All tools", copy: "Copy", copied: "Copied", blocked: "The browser did not let the page copy it. The text is selected: copy it with the keyboard or the menu.", failed: "The browser did not allow copying the image. Download it.", fresh: "New result copied", save: "Download", file: "Open a file", drop: "You can also drop or paste here, anywhere on the page.", working: "Working…", large: "That file is too large: the limit is 20 MB.", binary: "That file is not text.", example: "Use an example", again: "Generate and copy", result: "Result", language: "Language", categories: "Categories", related: "Related tools", favourite: "Favourite", favourites: "Favourites", missing: "That tool does not exist." },
+  es: { lead: "Pequeñas herramientas para programar. Todo funciona en esta página: lo que escribes no sale de tu navegador.", search: "Buscar una herramienta", press: "(pulsa /)", none: "Ninguna herramienta coincide.", one: "1 herramienta", many: "herramientas", back: "Todas las herramientas", copy: "Copiar", copied: "Copiado", blocked: "El navegador no ha dejado que la página lo copie. El texto está seleccionado: cópialo con el teclado o el menú.", failed: "El navegador no ha permitido copiar la imagen. Descárgala.", fresh: "Nuevo resultado copiado", save: "Descargar", file: "Abrir un archivo", drop: "También puedes soltar o pegar aquí, en cualquier parte de la página.", working: "Calculando…", large: "El archivo es demasiado grande: el límite son 20 MB.", binary: "Ese archivo no es de texto.", example: "Usar un ejemplo", again: "Generar y copiar", result: "Resultado", language: "Idioma", categories: "Categorías", related: "Herramientas relacionadas", favourite: "Favorita", favourites: "Favoritas", missing: "Esa herramienta no existe." },
 };
 const stored = () => { try { return localStorage.getItem("pocketbench-lang"); } catch { return null; } };
 let lang = [stored(), ...navigator.languages.map((l) => l.slice(0, 2))].find((l) => l in TEXT) || "en";
@@ -111,9 +111,9 @@ function control(field, update) {
   const input = el(field.type === "textarea" ? "textarea" : field.type === "select" ? "select" : "input", { id: `field-${field.id}` });
   if (field.type === "textarea") { input.rows = 7; input.spellcheck = false; }
   else if (field.type === "select") for (const [value, label] of Object.entries(field.options)) input.append(el("option", { value, textContent: label[lang] }));
-  else { input.type = field.type; input.autocomplete = "off"; for (const k of ["min", "max", "step", "accept"]) if (k in field) input[k] = field[k]; }
+  else { input.type = field.type; input.autocomplete = "off"; for (const k of ["min", "max", "step", "accept", "multiple"]) if (k in field) input[k] = field[k]; }
   if (field.type === "checkbox") input.checked = !!field.value;
-  else if (field.type === "file") { if (field.value) { const list = new DataTransfer(); list.items.add(field.value); input.files = list.files; } }
+  else if (field.type === "file") { if (field.value) { const list = new DataTransfer(); for (const file of [field.value].flat()) list.items.add(file); input.files = list.files; } }
   else if (field.value !== undefined) fill(input, field, field.value);
   input.setAttribute("aria-describedby", "status");
   input.oninput = () => { input.source = undefined; update(); };
@@ -126,7 +126,7 @@ function open(id, kept = {}) {
   const t = TEXT[lang], out = el("div", { id: "result" }), status = el("p", { id: "status" });
   status.setAttribute("role", "status");
   const inputs = {};
-  const read = () => Object.fromEntries(tool.fields.map((f) => [f.id, f.type === "checkbox" ? inputs[f.id].checked : f.type === "file" ? inputs[f.id].files[0] || null : inputs[f.id].source ?? inputs[f.id].value]));
+  const read = () => Object.fromEntries(tool.fields.map((f) => [f.id, f.type === "checkbox" ? inputs[f.id].checked : f.type === "file" ? (f.multiple ? (inputs[f.id].files.length ? [...inputs[f.id].files] : null) : inputs[f.id].files[0] || null) : inputs[f.id].source ?? inputs[f.id].value]));
   const texts = tool.fields.filter((f) => "example" in f);
   // With none of these there is nothing to work on yet.
   const needed = tool.fields.filter((f) => f.type === "file" || "example" in f);
@@ -145,7 +145,9 @@ function open(id, kept = {}) {
   async function update(copy = false) {
     const turn = ++last;
     const values = read();
-    if (needed.length && needed.every((f) => !values[f.id])) { out.replaceChildren(); status.textContent = ""; return; }
+    // A field can depend on what the others say.
+    for (const f of tool.fields) if (f.when) inputs[f.id].parentNode.hidden = !f.when(values);
+    if (needed.length && needed.every((f) => !values[f.id] || f.when?.(values) === false)) { out.replaceChildren(); status.textContent = ""; return; }
     const slow = setTimeout(() => { if (turn === last) { out.replaceChildren(); status.textContent = t.working; } }, 400);
     try {
       const made = copy ? generate(id, values) : { result: tool.run(values, lang) };

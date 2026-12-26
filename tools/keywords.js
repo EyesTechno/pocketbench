@@ -37,6 +37,7 @@ export default {
   iban: "bank account number fake mock ccc cuenta bancaria número banco falso",
   idDate: "snowflake objectid ksuid ulid timestamp",
   imageBase64: "png jpg jpeg gif svg webp pdf picture photo foto embed inline incrustar encode encoder codificar convert convertir data uri",
+  imageConvert: "to a jpg jpeg svg gif heic avif picture photo foto image imagen shrink reduce reducir tamaño size peso weight optimize optimizar tinypng resizer converter compressor scale cambiar achicar",
   ipRanges: "cidr merge aggregate firewall",
   ipv6: "ip address subnet",
   json: "pretty print beautify minify validate lint validar embellecer",

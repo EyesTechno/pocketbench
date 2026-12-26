@@ -21,7 +21,7 @@ test("puts the best match first", () => {
 });
 
 test("finds the tools for images and files by what people want to do", () => {
-  const known = { "png to base64": "imageBase64", "png a base64": "imageBase64", "imagen a base64": "imageBase64", "jpg base64": "imageBase64", "base64 to png": "dataUrl", "base64 a imagen": "dataUrl", "base64 decoder": "dataUrl", "data uri": "dataUrl" };
+  const known = { "png to base64": "imageBase64", "png a base64": "imageBase64", "imagen a base64": "imageBase64", "jpg base64": "imageBase64", "base64 to png": "dataUrl", "base64 a imagen": "dataUrl", "base64 decoder": "dataUrl", "png to jpg": "imageConvert", "png a jpg": "imageConvert", "svg to png": "imageConvert", "convertir webp": "imageConvert", "comprimir imagen": "imageConvert", "resize image": "imageConvert", "redimensionar foto": "imageConvert", "compress png": "imageConvert", "data uri": "dataUrl" };
   for (const [text, id] of Object.entries(known)) assert.ok(search(tools, text, "es").slice(0, 3).includes(id), `${text}: ${search(tools, text, "es")}`);
 });
 

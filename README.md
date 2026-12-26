@@ -51,7 +51,9 @@ A tool can also have:
 - `again: true`: for random results. A button makes a new one and copies its first part, also from the list if the tool is a favourite, and the page remembers the options.
 - `live`: a function that gets the values and says whether to run again each second.
 
-Fields use the types of HTML inputs, plus `textarea` and `select`. One of type `file` gives the file itself, or null, and also takes what is dropped or pasted on the page. `accept` works as in HTML.
+Fields use the types of HTML inputs, plus `textarea` and `select`. One of type `file` gives the file itself, or null, and also takes what is dropped or pasted on the page. `accept` and `multiple` work as in HTML. With `multiple` it gives a list.
+
+A field can have `when`: a function that gets the values and says whether to show it.
 
 A result is a text or a list of parts with `label` and `value`. A part can also have:
 
