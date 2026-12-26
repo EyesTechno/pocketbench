@@ -40,6 +40,7 @@ export { default as idDate } from "./id-date.js";
 export { default as imageBase64 } from "./image-base64.js";
 export { default as imageColors } from "./image-colors.js";
 export { default as imageConvert } from "./image-convert.js";
+export { default as imagesPdf } from "./images-pdf.js";
 export { default as ipRanges } from "./ip-ranges.js";
 export { default as ipv6 } from "./ipv6.js";
 export { default as jsonDiff } from "./json-diff.js";

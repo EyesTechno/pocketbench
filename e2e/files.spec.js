@@ -142,3 +142,14 @@ test("picks the color of a point with the mouse and the keyboard", async ({ page
   await page.getByRole("button", { name: "Copy: Color of the point you choose" }).click();
   await expect.poll(() => page.evaluate(() => window.copied)).toContain("#c03010");
 });
+
+test("puts images in a PDF by the numbers in their names", async ({ page }) => {
+  await page.goto("/#imagesPdf");
+  const png = await drawn(page, "image/png", 30, 20), jpeg = await drawn(page, "image/jpeg", 20, 30);
+  await page.locator("#field-files").setInputFiles([{ name: "scan 10.jpg", mimeType: "image/jpeg", buffer: jpeg }, { name: "scan 9.png", mimeType: "image/png", buffer: png }]);
+  await expect(page.locator("pre")).toContainText("1. scan 9.png\n2. scan 10.jpg");
+  const pdf = (await save(page, "PDF")).toString("latin1");
+  expect(pdf.startsWith("%PDF-1.4")).toBe(true);
+  expect([...pdf.matchAll(/MediaBox \[0 0 (\S+)/g)].map((m) => m[1])).toEqual(["841.89", "595.28"]);
+  expect(pdf.indexOf("FlateDecode")).toBeLessThan(pdf.indexOf("DCTDecode"));
+});
