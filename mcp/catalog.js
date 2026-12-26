@@ -9,6 +9,7 @@ export const LEFT_OUT = {
   documents: "it is a page of its own, and unbinary has its own MCP server",
   favicon: "it needs a file, and a browser to open it",
   fileHash: "it needs a file, and this server reads none",
+  htmlToMarkdown: "it needs a browser to read the HTML",
   imageBase64: "it needs a file, and this server reads none",
   imageColors: "it needs a file, and a screen to point at it",
   imageConvert: "it needs a file, and a browser to open it",

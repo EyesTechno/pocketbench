@@ -7,7 +7,7 @@ export default [
   ["imageBase64", "dataUrl", "svg"],
   ["imageConvert", "crop", "photoData", "imageBase64", "imagesPdf", "ratio"],
   ["url", "urlEncode"],
-  ["markdown", "markdownTable", "entities"],
+  ["markdown", "htmlToMarkdown", "markdownTable", "entities"],
   ["qr", "qrRead", "url"],
   ["entities", "escapes"],
   ["certificate", "jwk", "sshKey"],

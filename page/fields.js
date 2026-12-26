@@ -2,7 +2,7 @@
 import { createCountryInput } from "./country-input.js";
 import { button, canHover, el } from "./dom.js";
 import { language, t } from "./language.js";
-import { pasteButtons } from "./paste.js";
+import { pasteButtons, pasteRich } from "./paste.js";
 
 const LARGEST = 2e7; // Bytes of a file that goes in a text field.
 const FROM_HTML = ["min", "max", "step", "accept", "multiple", "inputMode"];
@@ -33,7 +33,9 @@ function readField(field, input) {
 
 function createInput(field) {
   const id = `field-${field.id}`;
-  if (field.type === "textarea") return el("textarea", { id, rows: 6, spellcheck: false });
+  if (field.type === "textarea") {
+    return el("textarea", { id, rows: 6, spellcheck: false, onpaste: field.rich ? pasteRich : null });
+  }
   if (field.type === "select") {
     const options = Object.entries(field.options);
     return el(
@@ -65,7 +67,7 @@ function control(field, value, onEdit) {
 
 // What the paste button of a field takes, or nothing if the field does not need one.
 function pasteOptions(field) {
-  if (field.type === "textarea") return {};
+  if (field.type === "textarea") return { rich: field.rich };
   // A text that starts with a value, such as the flags of an expression, is quicker to type.
   if (field.type === "text" && !("value" in field)) return {};
   if (field.type === "file" && (!field.accept || field.accept.includes("image/"))) return { text: false, image: true };

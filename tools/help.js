@@ -226,6 +226,17 @@ export default {
         "lee SCSS ni Less. Al minificar solo quedan los comentarios que empiezan por /*!.",
     },
   },
+  htmlToMarkdown: {
+    text: {
+      en:
+        "Copy a part of a page or a document and paste it here: its format comes with it. Markdown has no colors, " +
+        "sizes, videos or forms, so they are left out, and a cell that takes several places leaves the others empty.",
+      es:
+        "Copia una parte de una página o de un documento y pégala aquí: su formato viene con ella. Markdown no tiene " +
+        "colores, tamaños, vídeos ni formularios, así que se quitan, y una celda que ocupa varios sitios deja vacíos " +
+        "los demás.",
+    },
+  },
   gzip: {
     text: {
       en:

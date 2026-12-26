@@ -20,8 +20,21 @@ function fileList(picture) {
   return list.files;
 }
 
+// What goes in a field that also takes a text with its format, copied from a page or a document. A text that is already
+// HTML goes as it is: an editor also gives its colors.
+const chooseRich = (plain, html) => (html && !/<[a-z!/]/i.test(plain) ? html : plain);
+
+async function readRich() {
+  const items = await navigator.clipboard.read();
+  const [plain, html] = await Promise.all(
+    ["text/plain", "text/html"].map(async (type) => (await find(items, (other) => other === type))?.text()),
+  );
+  return chooseRich(plain ?? "", html) || null;
+}
+
 // The text or the picture of the clipboard, or null if it has something else. The browser can refuse, or ask first.
-async function read({ text, image }) {
+async function read({ text, image, rich }) {
+  if (rich) return readRich();
   if (!image) return (await navigator.clipboard.readText()) || null;
   const items = await navigator.clipboard.read();
   // Some programs copy a picture of the text along with it.
@@ -43,8 +56,9 @@ function nothingFound({ text, image }) {
   return t(image ? "putNothing" : "putNoText");
 }
 
-// `changed` runs the tool, `say` announces, and `files` takes a picture where the field itself cannot.
-export function pasteButtons(input, { label, text = true, image = false, changed, say, files }) {
+// `rich` takes HTML if there is any, `changed` runs the tool, `say` announces, and `files` takes a picture where the field
+// itself cannot.
+export function pasteButtons(input, { label, text = true, image = false, rich = false, changed, say, files }) {
   const isFileField = input.type === "file";
   const content = isFileField ? "files" : "value";
   let before;
@@ -66,7 +80,7 @@ export function pasteButtons(input, { label, text = true, image = false, changed
     let found;
     let isRefused = false;
     try {
-      found = await read({ text, image });
+      found = await read({ text, image, rich });
     } catch {
       isRefused = true;
     }
@@ -98,4 +112,13 @@ export function pasteButtons(input, { label, text = true, image = false, changed
   input.addEventListener("input", hideUndo);
   input.replaced = hideUndo;
   return [undo, pasteButton];
+}
+
+// Does with the keys the same as the button. The browser writes the text, so that its own undo still works.
+export function pasteRich(event) {
+  const plain = event.clipboardData.getData("text/plain");
+  const found = chooseRich(plain, event.clipboardData.getData("text/html"));
+  if (found === plain) return;
+  event.preventDefault();
+  document.execCommand("insertText", false, found);
 }

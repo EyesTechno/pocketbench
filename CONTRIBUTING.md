@@ -61,6 +61,8 @@ Fields use the types of HTML inputs, plus `textarea` and `select`. One of type `
 
 A field of type `country` takes the codes in `countries` and, if they matter, their `callingCodes`. People find a country by its name in English or Spanish, its code or its calling code. It starts with the country of the browser, and `value` is for when that one is not in the list.
 
+A `textarea` with `rich: true` gets HTML when someone pastes a text with its format.
+
 A field can have `when`: a function that gets the values and says whether to show it.
 
 A result is a text or a list of parts with `label` and `value`. A part can also have:

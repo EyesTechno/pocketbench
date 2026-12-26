@@ -413,6 +413,16 @@ export default {
     ],
     load: () => import("../tools/hmac.js"),
   },
+  htmlToMarkdown: {
+    name: { en: "HTML to Markdown", es: "HTML a Markdown" },
+    about: {
+      en: "Paste the code of a page, or a part of it copied from the browser, and get it in Markdown",
+      es: "Pega el código de una página, o una parte copiada del navegador, y tenla en Markdown",
+    },
+    category: "text",
+    takes: [{ id: "text", type: "textarea" }],
+    load: () => import("../tools/html-to-markdown.js"),
+  },
   httpStatus: {
     name: { en: "HTTP status codes", es: "Códigos de estado HTTP" },
     about: {

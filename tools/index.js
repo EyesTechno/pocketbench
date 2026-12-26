@@ -40,6 +40,7 @@ export { default as gzip } from "./gzip.js";
 export { default as hash } from "./hash.js";
 export { default as hex } from "./hex.js";
 export { default as hmac } from "./hmac.js";
+export { default as htmlToMarkdown } from "./html-to-markdown.js";
 export { default as httpStatus } from "./http-status.js";
 export { default as iban } from "./iban.js";
 export { default as idDate } from "./id-date.js";
