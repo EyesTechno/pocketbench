@@ -77,6 +77,8 @@ export default {
     retry: "Try again",
     language: "Language",
     other: "Cambiar a español",
+    toDark: "Dark mode",
+    toLight: "Light mode",
   },
   es: {
     lead: "Todo funciona en esta página. Lo que escribes no se envía a ningún sitio ni se guarda.",
@@ -156,5 +158,7 @@ export default {
     retry: "Reintentar",
     language: "Idioma",
     other: "Switch to English",
+    toDark: "Modo oscuro",
+    toLight: "Modo claro",
   },
 };

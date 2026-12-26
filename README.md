@@ -18,7 +18,7 @@ It works as a bench: the tools at the side, the text and its result next to each
 
 On a Mac, Command also works in place of Ctrl.
 
-Your browser remembers the language, the favourites, the recent tools, the size of the panels and the options of the generators. It never saves what you write.
+Your browser remembers the language, the light or dark colors, the favourites, the recent tools, the size of the panels and the options of the generators. It never saves what you write.
 
 ## Use it from an MCP client
 

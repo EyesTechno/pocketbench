@@ -2,7 +2,7 @@
 // versions. Each visit first looks for a new version. If the network does not answer in time, the last whole copy
 // opens and the search goes on behind.
 const START = new URL("./", self.location).href;
-const ROOTS = ["./", "style.css", "app.js", "manifest.webmanifest", "icon.svg"];
+const ROOTS = ["./", "style.css", "app.js", "page/saved-theme.js", "manifest.webmanifest", "icon.svg"];
 const PATIENCE = 3000; // Milliseconds to wait for a new version before opening the last one.
 const LIMIT = 60000; // Milliseconds for the whole search.
 const MOST_READINGS = 4; // To see that a new version is complete.
