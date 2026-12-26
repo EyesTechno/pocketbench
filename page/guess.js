@@ -33,6 +33,7 @@ const KINDS = [
   [/^-----BEGIN [A-Z ]*KEY-----/, ["jwk"]],
   [/^(ssh-(rsa|ed25519|dss)|ecdsa-sha2-\S+|sk-\S+) /, ["sshKey"]],
   [/^curl\s/, ["curl"]],
+  [/^(\$ )?(sudo )?docker (container )?run\s/, ["dockerRun"]],
   [/^(url\(\s*["']?)?data:/i, ["dataUrl"]],
   [/^(<\?xml[^>]*>\s*)?<svg[\s>]/i, ["svg", "xml"]],
   [SQL, ["sql"]],

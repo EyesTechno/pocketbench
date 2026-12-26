@@ -1,0 +1,162 @@
+// Splits commands in words as a POSIX shell does.
+import { fail } from "./fail.js";
+
+// What goes after a backslash inside $'...'. \x and octal are bytes, so an ñ may take two of them.
+const LETTER = {
+  a: "\x07",
+  b: "\b",
+  e: "\x1b",
+  E: "\x1b",
+  f: "\f",
+  n: "\n",
+  r: "\r",
+  t: "\t",
+  v: "\v",
+  "\\": "\\",
+  "'": "'",
+  '"': '"',
+  "?": "?",
+};
+
+const LAST_CHARACTER = 0x10ffff;
+// One or more bytes (\x41 or \101), \u00e9, \U0001f600 or a backslash and any other character.
+const ANSI_ESCAPE = /((?:\\x[\da-fA-F]{1,2}|\\[0-7]{1,3})+)|\\u([\da-fA-F]{1,4})|\\U([\da-fA-F]{1,8})|\\([^])/g;
+
+function decodeBytes(escapes) {
+  const codes = escapes.match(/x[\da-fA-F]+|[0-7]+/g);
+  const bytes = codes.map((code) => (code[0] === "x" ? parseInt(code.slice(1), 16) : parseInt(code, 8)));
+  return new TextDecoder().decode(Uint8Array.from(bytes));
+}
+
+const decodeAnsi = (raw) =>
+  raw.replace(ANSI_ESCAPE, (all, bytes, unit, point, letter) => {
+    if (bytes) return decodeBytes(bytes);
+    if (unit) return String.fromCharCode(parseInt(unit, 16));
+    if (!point) return LETTER[letter] ?? all;
+    const code = parseInt(point, 16);
+    return code > LAST_CHARACTER ? "\ufffd" : String.fromCodePoint(code);
+  });
+
+// What a shell would change for something else: `date`, $(date), ${NAME:-value} or $NAME.
+const VARIABLE = /`[^`]*`|\$(?:\([^)]*\)|\{[^}]*\}|\w+|[@*#?!-])/y;
+const same = (text) => text;
+
+class Splitter {
+  #text;
+  #at = 0;
+  #word = null;
+  #words = [];
+  #commands = [this.#words];
+  #options;
+
+  constructor(text, options) {
+    this.#text = text;
+    this.#options = { literal: same, ...options };
+  }
+
+  read() {
+    while (this.#at < this.#text.length) this.#next();
+    this.#endWord();
+    return this.#commands.filter((words) => words.length);
+  }
+
+  #next() {
+    const { endsAt, onVariable } = this.#options;
+    const character = this.#text[this.#at];
+    const end = this.#word === null || /[\s;&]/.test(character) ? this.#match(endsAt) : undefined;
+    if (end) {
+      this.#endWord();
+      this.#words = [];
+      this.#commands.push(this.#words);
+    } else if (character === "\\") {
+      if (this.#match(/\\\r?\n/y)) return;
+      this.#add(this.#text[this.#at + 1] ?? "");
+      this.#at += 2;
+    } else if (character === "'") {
+      this.#add(this.#quoted(1, false));
+    } else if (character === "$" && this.#text[this.#at + 1] === "'") {
+      this.#add(decodeAnsi(this.#quoted(2, true)));
+    } else if (character === '"') {
+      this.#addDouble(this.#quoted(1, true));
+    } else if (/\s/.test(character)) {
+      this.#endWord();
+      this.#at++;
+    } else if (/[|;&<>]/.test(character)) {
+      throw this.#notAlone(character);
+    } else {
+      const variable = onVariable && this.#match(VARIABLE);
+      if (variable) this.#addRaw(onVariable(variable));
+      else this.#add(this.#text[this.#at++]);
+    }
+  }
+
+  // Moves after what a pattern finds here, if it finds something.
+  #match(pattern) {
+    if (!pattern) return;
+    pattern.lastIndex = this.#at;
+    const [found] = pattern.exec(this.#text) ?? [];
+    if (found) this.#at += found.length;
+    return found;
+  }
+
+  #notAlone(character) {
+    const { name } = this.#options;
+    return fail(
+      `Leave only the ${name} command: "${character}" is outside quotes.`,
+      `Deja solo la orden de ${name}: «${character}» está fuera de las comillas.`,
+    );
+  }
+
+  #addRaw(text) {
+    this.#word = (this.#word ?? "") + text;
+  }
+
+  #add(text) {
+    this.#addRaw(this.#options.literal(text));
+  }
+
+  // Inside "", a backslash only works before these characters, and before a line break it joins the lines.
+  #addDouble(raw) {
+    const { onVariable, literal } = this.#options;
+    this.#addRaw("");
+    let at = 0;
+    while (at < raw.length) {
+      VARIABLE.lastIndex = at;
+      const [variable] = (onVariable && VARIABLE.exec(raw)) || [];
+      const [escape, escaped] = /^\\(\r?\n|["\\$`])/.exec(raw.slice(at, at + 3)) ?? [];
+      if (variable) this.#addRaw(onVariable(variable));
+      else if (escape) this.#addRaw(escaped.endsWith("\n") ? "" : literal(escaped));
+      else this.#addRaw(literal(raw[at]));
+      at += (variable ?? escape ?? raw[at]).length;
+    }
+  }
+
+  // Returns what there is up to the quote that closes, and moves after it.
+  #quoted(length, hasEscapes) {
+    const start = this.#at + length;
+    const quote = this.#text[start - 1];
+    let end = start;
+    while (end < this.#text.length && this.#text[end] !== quote) {
+      end += hasEscapes && this.#text[end] === "\\" ? 2 : 1;
+    }
+    if (end >= this.#text.length) {
+      throw fail("There is a quote that never closes.", "Hay unas comillas que no se cierran.");
+    }
+    this.#at = end + 1;
+    return this.#text.slice(start, end);
+  }
+
+  #endWord() {
+    if (this.#word !== null) this.#words.push(this.#word);
+    this.#word = null;
+  }
+}
+
+// The words of a command. `name` is the command that the message talks about when there is something else.
+export const splitWords = (text, name) => new Splitter(text, { name }).read()[0] ?? [];
+
+// The words of each command. The options can also have:
+// - endsAt: a pattern with the flag y for what goes between two commands.
+// - onVariable: gives the text for what the shell would change, such as $HOME or $(date).
+// - literal: gives the text for what the shell would not change.
+export const splitCommands = (text, options) => new Splitter(text, options).read();

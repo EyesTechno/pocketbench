@@ -56,6 +56,8 @@ test("finds tools by the words people use", () => {
     diceware: "passphrase",
     "frase de contraseña": "passphrase",
     "minify css": "css",
+    "docker compose": "dockerRun",
+    composerize: "dockerRun",
     "formatear css": "css",
     percent: "percentages",
     discount: "percentages",

@@ -25,6 +25,7 @@ export { default as curl } from "./curl.js";
 export { default as dataUrl } from "./data-url.js";
 export { default as dates } from "./dates.js";
 export { default as diff } from "./diff.js";
+export { default as dockerRun } from "./docker-run.js";
 export { default as documents } from "./documents.js";
 export { default as duration } from "./duration.js";
 export { default as emails } from "./emails.js";

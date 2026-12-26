@@ -26,6 +26,7 @@ export default {
     "estilos hoja formatter formateador",
   csv: "tsv excel spreadsheet table",
   curl: "javascript request http api",
+  dockerRun: "docker-compose container yaml yml convert composerize contenedor convertir orden",
   dataUrl: "uri base64 decode decoder decodificar png jpg jpeg gif svg pdf picture photo foto convert convertir",
   dates: "date difference calculator diferencia calculadora",
   diff: "difference changes patch compare diferencias",
