@@ -31,6 +31,22 @@ const png = (name, buffer) => ({ name, mimeType: "image/png", buffer });
 const jpeg = (name, buffer) => ({ name, mimeType: "image/jpeg", buffer });
 const svg = (name, text) => ({ name, mimeType: "image/svg+xml", buffer: Buffer.from(text) });
 
+for (const [action, give] of Object.entries({ dropped: drop, pasted: paste })) {
+  test(`keeps a file ${action} before the tool has loaded`, async ({ page }) => {
+    let answer;
+    const asked = new Promise((resolve) => {
+      answer = resolve;
+    });
+    await page.route("**/tools/image-base64.js", (route) => answer(route));
+    await page.goto("/#imageBase64", { waitUntil: "commit" });
+    const route = await asked;
+    await expect(page.locator("h1")).toBeVisible();
+    await give(page, "early.png");
+    await route.continue();
+    await expect(page.locator("pre").first()).toHaveText(`data:image/png;base64,${PNG}`);
+  });
+}
+
 test("takes a file dropped or pasted anywhere on the page", async ({ page }) => {
   await page.goto("/#imageBase64");
   await drop(page, "dropped.png");

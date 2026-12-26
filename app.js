@@ -87,8 +87,13 @@ function openTool(id) {
   }
   const ready = loaded(id);
   if (ready) return show(ready);
+  let early = null; // Files that arrive before the tool.
+  receive = (files) => {
+    early = files;
+  };
   showWhenLoaded(id, header, (arrived) => {
     show(arrived);
+    if (early) receive?.(early);
     // Unless someone has moved the focus meanwhile.
     const isAtStart = document.activeElement === header.querySelector("h1");
     if (write && isAtStart) tool.first?.focus({ preventScroll: true });
