@@ -191,7 +191,7 @@ footer { display: flex; align-items: center; justify-content: space-between; gap
 .tree { overflow: auto; flex: 1; padding-bottom: 12px; background: var(--deep); color: var(--deep-ink); scrollbar-color: var(--deep-soft) transparent; overflow-anchor: none; }
 .tree a { position: relative; display: flex; align-items: center; min-height: 28px; padding: 3px 26px 3px 34px; text-decoration: none; }
 .tree a:hover, .tree .title > :first-child:hover { background: var(--deep-line); }
-.tree [aria-current] { background: var(--mark); color: #12302f; }
+.tree [aria-current], .tree [aria-current]:hover { background: var(--mark); color: #12302f; }
 .tree .recent [aria-current], .tree .favourites [aria-current] { background: none; color: inherit; box-shadow: inset 4px 0 var(--mark); }
 .tree :focus-visible { outline: 2px solid var(--mark); outline-offset: -2px; }
 .tree [aria-current]:focus-visible { outline-color: var(--deep-ink); }
