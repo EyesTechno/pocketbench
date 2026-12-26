@@ -1,22 +1,34 @@
 import { fail } from "./fail.js";
 
 const SIMPLE_TYPES = ["application/x-www-form-urlencoded", "multipart/form-data", "text/plain"];
-const SIMPLE_HEADERS = ["accept", "accept-language", "content-language"];
+// A header is simple only when its value is too (Fetch standard, "CORS-safelisted request-header").
+const UNSAFE = /[\0-\x08\x0a-\x1f"():<>?@[\\\]{}\x7f]/;
+const SIMPLE_HEADERS = {
+  accept: (v) => !UNSAFE.test(v),
+  "accept-language": (v) => /^[\w *,.;=-]*$/.test(v) && !v.includes("_"),
+  "content-language": (v) => /^[\w *,.;=-]*$/.test(v) && !v.includes("_"),
+  "content-type": (v) => !UNSAFE.test(v) && SIMPLE_TYPES.includes(v.split(";")[0].trim().toLowerCase()),
+  range: (v) => /^bytes=\d+-\d*$/.test(v),
+};
+// Code cannot set these: browsers drop them without a word ("forbidden request-header" in the Fetch standard).
+const FORBIDDEN = /^(?:accept-(?:charset|encoding)|access-control-request-(?:headers|method|private-network)|connection|content-length|cookie2?|date|dnt|expect|host|keep-alive|origin|referer|set-cookie|te|trailer|transfer-encoding|upgrade|via|proxy-.*|sec-.*)$/i;
 const TEXT = {
   en: {
     ok: "The browser lets the page read the answer.", preflight: "The browser first asks with OPTIONS (a preflight), and that answer is right: it will send the request.", blocked: "The browser blocks it.",
-    needs: "Yes, because of:", simple: "No: it is a simple request.", method: (m) => `the method ${m}`, header: (h) => `the header ${h}`, type: (v) => `Content-Type: ${v}`,
+    needs: "Yes, because of:", simple: "No: it is a simple request.", method: (m) => `the method ${m}`, header: (h) => `the header ${h}`, value: (h, v) => `${h}: ${v}`,
     noOrigin: "Access-Control-Allow-Origin is missing.", several: "Access-Control-Allow-Origin appears more than once or holds a list: only one value is allowed. Choose it from the Origin header and add Vary: Origin.",
     slash: "Access-Control-Allow-Origin must not end in a slash or have a path.", other: (v, o) => `Access-Control-Allow-Origin says ${v}, but the page is at ${o}.`, star: "With credentials, Access-Control-Allow-Origin cannot be *. Write the origin.",
     credentials: "With credentials, Access-Control-Allow-Credentials: true is needed, in lower case.", noMethod: (m) => `Add ${m} to Access-Control-Allow-Methods.`, caseMethod: (m) => `Access-Control-Allow-Methods must say ${m}, in capital letters.`, noHeader: (h) => `Add ${h} to Access-Control-Allow-Headers.`, authorization: "Add Authorization to Access-Control-Allow-Headers: the * does not include it.", literal: (n) => `With credentials, the * in ${n} is not a wildcard.`,
+    ignored: (name) => `The browser ignores ${name}: code cannot set it, so the server does not have to allow it.`,
     vary: "Add Vary: Origin if the allowed origin changes with each request, so that caches do not mix answers.", check: "The answer to OPTIONS must have a 2xx status, and the real answer needs Access-Control-Allow-Origin too.",
   },
   es: {
     ok: "El navegador deja que la página lea la respuesta.", preflight: "El navegador pregunta antes con OPTIONS (preflight), y esa respuesta es correcta: enviará la petición.", blocked: "El navegador la bloquea.",
-    needs: "Sí, por:", simple: "No: es una petición simple.", method: (m) => `el método ${m}`, header: (h) => `la cabecera ${h}`, type: (v) => `Content-Type: ${v}`,
+    needs: "Sí, por:", simple: "No: es una petición simple.", method: (m) => `el método ${m}`, header: (h) => `la cabecera ${h}`, value: (h, v) => `${h}: ${v}`,
     noOrigin: "Falta Access-Control-Allow-Origin.", several: "Access-Control-Allow-Origin aparece varias veces o lleva una lista: solo admite un valor. Elígelo según la cabecera Origin y añade Vary: Origin.",
     slash: "Access-Control-Allow-Origin no puede acabar en barra ni llevar ruta.", other: (v, o) => `Access-Control-Allow-Origin dice ${v}, pero la página está en ${o}.`, star: "Con credenciales, Access-Control-Allow-Origin no puede ser *. Escribe el origen.",
     credentials: "Con credenciales hace falta Access-Control-Allow-Credentials: true, en minúsculas.", noMethod: (m) => `Añade ${m} a Access-Control-Allow-Methods.`, caseMethod: (m) => `Access-Control-Allow-Methods debe decir ${m}, en mayúsculas.`, noHeader: (h) => `Añade ${h} a Access-Control-Allow-Headers.`, authorization: "Añade Authorization a Access-Control-Allow-Headers: el * no la incluye.", literal: (n) => `Con credenciales, el * de ${n} no es un comodín.`,
+    ignored: (name) => `El navegador ignora ${name}: el código no puede ponerla, así que el servidor no tiene que permitirla.`,
     vary: "Añade Vary: Origin si el origen permitido cambia en cada petición, para que las cachés no mezclen respuestas.", check: "La respuesta a OPTIONS debe tener un estado 2xx, y la respuesta real también necesita Access-Control-Allow-Origin.",
   },
 };
@@ -42,11 +54,13 @@ export default {
     page = page.origin;
     // Curl and developer tools also show the status line, which is not a header.
     const read = (text) => text.split("\n").map((line) => line.trim()).filter((line) => line && !/^HTTP\/[\d.]+ \d/i.test(line));
-    const sent = read(request).map((line) => {
+    const written = read(request).map((line) => {
       const match = line.match(HEADER) || line.match(/^([!#$%&'*+.^_`|~\w-]+)()$/);
       if (!match) throw fail(`“${line.slice(0, 50)}” is not a header.`, `«${line.slice(0, 50)}» no es una cabecera.`);
       return [match[1], match[2]];
     });
+    const sent = written.filter(([name]) => !FORBIDDEN.test(name));
+    for (const [name] of written) if (FORBIDDEN.test(name)) notes.push(t.ignored(name));
     const headers = {};
     for (const line of read(response)) {
       const match = line.match(HEADER);
@@ -55,8 +69,8 @@ export default {
 
     if (!["GET", "HEAD", "POST"].includes(method)) reasons.push(t.method(method));
     const unsafe = sent.filter(([name, value]) => {
-      const id = name.toLowerCase(), simple = SIMPLE_HEADERS.includes(id) || (id === "content-type" && SIMPLE_TYPES.includes(value.split(";")[0].trim().toLowerCase()));
-      if (!simple) reasons.push(id === "content-type" && value ? t.type(value) : t.header(name));
+      const id = name.toLowerCase(), simple = Object.hasOwn(SIMPLE_HEADERS, id) && value.length <= 128 && SIMPLE_HEADERS[id](value);
+      if (!simple) reasons.push(value && Object.hasOwn(SIMPLE_HEADERS, id) ? t.value(name, value) : t.header(name));
       return !simple;
     });
 

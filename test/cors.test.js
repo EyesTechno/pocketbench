@@ -15,6 +15,19 @@ test("reads a simple request", () => {
   assert.match(run({ response: allow("Origin: https://a.com") })["Keep in mind"], /Vary: Origin/);
 });
 
+test("looks at the value of a simple header", () => {
+  const asks = (request) => run({ request })["Does the browser ask first (preflight)?"].startsWith("Yes");
+  for (const request of ['Accept: application/json; profile="x"', `Accept: ${"a".repeat(129)}`, "Accept-Language: es_ES", 'Content-Type: multipart/form-data; boundary="x"', "Range: bytes=-5", "Range: bytes=0-1,3-4"]) assert.ok(asks(request), request);
+  for (const request of [`Accept: ${"a".repeat(128)}`, "Accept-Language: es-ES,es;q=0.9", "Content-Type: Text/Plain; charset=utf-8", "Range: bytes=0-10", "Range: bytes=5-"]) assert.ok(!asks(request), request);
+});
+
+test("sets aside the headers that code cannot set", () => {
+  const out = run({ request: "Origin: https://a.com\nCookie: a=1\nSec-Fetch-Mode: cors", response: allow("Origin: *") });
+  assert.match(out.Result, /lets the page read/);
+  assert.match(out["Does the browser ask first (preflight)?"], /^No/);
+  assert.match(out["Keep in mind"], /ignores Origin[^]*ignores Cookie[^]*ignores Sec-Fetch-Mode/);
+});
+
 test("explains problems with the origin", () => {
   for (const [response, message] of [["", /is missing/], [allow("Origin: https://b.com"), /says https:\/\/b.com/], [allow("Origin: http://a.com"), /says http:/], [allow("Origin: https://a.com/"), /slash/], [allow("Origin: https://a.com, https://b.com"), /more than once/], [allow("Origin: *", "Origin: *"), /more than once/]]) assert.match(result({ response }), message, response);
   assert.match(result({ origin: "https://a.com:443/page?x", response: allow("Origin: https://a.com") }), /lets the page/);
