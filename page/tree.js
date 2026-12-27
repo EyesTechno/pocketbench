@@ -51,51 +51,51 @@ function toolLink(id, current) {
   return el("li", {}, link);
 }
 
+// A title that opens and closes the list under it. `extra` is a button that is only there while the group is open.
+function drawGroup({ key, title, ids, extra }, { current, place }) {
+  const links = ids.filter(Boolean).map((id) => toolLink(id, current));
+  const list = el("ul", { id: `${place}-${key}` }, ...links);
+  const toggle = button("", () => {
+    const isNowOpen = list.hidden;
+    show(isNowOpen);
+    setSize("groups", { ...size("groups"), [key]: isNowOpen });
+  });
+  toggle.setAttribute("aria-controls", list.id);
+  toggle.append(el("span", { textContent: title }), el("span", { className: "total", textContent: links.length }));
+  function show(isShown) {
+    list.hidden = !isShown;
+    toggle.ariaExpanded = String(isShown);
+    if (extra) extra.hidden = !isShown;
+  }
+  show(isOpen(key));
+  // A closed group still says that the tool on screen is inside.
+  const isHere = current && categoryOf(current) === key;
+  const heading = el("div", { className: "title" }, toggle, ...showIf(extra, extra));
+  return el("div", { className: `group ${key}${isHere ? " here" : ""}` }, heading, list);
+}
+
+// Empties the group of recent tools of `tree`.
+function forgetButton(tree) {
+  const forget = () => {
+    rows = null;
+    forgetRecent();
+    const group = tree.querySelector(".recent");
+    group.querySelector("ul").replaceChildren();
+    group.querySelector(".total").textContent = 0;
+    group.querySelector("button").focus();
+  };
+  return button(t("forget"), forget, { ariaLabel: t("forgetLong"), className: "forget" });
+}
+
 // `place` keeps the ids of the two lists apart.
 export function drawTree(current, place) {
   firstOpen ??= current ? categoryOf(current) : byCategory()[0].key;
-
-  // `extra` is a button that is only there while the group is open.
-  function group({ key, title, ids, extra }) {
-    const links = ids.filter(Boolean).map((id) => toolLink(id, current));
-    const list = el("ul", { id: `${place}-${key}` }, ...links);
-    const toggle = button("", () => {
-      const isNowOpen = list.hidden;
-      show(isNowOpen);
-      setSize("groups", { ...size("groups"), [key]: isNowOpen });
-    });
-    toggle.setAttribute("aria-controls", list.id);
-    toggle.append(el("span", { textContent: title }), el("span", { className: "total", textContent: links.length }));
-    function show(isShown) {
-      list.hidden = !isShown;
-      toggle.ariaExpanded = String(isShown);
-      if (extra) extra.hidden = !isShown;
-    }
-    show(isOpen(key));
-    // A closed group still says that the tool on screen is inside.
-    const isHere = current && categoryOf(current) === key;
-    const heading = el("div", { className: "title" }, toggle, ...showIf(extra, extra));
-    return el("div", { className: `group ${key}${isHere ? " here" : ""}` }, heading, list);
-  }
-
-  const forget = button(
-    t("forget"),
-    () => {
-      rows = null;
-      forgetRecent();
-      const box = tree.querySelector(".recent");
-      box.querySelector("ul").replaceChildren();
-      box.querySelector(".total").textContent = 0;
-      box.querySelector("button").focus();
-    },
-    { ariaLabel: t("forgetLong"), className: "forget" },
-  );
-  const tree = el(
-    "div",
-    { className: "tree" },
-    group({ key: "favourites", title: t("favourites"), ids: favourites() }),
-    group({ key: "recent", title: t("recent"), ids: recentRows(), extra: forget }),
-    ...byCategory().map(group),
-  );
+  const tree = el("div", { className: "tree" });
+  const groups = [
+    { key: "favourites", title: t("favourites"), ids: favourites() },
+    { key: "recent", title: t("recent"), ids: recentRows(), extra: forgetButton(tree) },
+    ...byCategory(),
+  ];
+  tree.append(...groups.map((group) => drawGroup(group, { current, place })));
   return tree;
 }
