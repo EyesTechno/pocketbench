@@ -1,13 +1,24 @@
 // Says where a text stops being JSON, why, and what to do. The errors of JSON.parse are in English and different in
 // each browser. This runs only after JSON.parse refuses a text.
 import { fail } from "./fail.js";
+import { TextReader } from "./text-reader.js";
 
 const SPACE = /[ \t\r\n]*/y;
 const NUMBER = /-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][-+]?\d+)?(?![\p{L}\p{N}.+-])/uy;
 const WORD = /[\p{L}\p{N}_$.+-]+/uy;
+const ESCAPE = /\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4})/y;
 const LITERALS = ["true", "false", "null"];
 const OTHER_LITERALS = ["True", "False", "None", "undefined"];
-const CURLY_QUOTE = /[“”„‘’‚«]/;
+const STARTS_VALUE = /["\p{L}\p{N}{[-]/u;
+const STARTS_NAME = /[\p{L}\p{N}_$]/u;
+
+// The cause of the mistake when one of these characters is outside a text.
+const FOREIGN = [
+  ["singleQuote", /['`]/],
+  ["curlyQuote", /[“”„‘’‚«]/],
+  ["comment", /[/#]/],
+  ["hidden", /[\s\uFEFF\u200B]/],
+];
 
 const CAN_FIX = [" Fix JSON writes it for you.", " «Arreglar JSON» lo escribe por ti."];
 const withFix = (en, es) => [en + CAN_FIX[0], es + CAN_FIX[1]];
@@ -49,103 +60,81 @@ const CAUSES = {
   unexpected: ["This cannot go here.", "Esto no puede ir aquí."],
 };
 
-// Reads the text as JSON.parse does, and throws { at, cause } where it stops.
-function readUntilWrong(text) {
-  let at = 0;
-
-  const stop = (cause, where = at) => {
-    throw { at: where, cause };
-  };
-
-  function take(pattern) {
-    pattern.lastIndex = at;
-    const [found] = pattern.exec(text) || [""];
-    at += found.length;
-    return found;
+// `cause` is a key of CAUSES.
+class Mistake {
+  constructor(cause, at) {
+    this.cause = cause;
+    this.at = at;
   }
-
-  // What a character that JSON never uses there tells about the mistake.
-  function stopHere(cause) {
-    const next = text[at];
-    if (next === undefined) stop("end");
-    if (next === "'" || next === "`") stop("singleQuote");
-    if (CURLY_QUOTE.test(next)) stop("curlyQuote");
-    if (next === "/" || next === "#") stop("comment");
-    if (/[\s\uFEFF\u200B]/.test(next)) stop("hidden");
-    stop(cause);
-  }
-
-  function readString() {
-    const start = at;
-    at++;
-    while (text[at] !== '"') {
-      if (text[at] === undefined || text[at] < " ") stop("openString", start);
-      if (text[at] === "\\" && !/^\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4})/.test(text.slice(at, at + 6))) stop("escape");
-      at += text[at] === "\\" ? 2 : 1;
-    }
-    at++;
-  }
-
-  function readItems(close, readItem) {
-    at++;
-    take(SPACE);
-    if (text[at] === close) {
-      at++;
-      return;
-    }
-    for (;;) {
-      readItem();
-      take(SPACE);
-      if (text[at] === close) {
-        at++;
-        return;
-      }
-      if (text[at] !== ",") stopHere(/["\p{L}\p{N}{[-]/u.test(text[at]) ? "noComma" : "unexpected");
-      const comma = at;
-      at++;
-      take(SPACE);
-      if (text[at] === close) stop("lastComma", comma);
-    }
-  }
-
-  function readMember() {
-    if (text[at] !== '"') stopHere(/[\p{L}\p{N}_$]/u.test(text[at]) ? "bareKey" : "unexpected");
-    readString();
-    take(SPACE);
-    if (text[at] !== ":") stopHere("noColon");
-    at++;
-    readValue();
-  }
-
-  function readWord() {
-    const start = at;
-    const word = take(WORD);
-    if (LITERALS.includes(word)) return;
-    at = start;
-    if (OTHER_LITERALS.includes(word)) stop("otherWord");
-    if (/^[-+.\d]/.test(word)) stop("number");
-    stopHere(word ? "word" : "unexpected");
-  }
-
-  function readValue() {
-    take(SPACE);
-    if (text[at] === "{") readItems("}", readMember);
-    else if (text[at] === "[") readItems("]", readValue);
-    else if (text[at] === '"') readString();
-    else if (!take(NUMBER)) readWord();
-  }
-
-  readValue();
-  take(SPACE);
-  stopHere("more");
 }
 
-function findMistake(text) {
-  try {
-    return readUntilWrong(text);
-  } catch (mistake) {
-    if (mistake.cause) return mistake;
-    return { at: 0, cause: "unexpected" }; // Nested too deep to follow.
+// Reads as JSON.parse does. Each `check` throws the first Mistake that it finds.
+class JsonChecker extends TextReader {
+  findMistake() {
+    try {
+      this.checkValue();
+      this.match(SPACE);
+      return this.mistakeHere("more"); // JSON.parse refused the text, so it cannot be right up to the end.
+    } catch (error) {
+      if (error instanceof Mistake) return error;
+      return new Mistake("unexpected", 0); // Nested too deep to follow.
+    }
+  }
+
+  checkValue() {
+    this.match(SPACE);
+    if (this.take("{")) this.checkItems("}", () => this.checkMember());
+    else if (this.take("[")) this.checkItems("]", () => this.checkValue());
+    else if (this.character === '"') this.checkString();
+    else if (!this.match(NUMBER)) this.checkWord();
+  }
+
+  checkItems(close, checkItem) {
+    this.match(SPACE);
+    if (this.take(close)) return;
+    for (;;) {
+      checkItem();
+      this.match(SPACE);
+      if (this.take(close)) return;
+      const comma = this.at;
+      if (!this.take(",")) throw this.mistakeHere(STARTS_VALUE.test(this.character) ? "noComma" : "unexpected");
+      this.match(SPACE);
+      if (this.character === close) throw new Mistake("lastComma", comma);
+    }
+  }
+
+  checkMember() {
+    if (this.character !== '"') throw this.mistakeHere(STARTS_NAME.test(this.character) ? "bareKey" : "unexpected");
+    this.checkString();
+    this.match(SPACE);
+    if (!this.take(":")) throw this.mistakeHere("noColon");
+    this.checkValue();
+  }
+
+  checkString() {
+    const start = this.at;
+    this.at++;
+    while (!this.take('"')) {
+      if (this.isOver || this.character < " ") throw new Mistake("openString", start);
+      if (this.character !== "\\") this.at++;
+      else if (!this.match(ESCAPE)) throw new Mistake("escape", this.at);
+    }
+  }
+
+  checkWord() {
+    const start = this.at;
+    const [word] = this.match(WORD) ?? [""];
+    if (LITERALS.includes(word)) return;
+    this.at = start;
+    if (OTHER_LITERALS.includes(word)) throw new Mistake("otherWord", start);
+    if (/^[-+.\d]/.test(word)) throw new Mistake("number", start);
+    throw this.mistakeHere(word ? "word" : "unexpected");
+  }
+
+  // A character that JSON never uses says more about the mistake than `cause`.
+  mistakeHere(cause) {
+    const known = this.isOver ? "end" : FOREIGN.find(([, characters]) => characters.test(this.character))?.[0];
+    return new Mistake(known ?? cause, this.at);
   }
 }
 
@@ -159,7 +148,7 @@ function writePlace(text, at) {
 
 export function jsonError(text) {
   if (!text.trim()) return fail("There is no JSON here. Paste it first.", "Aquí no hay ningún JSON. Pégalo primero.");
-  const { at, cause } = findMistake(text);
+  const { at, cause } = new JsonChecker(text).findMistake();
   const [placeEn, placeEs] = writePlace(text, at);
   const seen = text
     .slice(at, at + 20)
