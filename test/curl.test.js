@@ -50,6 +50,8 @@ test("sends data as curl does", async () => {
   assert.equal((await sent("curl a.b -d '' -d a -d b --json c -d d")).body, "a&bc&d");
   // Rewriting this number would change it.
   assert.equal((await sent(`curl a.b --json '{"id": 12345678901234567890}'`)).body, '{"id": 12345678901234567890}');
+  // In an object of JavaScript, this name would not be a key.
+  assert.equal((await sent(`curl a.b --json '{"__proto__": {"a": 1}}'`)).body, '{"__proto__": {"a": 1}}');
   assert.deepEqual(
     [...(await sent("curl a.b -F a=1 -F 'b=x y'")).body],
     [

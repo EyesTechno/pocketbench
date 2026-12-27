@@ -430,12 +430,13 @@ function writeHeaders(headers) {
   return ["  headers: {", ...headers.map(([name, value]) => `    ${quote(name)}: ${quote(value)},`), "  },"];
 }
 
-// The body as an object of JavaScript. Only when nothing changes: big numbers and repeated keys would.
+// The body as an object of JavaScript. Only when nothing changes: big numbers, repeated keys and __proto__ would.
 function writeJson(body) {
   try {
     const value = JSON.parse(body);
     const withoutSpaces = body.replace(/("(?:\\[^]|[^"\\])*")|\s+/g, "$1");
     if (typeof value !== "object" || JSON.stringify(value) !== withoutSpaces) return;
+    if (withoutSpaces.includes('"__proto__":')) return;
     return JSON.stringify(value, null, 2).replace(/\n/g, "\n  ");
   } catch {
     // It is sent as text.
