@@ -255,6 +255,12 @@ test("keeps the operators whole", () => {
   assert.equal(run("SELECT 1 WHERE price <@limit", "none"), "SELECT 1 WHERE price <@limit");
 });
 
+test("keeps the accounts of MySQL together", () => {
+  for (const account of ["'ada'@'localhost'", "ada@localhost", "`ada`@`%`", "ada@127.0.0.1", "'ada'@'%'"]) {
+    assert.equal(run(`GRANT USAGE TO ${account}`), `GRANT USAGE TO ${account}`);
+  }
+});
+
 test("says what is wrong", () => {
   assert.throws(() => run(" "), /Paste a query/);
   assert.throws(() => run("select 'a"), /not closed/);

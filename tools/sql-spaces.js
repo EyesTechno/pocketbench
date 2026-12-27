@@ -18,6 +18,9 @@ function spaceByRule(earlier, a, b) {
   const isRange = a.value === ".." || b.value === "..";
   if (isRange || (a.kind === "number" && b.kind === "number")) return b.space;
   if (a.value === "::" || b.value === "::") return false;
+  // MySQL does not take spaces in 'ada'@'localhost', nor in ada@localhost.
+  const isAccount = b.value.startsWith("@") && a.kind !== "operator" && a.value !== ",";
+  if (a.value === "@" || isAccount) return b.space;
   // <@name is the operator <@ in PostgreSQL, but < and @name in SQL Server.
   if (a.kind === "operator" && /.@$/.test(a.value) && !b.space) return false;
   if (b.value === "(") {
@@ -28,8 +31,8 @@ function spaceByRule(earlier, a, b) {
   if (a.value === ",") return true;
 
   // The minus of -1 goes with its number, but not with another minus: two of them start a comment.
-  const isSign = a.kind === "operator" && /^[-+~@!]$/.test(a.value) && !endsValue(earlier);
-  if (isSign) return b.kind === "operator" || (a.value === "@" && a.space && b.space);
+  const isSign = a.kind === "operator" && /^[-+~!]$/.test(a.value) && !endsValue(earlier);
+  if (isSign) return b.kind === "operator";
 
   // Without a rule, what was together stays together.
   const isUnknown = (a.kind === "mark" && !/^[)\]]$/.test(a.value)) || b.kind === "mark";
