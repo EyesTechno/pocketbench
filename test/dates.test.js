@@ -27,6 +27,7 @@ test("counts weekdays and the last day", () => {
 test("handles equal and reversed dates", () => {
   assert.deepEqual(run("2026-05-05", "2026-05-05"), ["0", "0", "0", "0"]);
   assert.equal(run("2026-01-10", "2026-01-01")[0], "-9");
+  assert.deepEqual(run("2026-12-27", "2026-12-26"), ["-1", "-1 day", "-1 day", "0"]);
 });
 
 test("rejects missing and impossible dates", () => {
