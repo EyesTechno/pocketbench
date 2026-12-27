@@ -35,7 +35,18 @@ test("reads other ways to write the same", () => {
 });
 
 test("explains what it cannot read", () => {
-  assert.throws(() => run('"a\nb"', "json", "unescape"), /Not a JSON string/);
+  for (const [text, en, es] of [
+    ['"a\nb"', /line break/, /salto de línea/],
+    ['say \\"hi\\" or "bye"', /needs a \\ before: "bye"/, /necesita una \\ delante: "bye"/],
+    ["C:\\dir", /not a valid escape: \\dir/, /este escape no es válido: \\dir/],
+    ["\\u12", /not a valid escape: \\u12/, /este escape no es válido: \\u12/],
+  ]) {
+    assert.throws(
+      () => run(text, "json", "unescape"),
+      (error) => en.test(error.text.en) && es.test(error.text.es),
+      text,
+    );
+  }
   for (const text of ["\\u12", "\\xg", "\\u{110000}", "a\\", "\\7"]) {
     assert.throws(() => run(text, "js", "unescape"), /not valid/);
   }
