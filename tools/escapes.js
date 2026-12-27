@@ -11,6 +11,35 @@ function unquote(text, marks) {
 
 const broken = (what) => fail(`This is not valid: ${what}`, `Esto no es válido: ${what}`);
 
+// A whole escape, such as \n or \u00e9, or a character that a string of JSON cannot have alone.
+const JSON_PARTS = /\\(?:["\\/bfnrt]|u[\da-fA-F]{4})|["\\\0-\x1f]/g;
+
+// Says what is wrong in a text that JSON.parse refuses. Its own errors are in English and different in each browser.
+function notJson(text) {
+  let at = 0;
+  for (const part of text.matchAll(JSON_PARTS)) {
+    at = part.index;
+    if (part[0].length === 1) break;
+  }
+  const seen = text.slice(at, at + 10);
+  if (seen[0] === '"') {
+    return fail(
+      `Not a JSON string: a " inside it needs a \\ before: ${seen}`,
+      `No es un texto de JSON: una " de dentro necesita una \\ delante: ${seen}`,
+    );
+  }
+  if (seen[0] === "\\") {
+    return fail(
+      `Not a JSON string: this is not a valid escape: ${seen}`,
+      `No es un texto de JSON: este escape no es válido: ${seen}`,
+    );
+  }
+  return fail(
+    "Not a JSON string: it has a line break or a tab, which JSON writes as \\n or \\t.",
+    "No es un texto de JSON: tiene un salto de línea o un tabulador, que JSON escribe como \\n o \\t.",
+  );
+}
+
 // The $ of $'…', 'single' and "double" quotes, a \ with what follows, and a quote alone.
 const SHELL_PARTS = /\$(?=')|'([^']*)'|"((?:[^"\\]|\\[^])*)"|\\([^]|$)|['"]/g;
 
@@ -21,8 +50,8 @@ const LANGUAGES = {
       const inside = unquote(text.trim(), '"');
       try {
         return JSON.parse(`"${inside}"`);
-      } catch (error) {
-        throw fail(`Not a JSON string: ${error.message}`, `No es un texto de JSON: ${error.message}`);
+      } catch {
+        throw notJson(inside);
       }
     },
   },
