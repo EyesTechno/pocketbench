@@ -8,7 +8,7 @@ The page needs no build. To see it, run `python3 -m http.server` and open http:/
 
 | Files | What they hold |
 | --- | --- |
-| `tools/` | One file per tool, and what several of them share. They also run without a page |
+| `tools/` | One file per tool, and what several of them share. A big tool has more files with its name first, such as `toml-*.js`. They also run without a page |
 | `tools/index.js` | The list of tools |
 | `tools/vendor/` | Copies of other projects, or part of their data. Do not edit them: `npm test` compares them with their source |
 | `scripts/addresses/` | Makes the towns, postcodes and address formats of each country from GeoNames, Wikidata and libaddressinput. `update.js` says how |
@@ -21,7 +21,7 @@ The page needs no build. To see it, run `python3 -m http.server` and open http:/
 | `test/` | Tests that run in Node.js |
 | `e2e/` | Tests of the page in browsers |
 
-Before you write a helper, look in `tools/texts.js`, `tools/bytes.js`, `tools/parse-json.js` and `tools/random.js`. For errors that people see, `tools/fail.js` takes the text in both languages.
+Before you write a helper, look in `tools/texts.js`, `tools/bytes.js`, `tools/parse-json.js` and `tools/random.js`. For errors that people see, `tools/fail.js` takes the text in both languages. To read a format character by character, extend the class of `tools/text-reader.js`.
 
 ## Style
 
@@ -30,7 +30,8 @@ To skip the commits that only change the format in `git blame`, run `git config 
 
 The rest is by hand. `tools/sql.js` and the `tools/sql-*.js` files are good examples:
 
-- A function does one thing and its name says which.
+- A function does one thing and its name says which. With more than 40 lines, it needs splitting.
+- Functions that share variables are the methods of a class, not functions inside another one.
 - No line has several statements, and no condition has another one inside its answer.
 - A comment says why, not what.
 
