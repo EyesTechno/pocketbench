@@ -32,7 +32,7 @@ const HTML = /^(<!doctype html|<(html|head|body|div|p|h[1-6]|ul|ol|table|article
 const decode = { mode: "decode" };
 const KINDS = [
   [/^(Bearer\s+)?ey[\w-]+\.[\w-]+\.[\w-]*$/i, ["jwt"]],
-  [/^-----BEGIN CERTIFICATE/, ["certificate"]],
+  [/^(-----BEGIN CERTIFICATE|LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS)/, ["certificate"]], // Kubernetes writes it in Base64.
   [/^-----BEGIN [A-Z ]*KEY-----/, ["jwk"]],
   [/^(ssh-(rsa|ed25519|dss)|ecdsa-sha2-\S+|sk-\S+) /, ["sshKey"]],
   [/^curl\s/, ["curl"]],

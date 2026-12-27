@@ -1,6 +1,7 @@
 import { fail } from "./fail.js";
 import { fromBase64, utf8 } from "./bytes.js";
 import { isLongNumber, isRecord, parseJson } from "./parse-json.js";
+import { plainPem } from "./pem.js";
 
 // Throws if the part is not an object in Base64.
 function decode(part) {
@@ -98,8 +99,10 @@ function readPublicKey(pem, alg) {
 
 function readKey(text, isBase64, { alg, kid }) {
   if (/^\s*\{/.test(text)) return readJwk(text, kid);
-  const pem = text.match(/-----BEGIN ([A-Z0-9 ]+)-----([^-]*)-----END /);
-  if (!alg.startsWith("HS")) return readPublicKey(pem, alg);
+  const isShared = alg.startsWith("HS");
+  // A shared secret is used as it is written.
+  const pem = (isShared ? text : plainPem(text)).match(/-----BEGIN ([A-Z0-9 ]+)-----([^-]*)-----END /);
+  if (!isShared) return readPublicKey(pem, alg);
   // Accepting a public key as a secret is a known attack: anyone could sign with it.
   if (pem) {
     throw fail(

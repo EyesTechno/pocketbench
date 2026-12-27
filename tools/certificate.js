@@ -1,5 +1,6 @@
 import { digest, countBits, fromBase64, toHex } from "./bytes.js";
 import { fail } from "./fail.js";
+import { plainPem } from "./pem.js";
 
 const LIMIT = 1e6;
 const MOST = 20;
@@ -413,7 +414,7 @@ export default {
     if (text.length > LIMIT) {
       throw fail("That is too long for a certificate.", "Es demasiado largo para ser un certificado.");
     }
-    const blocks = findBlocks(text);
+    const blocks = findBlocks(plainPem(text));
     if (blocks.length > MOST) {
       throw fail(`Paste at most ${MOST} certificates.`, `Pega como mucho ${MOST} certificados.`);
     }

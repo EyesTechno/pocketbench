@@ -1,6 +1,7 @@
 import { digest, fromBase64, toBase64Url, utf8 } from "./bytes.js";
 import { fail } from "./fail.js";
 import { writePem } from "./key-formats.js";
+import { plainPem } from "./pem.js";
 
 // What the browser can read. The hash is only needed to import: it is not part of the key.
 const KINDS = [
@@ -173,7 +174,7 @@ export default {
       jwk = readJwk(input);
       parts = await convertJwk(jwk);
     } else {
-      const { isPrivate, bytes } = readPem(input);
+      const { isPrivate, bytes } = readPem(plainPem(input));
       const key = await load(isPrivate ? "pkcs8" : "spki", bytes, isPrivate);
       jwk = pick(await crypto.subtle.exportKey("jwk", key), [...PUBLIC, ...PRIVATE]);
       parts = describeJwk(jwk, isPrivate);
