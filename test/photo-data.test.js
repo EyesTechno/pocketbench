@@ -45,6 +45,17 @@ test("shows what a photo tells and takes it out", async () => {
   }
 });
 
+test("tells the location of the phones that write it with signed numbers", async () => {
+  const [FRACTION, SIGNED_FRACTION] = [5, 10];
+  const photo = Buffer.from(JPEG);
+  for (const tag of [2, 4]) {
+    // The tag, its type and how many numbers: degrees, minutes and seconds.
+    const at = photo.indexOf(Buffer.from([0, tag, 0, FRACTION, 0, 0, 0, 3]));
+    photo[at + 3] = SIGNED_FRACTION;
+  }
+  assert.match((await run(photo)).value, /Location: 40\.44611, -3\.70361\n/);
+});
+
 test("does not touch the picture", async () => {
   const picture = (file) => file.subarray(file.indexOf(Buffer.from([255, 219])));
   assert.deepEqual(picture(await bytes(await run(JPEG))), picture(JPEG));
