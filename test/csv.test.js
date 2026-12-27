@@ -78,3 +78,11 @@ test("sees by itself which way to convert", () => {
   assert.equal(csv.file({ ...values, text: "a,b\n1,x" }), "data.json");
   assert.throws(() => csv.run({ ...values, text: '[{"a":1},]' }), /Not valid JSON/);
 });
+
+test("takes the separator that Excel writes in the first line", () => {
+  const values = { mode: "auto", separator: "auto", header: true, types: true };
+  const read = (text) => JSON.parse(csv.run({ ...values, text }));
+  assert.deepEqual(read("sep=;\r\nname;price\r\nTea;1,50"), [{ name: "Tea", price: "1,50" }]);
+  assert.deepEqual(read("\ufeffSEP=|\na,b|c\n1|2"), [{ "a,b": 1, c: 2 }]);
+  assert.throws(() => read("sep=;\na;b\n1;2;3"), /Line 3 has 3 values/);
+});
