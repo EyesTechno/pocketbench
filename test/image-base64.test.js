@@ -30,7 +30,7 @@ test("goes by the content, not by the name", async () => {
   assert.equal(image.HTML.value, `<img src="${url}" alt="">`);
   assert.equal(image["Base64 alone"].value, PNG.toString("base64"));
   assert.match(
-    (await run("wOF2....", "a.woff2")).CSS.value,
+    (await run("wOF2\0\x01\0\0", "a.woff2")).CSS.value,
     /^src: url\("data:font\/woff2;base64,.*"\) format\("woff2"\);$/,
   );
   assert.match(
@@ -59,6 +59,18 @@ test("knows common files by their first bytes", () => {
     '\ufeff<?xml version="1.0"?>\n<!-- a -->\n<svg>': "image/svg+xml",
     "<html><svg>": undefined,
     "BM is not an image": undefined,
+    "BMI,height,weight\n21.5,1.80,70\n": undefined,
+    "GIF8 is how a GIF starts": undefined,
+    "ID3 tags go in an MP3 file": undefined,
+    "OTTO and Ana": undefined,
+    "BM\x46\0\0\0\0\0\0\0\x36\0\0\0\x28\0\0\0\x02\0\0\0\x02\0\0\0": "image/bmp",
+    "ID3\x03\0": "audio/mpeg",
+    "OTTO\0\x09": "font/otf",
+    "\0\0\0\x18ftypmif1": "image/heif",
+    "\0\0\0\x20ftypM4A ": "audio/mp4",
+    "\0\0\0\x14ftypqt  ": "video/quicktime",
+    "\x1aE\xdf\xa3\x01\0\0\0\0\0\0\x1fB\x82\x84webm": "video/webm",
+    "\x1aE\xdf\xa3\x01\0\0\0\0\0\0\x1fB\x82\x88matroska": "video/x-matroska",
     "": undefined,
   };
   for (const [start, type] of Object.entries(known)) {
