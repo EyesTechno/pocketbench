@@ -122,16 +122,16 @@ export default {
     }
     const lines = text
       .split("\n")
-      .map((line) => line.trim())
-      .filter((line) => line && !line.startsWith("#"));
+      .map((line, i) => ({ text: line.trim(), number: i + 1 }))
+      .filter((line) => line.text && !line.text.startsWith("#"));
     if (!lines.length) throw fail("Paste a public key.", "Pega una clave pública.");
     if (lines.length > MOST) throw fail(`Paste at most ${MOST} keys.`, `Pega como mucho ${MOST} claves.`);
-    const keys = lines.map((line, i) => {
-      const key = parseKey(line);
+    const keys = lines.map((line) => {
+      const key = parseKey(line.text);
       if (key) return key;
       throw fail(
-        `Line ${i + 1} is not a valid SSH public key.`,
-        `La línea ${i + 1} no es una clave pública SSH válida.`,
+        `Line ${line.number} is not a valid SSH public key.`,
+        `La línea ${line.number} no es una clave pública SSH válida.`,
       );
     });
     const parts = await Promise.all(

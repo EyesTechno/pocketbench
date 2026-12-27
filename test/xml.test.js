@@ -120,3 +120,7 @@ test("wants the declaration and the DOCTYPE in their place", () => {
     assert.equal(run(text, "0"), text);
   }
 });
+
+test("counts the empty lines at the start", () => {
+  assert.throws(() => run("\n \n<a>\n<b></a>"), /Line 4: <\/a> closes <b>, opened on line 4/);
+});

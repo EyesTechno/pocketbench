@@ -66,3 +66,7 @@ test("explains mistakes", async () => {
   await assert.rejects(run("-----BEGIN OPENSSH PRIVATE KEY-----"), /private key/);
   await assert.rejects(run(" # nothing"), /Paste a public key/);
 });
+
+test("says the line of the mistake as it is in the text", async () => {
+  await assert.rejects(run(`# my keys\n\n${KEYS[3][0]}\nhello`), /Line 4 is not/);
+});
