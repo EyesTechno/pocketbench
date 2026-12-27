@@ -49,7 +49,7 @@ const KINDS = [
   [/^([\da-f]{24}|[\dA-HJKMNP-TV-Z]{26})$/i, ["idDate"]],
   [/^(\d{10}|\d{13}|\d{4}-\d\d-\d\dT[\d:.]+(Z|[+-]\d\d:?\d\d)?)$/, ["timestamp", "idDate"]],
   [
-    /^(#([\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})|(rgb|hsl|oklch|oklab|lab|lch)a?\([^()]*\))$/i,
+    /^(#([\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})|((rgb|hsl)a?|hwb|oklch|oklab|lab|lch|color)\([^()]*\))$/i,
     ["color", "scale", "contrast"],
   ],
   [/^\d{1,3}(\.\d{1,3}){3}(\/\d{1,2})?$/, ["cidr"]],

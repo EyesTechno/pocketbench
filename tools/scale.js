@@ -1,6 +1,7 @@
-import { clamp, luminance, oklchToRgb, parseColor, rgbToOklch, toHex, toOklch } from "./css-color.js";
+import { clamp, luminance, oklchToRgb, rgbToOklch, toHex, toOklch } from "./css-color.js";
 import { element } from "./element.js";
 import { fail } from "./fail.js";
+import { parseColor } from "./parse-color.js";
 
 const STEPS = {
   50: 0.97,

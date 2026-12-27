@@ -1,6 +1,7 @@
-import { clamp, luminance, parseColor, toHex } from "./css-color.js";
+import { clamp, luminance, toHex } from "./css-color.js";
 import { element } from "./element.js";
 import { fail } from "./fail.js";
+import { parseColor } from "./parse-color.js";
 
 const AA = 4.5;
 
