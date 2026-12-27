@@ -12,7 +12,7 @@ const decode = (text) => text.replace(/\\([nrt"\\$])/g, (_, letter) => ESCAPES[l
 // Returns the variables of a .env file, as a map.
 function read(source) {
   const variables = new Map();
-  const text = source.replace(/\r\n?/g, "\n");
+  const text = source.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
   let at = 0;
   const wrong = () => {
     const line = text.slice(0, at).split("\n").length;
