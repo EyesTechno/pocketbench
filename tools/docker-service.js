@@ -61,6 +61,11 @@ const addHost = (target, value) => list("extra_hosts")(target, value.replace(/^(
 
 const addVolumesFrom = (target, value) => list("volumes_from")(target, `container:${value}`);
 
+// Compose changes the quotes and the $ of this file, and Docker does not. With this format (Compose 2.30) neither does.
+function addEnvFile({ service }, path) {
+  service.env_file = [...(service.env_file ?? []), { path, format: "raw" }];
+}
+
 export const SERVICE = {
   "add-host": addHost,
   annotation: map("annotations"),
@@ -92,7 +97,7 @@ export const SERVICE = {
   // Without a value, it removes the one of the image.
   entrypoint: ({ service }, value) => (service.entrypoint = value ? [value] : []),
   env: map("environment", null),
-  "env-file": list("env_file"),
+  "env-file": addEnvFile,
   expose: list("expose"),
   gpus: ({ service }, value) => (service.gpus = readGpus(value)),
   "group-add": list("group_add"),
