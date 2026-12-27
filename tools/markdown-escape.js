@@ -10,6 +10,7 @@ const SIGNS = [
   /\*(?!\s)|(?<!\s)\*/, // Not in "2 * 3".
   /(?<![\p{L}\p{N}])_|_(?![\p{L}\p{N}])/, // Not in "snake_case".
   /<(?=[a-z/!?])/, // Not in "a < b".
+  /<(?=[^\s<>@]+@[^\s<>@]+>)/, // An address of email can start with a number.
   /&(?=#?\w+;)/, // Not in "R&D".
 ];
 

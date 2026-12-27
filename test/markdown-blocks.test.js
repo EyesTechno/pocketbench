@@ -18,6 +18,7 @@ test("a text keeps its meaning, with as few bars as possible", () => {
     "2 * 3 < 7, snake_case & C:\\dir": "2 * 3 < 7, snake_case & C:\\dir",
     "**no** _no_ `no` [no](no)": "\\*\\*no\\*\\* \\_no\\_ \\`no\\` \\[no](no)",
     "<b> &lt; \\*": "\\<b> \\&lt; \\\\\\*",
+    "id <14c5.dfd@example-555>, <3 @ 5>": "id \\<14c5.dfd@example-555>, <3 @ 5>",
     "~5 min": "~5 min",
     "~~no~~": "\\~\\~no\\~\\~",
     "# no": "\\# no",
