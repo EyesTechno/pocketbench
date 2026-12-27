@@ -27,6 +27,8 @@ export function matchRegex({ pattern, flags, text, mode, replacement }) {
   }
   step();
   if (count > LIMIT) rows.push(`… +${count - LIMIT}`);
+  // With the flag y, the search above left it after the first match.
+  regex.lastIndex = 0;
   return {
     count,
     slowest,

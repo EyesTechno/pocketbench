@@ -27,6 +27,10 @@ test("replaces", async () => {
     "1a 2b",
   ]);
   assert.equal((await run("a", "banana", { mode: "replace" }))[0][1], "bnn");
+  // With y, it only looks at the start.
+  for (const flags of ["y", "dy"]) {
+    assert.equal((await run("a", "aab", { flags, mode: "replace", replacement: "X" }))[0][1], "Xab");
+  }
 });
 
 test("limits long lists", async () => {
