@@ -272,6 +272,12 @@ LIMIT 10;`,
   );
 });
 
+test("keeps the names in brackets", () => {
+  for (const name of ["[<user-name, sysname, ada>]", "[a  b]", "[a[]]b]", "[a]]b]"]) {
+    assert.equal(run(`GRANT ALL ON SCHEMA::${name} TO ${name}`), `GRANT ALL ON SCHEMA::${name} TO ${name}`);
+  }
+});
+
 test("keeps the numbers whole", () => {
   const same = (text) => assert.equal(run(text), text);
   same("ALTER DATABASE sales MODIFY FILE (NAME = logs, MAXSIZE = 100MB)");
