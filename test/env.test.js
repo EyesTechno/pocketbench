@@ -56,3 +56,7 @@ test("sees by itself which way to convert", () => {
   assert.equal(run('{\n  "PORT": 80\n}').value, "PORT=80");
   assert.deepEqual(JSON.parse(run("PORT=80").value), { PORT: "80" });
 });
+
+test("reads a file that Windows saved with a byte order mark", () => {
+  assert.deepEqual(JSON.parse(env.run({ text: "\ufeffA=1\r\nB=2\r\n", to: "auto" })[0].value), { A: "1", B: "2" });
+});
