@@ -109,7 +109,7 @@ export function createFields(tool, { before, update, onEdit, newTurn, result }) 
   function pasteButtonsFor(field) {
     // A tool that failed has already said why.
     const say = (text, isWrong) => {
-      if (isWrong || !result.hasMessage()) result.say(text, isWrong);
+      if (isWrong || !result.hasMessage) result.say(text, isWrong);
     };
     const options = { label: field.label[language()], ...pasteOptions(field), changed: onEdit, say };
     return pasteButtons(inputs[field.id], options);
