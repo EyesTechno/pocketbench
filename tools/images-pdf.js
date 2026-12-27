@@ -4,6 +4,7 @@ import { fail } from "./fail.js";
 import { sniff } from "./file-type.js";
 import { writeSize, openImage } from "./image.js";
 import { cleaners } from "./photo-clean.js";
+import { joinPieces, readPiece } from "./photo-profile.js";
 
 const MOST = 100;
 const LARGEST = 300e6;
@@ -14,10 +15,11 @@ const MM_PER_INCH = 25.4;
 const isStartOfFrame = (mark) => mark >= 0xc0 && mark <= 0xc2;
 const isExif = (mark, bytes, at) => mark === 0xe1 && bytes[at + 4] === 69;
 
-// Size, components and turn of a JPEG, to put it in the PDF as it is. Nothing if the PDF could show it with other
-// colors.
+// Size, components, turn and profile of a JPEG, to put it in the PDF as it is. Nothing if the PDF could show it with
+// other colors.
 export function readJpeg(bytes) {
   const short = (at) => (bytes[at] << 8) | bytes[at + 1];
+  const pieces = [];
   let turn = 1;
   let at = 2;
   while (at + 9 < bytes.length && bytes[at] === 0xff) {
@@ -28,10 +30,13 @@ export function readJpeg(bytes) {
     }
     const end = at + 2 + short(at + 2);
     if (isExif(mark, bytes, at)) turn = readExif(bytes.subarray(at + 10, end)).turn || turn;
+    const piece = readPiece(bytes, at, end);
+    if (piece) pieces.push(piece);
     if (isStartOfFrame(mark)) {
       const [bits, components] = [bytes[at + 4], bytes[at + 9]];
       if (bits !== 8 || ![1, 3].includes(components)) return null;
-      return { height: short(at + 5), width: short(at + 7), gray: components === 1, turn };
+      const gray = components === 1;
+      return { height: short(at + 5), width: short(at + 7), gray, turn, profile: joinPieces(pieces, gray) };
     }
     if (mark === 0xda) return null;
     at = end;
@@ -76,12 +81,14 @@ function layOut(image, paper, margin) {
   return { page, draw: `q ${place.map(writeNumber).join(" ")} cm /I Do Q` };
 }
 
-function writeImage({ width, height, gray, filter, bytes }) {
+// `profile` is the number of the object with the profile of the image, if it has one.
+function writeImage({ width, height, gray, filter, bytes }, profile) {
   const columns = `/DecodeParms << /Predictor 15 /Colors 3 /Columns ${width} >>`;
+  const colors = profile ? `[/ICCBased ${profile} 0 R]` : `/Device${gray ? "Gray" : "RGB"}`;
   const head = [
     "<< /Type /XObject /Subtype /Image",
     `/Width ${width} /Height ${height}`,
-    `/ColorSpace /Device${gray ? "Gray" : "RGB"} /BitsPerComponent 8`,
+    `/ColorSpace ${colors} /BitsPerComponent 8`,
     `/Filter /${filter}`,
     ...(filter === "FlateDecode" ? [columns] : []),
     `/Length ${bytes.length} >>`,
@@ -89,8 +96,10 @@ function writeImage({ width, height, gray, filter, bytes }) {
   return [`${head.join(" ")}\nstream\n`, bytes, "\nendstream"];
 }
 
-// `images` has { width, height, turn, gray, filter, bytes }. `paper` is a size in points, or nothing for pages as large
-// as each image.
+const writeProfile = ({ profile, gray }) => [`<< /N ${gray ? 1 : 3} /Length ${profile.length} >>\nstream\n`, profile];
+
+// `images` has { width, height, turn, gray, profile, filter, bytes }. `paper` is a size in points, or nothing for pages
+// as large as each image.
 export function pdf(images, { paper, margin = 0 }) {
   const parts = [];
   const places = []; // Where each object starts.
@@ -109,9 +118,11 @@ export function pdf(images, { paper, margin = 0 }) {
 
   add("%PDF-1.4\n%", Uint8Array.of(226, 227, 207, 211), "\n");
   addObject("<< /Type /Catalog /Pages 2 0 R >>");
-  // Each image takes three objects: the page, what it draws and the image.
+  // Each image takes three objects: the page, what it draws and the image. The profiles go after all of them.
   const kids = images.map((_, i) => `${3 + i * 3} 0 R`);
   addObject(`<< /Type /Pages /Count ${images.length} /Kids [${kids.join(" ")}] >>`);
+  const withProfile = images.filter(({ profile }) => profile);
+  const firstProfile = 3 + images.length * 3;
   for (const image of images) {
     const id = places.length + 1;
     const { page, draw } = layOut(image, paper, margin);
@@ -119,8 +130,9 @@ export function pdf(images, { paper, margin = 0 }) {
     const content = `/Resources << /XObject << /I ${id + 2} 0 R >> >> /Contents ${id + 1} 0 R`;
     addObject(`<< /Type /Page /Parent 2 0 R ${box} ${content} >>`);
     addObject(`<< /Length ${draw.length} >>\nstream\n${draw}\nendstream`);
-    addObject(...writeImage(image));
+    addObject(...writeImage(image, image.profile && firstProfile + withProfile.indexOf(image)));
   }
+  for (const image of withProfile) addObject(...writeProfile(image), "\nendstream");
 
   const start = size;
   const count = places.length + 1;
