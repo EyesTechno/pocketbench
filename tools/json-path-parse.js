@@ -1,13 +1,20 @@
+// Reads a JSONPath as in RFC 9535, without the functions match() and search().
 import { fail } from "./fail.js";
 import { parseJson } from "./parse-json.js";
-
-// Reads a JSONPath as in RFC 9535, without the functions match() and search().
+import { TextReader } from "./text-reader.js";
 
 // What each function takes.
 const FUNCTIONS = { length: "value", count: "nodes", value: "nodes" };
+const NOT_SUPPORTED = ["match", "search"];
+const CONSTANTS = new Map([
+  ["true", true],
+  ["false", false],
+  ["null", null],
+]);
 const ESCAPES = { b: "\b", f: "\f", n: "\n", r: "\r", t: "\t", "/": "/", "\\": "\\" };
 // "u00e9", or the two halves of a character that needs them: "ud83d\ude00".
 const UNICODE = /u(?:[Dd][89ABab][0-9A-Fa-f]{2}\\u[Dd][C-Fc-f][0-9A-Fa-f]{2}|(?![Dd][89A-Fa-f])[0-9A-Fa-f]{4})/y;
+const SPACES = /[ \t\n\r]*/y;
 const INTEGER = /-?(?:0|[1-9]\d*)(?!\d)/y;
 const NUMBER = /-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][-+]?\d+)?/y;
 const NAME = /[A-Za-z_\u0080-\u{10ffff}][\w\u0080-\u{10ffff}]*/uy;
@@ -21,211 +28,227 @@ const isSingle = (path) =>
   path.every(({ deep, list }) => !deep && list.length === 1 && ["name", "index"].includes(list[0].type));
 const findsMany = (item) => item.type === "query" && !item.single;
 
-// Returns a list of segments, { deep, list }, where `deep` is true after ".." and `list` has what goes
-// between brackets.
-export function parsePath(text) {
-  let at = 0;
+class PathParser extends TextReader {
+  parse() {
+    this.#need("$");
+    const path = this.#readSegments();
+    if (!this.isOver) throw this.#invalid();
+    return path;
+  }
 
-  const wrongAt = (place) => {
-    const seen = text.slice(place, place + 10);
+  #invalid(place = this.at) {
+    const seen = this.text.slice(place, place + 10);
     if (!seen) return fail("The path ends too soon.", "La ruta termina antes de tiempo.");
     return fail(
       `The path is not valid at position ${place + 1}: ${seen}`,
       `La ruta no es válida en la posición ${place + 1}: ${seen}`,
     );
-  };
-  const skipSpaces = () => {
-    while (at < text.length && " \t\n\r".includes(text[at])) at++;
-  };
-  const take = (part) => {
-    if (!text.startsWith(part, at)) return false;
-    at += part.length;
+  }
+
+  #need(part) {
+    if (!this.take(part)) throw this.#invalid();
+  }
+
+  #skipSpaces() {
+    this.match(SPACES);
+  }
+
+  // Takes a part and the spaces around it. If it is not there, it stays in the same place.
+  #takeWithSpaces(part) {
+    const back = this.at;
+    this.#skipSpaces();
+    if (!this.take(part)) {
+      this.at = back;
+      return false;
+    }
+    this.#skipSpaces();
     return true;
-  };
-  const need = (part) => {
-    if (!take(part)) throw wrongAt(at);
-  };
-  // Takes a part that may have spaces before. If it is not there, it stays in the same place.
-  const takeAfterSpaces = (part) => {
-    const back = at;
-    skipSpaces();
-    if (take(part)) return true;
-    at = back;
-    return false;
-  };
-  const match = (regex) => {
-    regex.lastIndex = at;
-    const found = regex.exec(text)?.[0];
-    if (found !== undefined) at += found.length;
-    return found;
-  };
-
-  // What comes after a backslash.
-  function escaped(quote) {
-    const next = text[at];
-    if (next === quote || (next !== undefined && Object.hasOwn(ESCAPES, next))) {
-      at++;
-      return next === quote ? quote : ESCAPES[next];
-    }
-    const found = match(UNICODE);
-    if (!found) throw wrongAt(at);
-    const units = found.slice(1).split("\\u");
-    return String.fromCharCode(...units.map((unit) => parseInt(unit, 16)));
   }
 
-  function string() {
-    const quote = text[at++];
-    let value = "";
-    for (;;) {
-      const character = text[at];
-      if (character === undefined || character < " ") throw wrongAt(at);
-      at++;
-      if (character === quote) return value;
-      value += character === "\\" ? escaped(quote) : character;
-    }
+  #readSegments() {
+    const segments = [];
+    for (let segment = this.#readSegment(); segment; segment = this.#readSegment()) segments.push(segment);
+    return segments;
   }
 
-  function integer() {
-    const start = at;
-    const found = match(INTEGER);
-    if (found === undefined) return undefined;
-    if (found === "-0" || !Number.isSafeInteger(Number(found))) throw wrongAt(start);
-    return Number(found);
+  // ".name", "..name", ".*" or "[...]". If there is none, it returns null and stays in the same place.
+  #readSegment() {
+    const back = this.at;
+    this.#skipSpaces();
+    const deep = this.take("..");
+    if (this.take("[")) return { deep, list: this.#readSelectors() };
+    if (!deep && !this.take(".")) {
+      this.at = back;
+      return null;
+    }
+    if (this.take("*")) return { deep, list: [{ type: "all" }] };
+    const [name] = this.match(NAME) ?? [];
+    if (!name) throw this.#invalid();
+    return { deep, list: [{ type: "name", name }] };
   }
 
-  // One of the parts between brackets: *, 'name', ?filter, 3 or 1:5:2.
-  function selector() {
-    if (take("*")) return { type: "all" };
-    if (isQuote(text[at])) return { type: "name", name: string() };
-    if (take("?")) {
-      skipSpaces();
-      return { type: "filter", test: either() };
-    }
-    const start = integer();
-    if (!takeAfterSpaces(":")) {
-      if (start === undefined) throw wrongAt(at);
-      return { type: "index", index: start };
-    }
-    skipSpaces();
-    const end = integer();
-    let step;
-    if (takeAfterSpaces(":")) {
-      skipSpaces();
-      step = integer();
-    }
-    return { type: "slice", start, end, step: step ?? 1 };
-  }
-
-  function brackets() {
+  // The rest of [1, 'name'], after the first bracket.
+  #readSelectors() {
     const list = [];
     do {
-      skipSpaces();
-      list.push(selector());
-      skipSpaces();
-    } while (take(","));
-    need("]");
+      this.#skipSpaces();
+      list.push(this.#readSelector());
+      this.#skipSpaces();
+    } while (this.take(","));
+    this.#need("]");
     return list;
   }
 
-  function segments() {
-    const found = [];
-    for (;;) {
-      const back = at;
-      skipSpaces();
-      const deep = take("..");
-      if (take("[")) {
-        found.push({ deep, list: brackets() });
-      } else if (deep || take(".")) {
-        if (take("*")) {
-          found.push({ deep, list: [{ type: "all" }] });
-          continue;
-        }
-        const name = match(NAME);
-        if (!name) throw wrongAt(at);
-        found.push({ deep, list: [{ type: "name", name }] });
-      } else {
-        at = back;
-        return found;
-      }
+  // One of the parts between brackets: *, 'name', ?filter, 3 or 1:5:2.
+  #readSelector() {
+    if (this.take("*")) return { type: "all" };
+    if (isQuote(this.character)) return { type: "name", name: this.#readText() };
+    if (this.take("?")) {
+      this.#skipSpaces();
+      return { type: "filter", test: this.#readOr() };
     }
+    const start = this.#readInteger();
+    if (this.#takeWithSpaces(":")) return this.#readSlice(start);
+    if (start === undefined) throw this.#invalid();
+    return { type: "index", index: start };
   }
 
-  // The rest of a function such as length(@.name), from the bracket.
-  function call(name, start) {
-    skipSpaces();
-    const argument = operand();
-    const fits = FUNCTIONS[name] === "nodes" ? argument.type === "query" : !findsMany(argument);
-    if (!fits) throw wrongAt(start);
-    skipSpaces();
-    need(")");
-    return { type: "function", name, argument };
+  // The rest of 1:5:2, after the first colon.
+  #readSlice(start) {
+    const end = this.#readInteger();
+    const step = this.#takeWithSpaces(":") ? this.#readInteger() : undefined;
+    return { type: "slice", start, end, step: step ?? 1 };
   }
 
-  // One side of a comparison.
-  function operand() {
-    if (isQuote(text[at])) return { type: "literal", value: string() };
-    if (text[at] === "$" || text[at] === "@") {
-      const root = text[at++] === "$";
-      const path = segments();
-      return { type: "query", root, path, single: isSingle(path) };
+  #readInteger() {
+    const start = this.at;
+    const [written] = this.match(INTEGER) ?? [];
+    if (written === undefined) return undefined;
+    if (written === "-0" || !Number.isSafeInteger(Number(written))) throw this.#invalid(start);
+    return Number(written);
+  }
+
+  #readText() {
+    const quote = this.character;
+    this.at++;
+    let value = "";
+    while (!this.take(quote)) {
+      const { character } = this;
+      if (character === undefined || character < " ") throw this.#invalid();
+      this.at++;
+      value += character === "\\" ? this.#readEscape(quote) : character;
     }
-    const number = match(NUMBER);
-    if (number !== undefined) return { type: "literal", value: parseJson(number) };
-    const start = at;
-    const word = match(WORD);
-    if (word === "true" || word === "false") return { type: "literal", value: word === "true" };
-    if (word === "null") return { type: "literal", value: null };
-    if (word === "match" || word === "search") {
-      throw fail(`The function ${word}() is not supported.`, `La función ${word}() no se admite.`);
+    return value;
+  }
+
+  // What comes after a backslash.
+  #readEscape(quote) {
+    if (this.take(quote)) return quote;
+    const { character } = this;
+    if (character !== undefined && Object.hasOwn(ESCAPES, character)) {
+      this.at++;
+      return ESCAPES[character];
     }
-    if (word && Object.hasOwn(FUNCTIONS, word) && take("(")) return call(word, start);
-    throw wrongAt(start);
+    const [written] = this.match(UNICODE) ?? [];
+    if (!written) throw this.#invalid();
+    const units = written.slice(1).split("\\u");
+    return String.fromCharCode(...units.map((unit) => parseInt(unit, 16)));
+  }
+
+  #readOr() {
+    return this.#readChain("or", "||", () => this.#readAnd());
+  }
+
+  #readAnd() {
+    return this.#readChain("and", "&&", () => this.#readTest());
+  }
+
+  #readChain(type, sign, readNext) {
+    const list = [readNext()];
+    while (this.#takeWithSpaces(sign)) list.push(readNext());
+    return list.length > 1 ? { type, list } : list[0];
   }
 
   // A comparison, a query alone or something in brackets, with or without "!".
-  function basic() {
-    const isNegated = take("!");
-    const negate = (test) => (isNegated ? { type: "not", test } : test);
-    if (isNegated) skipSpaces();
-    if (take("(")) {
-      skipSpaces();
-      const test = either();
-      skipSpaces();
-      need(")");
-      return negate(test);
-    }
-    const leftStart = at;
-    const left = operand();
-    const leftEnd = at;
-    skipSpaces();
-    const sign = match(COMPARISON);
+  #readTest() {
+    const isNegated = this.take("!");
+    if (isNegated) this.#skipSpaces();
+    const test = this.take("(") ? this.#readGroup() : this.#readComparison(isNegated);
+    return isNegated ? { type: "not", test } : test;
+  }
+
+  // The rest of a test in brackets, after the first one.
+  #readGroup() {
+    this.#skipSpaces();
+    const test = this.#readOr();
+    this.#skipSpaces();
+    this.#need(")");
+    return test;
+  }
+
+  // After "!", a comparison needs brackets, and only a query can go without them.
+  #readComparison(isNegated) {
+    const leftStart = this.at;
+    const left = this.#readOperand();
+    const leftEnd = this.at;
+    this.#skipSpaces();
+    const [sign] = this.match(COMPARISON) ?? [];
     if (!sign) {
-      at = leftEnd;
-      if (left.type !== "query") throw wrongAt(at);
-      return negate(left);
+      this.at = leftEnd;
+      if (left.type !== "query") throw this.#invalid();
+      return left;
     }
-    if (isNegated) throw wrongAt(leftStart);
-    skipSpaces();
-    const rightStart = at;
-    const right = operand();
-    if (findsMany(left)) throw wrongAt(leftStart);
-    if (findsMany(right)) throw wrongAt(rightStart);
+    if (isNegated) throw this.#invalid(leftStart);
+    this.#skipSpaces();
+    const rightStart = this.at;
+    const right = this.#readOperand();
+    if (findsMany(left)) throw this.#invalid(leftStart);
+    if (findsMany(right)) throw this.#invalid(rightStart);
     return { type: "compare", sign, left, right };
   }
 
-  const chain = (type, sign, next) => () => {
-    const list = [next()];
-    while (takeAfterSpaces(sign)) {
-      skipSpaces();
-      list.push(next());
-    }
-    return list.length > 1 ? { type, list } : list[0];
-  };
-  const both = chain("and", "&&", basic);
-  const either = chain("or", "||", both);
+  // One side of a comparison.
+  #readOperand() {
+    if (isQuote(this.character)) return { type: "literal", value: this.#readText() };
+    if (this.take("$")) return this.#readQuery(true);
+    if (this.take("@")) return this.#readQuery(false);
+    const [number] = this.match(NUMBER) ?? [];
+    if (number !== undefined) return { type: "literal", value: parseJson(number) };
+    return this.#readWord();
+  }
 
-  need("$");
-  const path = segments();
-  if (at < text.length) throw wrongAt(at);
-  return path;
+  // The rest of a path in a filter, after its "$" or its "@".
+  #readQuery(root) {
+    const path = this.#readSegments();
+    return { type: "query", root, path, single: isSingle(path) };
+  }
+
+  // A constant or a function.
+  #readWord() {
+    const start = this.at;
+    const [word] = this.match(WORD) ?? [];
+    if (CONSTANTS.has(word)) return { type: "literal", value: CONSTANTS.get(word) };
+    if (NOT_SUPPORTED.includes(word)) {
+      throw fail(`The function ${word}() is not supported.`, `La función ${word}() no se admite.`);
+    }
+    if (word && Object.hasOwn(FUNCTIONS, word) && this.take("(")) return this.#readCall(word, start);
+    throw this.#invalid(start);
+  }
+
+  // The rest of a function such as length(@.name), after the first bracket.
+  #readCall(name, start) {
+    this.#skipSpaces();
+    const argument = this.#readOperand();
+    const fits = FUNCTIONS[name] === "nodes" ? argument.type === "query" : !findsMany(argument);
+    if (!fits) throw this.#invalid(start);
+    this.#skipSpaces();
+    this.#need(")");
+    return { type: "function", name, argument };
+  }
+}
+
+// Returns a list of segments, { deep, list }, where `deep` is true after ".." and `list` has what goes
+// between brackets.
+export function parsePath(text) {
+  return new PathParser(text).parse();
 }
