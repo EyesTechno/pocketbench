@@ -22,6 +22,7 @@ const TEXT = 2; // The types of a value.
 const SHORT = 3;
 const LONG = 4;
 const FRACTION = 5;
+const SIGNED_FRACTION = 10; // Some phones write the place with these.
 
 const TURN = 0x0112;
 const THUMBNAIL = 0x0201;
@@ -46,10 +47,12 @@ function createReader(bytes) {
   const isInside = (at, size) => at >= 0 && at + size <= bytes.length;
   const short = (at) => view.getUint16(at, isLittle);
   const long = (at) => view.getUint32(at, isLittle);
+  const signed = (at) => view.getInt32(at, isLittle);
 
   function number(type, at) {
     if (type === SHORT) return short(at);
     if (type === LONG) return long(at);
+    if (type === SIGNED_FRACTION) return signed(at) / signed(at + 4);
     return type === FRACTION ? long(at) / long(at + 4) : NaN;
   }
 
@@ -109,8 +112,8 @@ function readPlace(entries, reader) {
   const place = {};
   for (const { tag, type, count, at, size } of entries) {
     if (type === TEXT) place[tag] = reader.text(at, size);
-    else if (type !== FRACTION) place[tag] = reader.number(type, at);
-    else place[tag] = Array.from({ length: Math.min(count, 3) }, (_, i) => reader.number(FRACTION, at + i * 8));
+    else if (type !== FRACTION && type !== SIGNED_FRACTION) place[tag] = reader.number(type, at);
+    else place[tag] = Array.from({ length: Math.min(count, 3) }, (_, i) => reader.number(type, at + i * 8));
   }
   if (!Array.isArray(place[LATITUDE]) || !Array.isArray(place[LONGITUDE])) return;
   const toDegrees = ([degrees, minutes, seconds]) => degrees + (minutes || 0) / 60 + (seconds || 0) / 3600;
