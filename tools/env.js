@@ -1,4 +1,5 @@
 import { fail } from "./fail.js";
+import { findRepeated, noteRepeated, toLines } from "./json-repeated.js";
 import { ordered } from "./key-order.js";
 import { isRecord, looksLikeJson, parseJson } from "./parse-json.js";
 
@@ -9,9 +10,10 @@ const ESCAPES = { n: "\n", r: "\r", t: "\t" };
 
 const decode = (text) => text.replace(/\\([nrt"\\$])/g, (_, letter) => ESCAPES[letter] || letter);
 
-// Returns the variables of a .env file, as a map.
+// Returns the variables of a .env file, as a map, and those that it has more than once.
 function read(source) {
   const variables = new Map();
+  const repeated = [];
   const text = source.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
   let at = 0;
   const wrong = () => {
@@ -44,6 +46,7 @@ function read(source) {
     }
     const [head, name] = HEAD.exec(line) || [];
     if (!head) throw wrong();
+    if (variables.has(name)) repeated.push({ key: name, at });
     const start = at + head.length;
     if (/["'`]/.test(line[head.length])) {
       variables.set(name, quoted(name, start));
@@ -53,7 +56,7 @@ function read(source) {
       at += line.length + 1;
     }
   }
-  return variables;
+  return { variables, repeated: toLines(text, repeated) };
 }
 
 function toText(value) {
@@ -113,15 +116,20 @@ export default {
     },
   ],
 
-  run({ text, to }) {
+  run({ text, to }, lang) {
     const isToEnv = to === "auto" ? looksLikeJson(text) : to === "env";
-    if (isToEnv) return [{ label: { en: ".env", es: ".env" }, value: write(text), file: "variables.env" }];
+    if (isToEnv) {
+      const result = { label: { en: ".env", es: ".env" }, value: write(text), file: "variables.env" };
+      return [result, ...noteRepeated(findRepeated(text), lang)];
+    }
+    const { variables, repeated } = read(text);
     return [
       {
         label: { en: "JSON", es: "JSON" },
-        value: JSON.stringify(ordered(read(text)), null, 2),
+        value: JSON.stringify(ordered(variables), null, 2),
         file: "env.json",
       },
+      ...noteRepeated(repeated, lang),
     ];
   },
 };

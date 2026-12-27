@@ -1,3 +1,4 @@
+import { findRepeated, noteRepeated } from "./json-repeated.js";
 import { isJson, parseJson } from "./parse-json.js";
 import { parseYaml } from "./yaml-parse.js";
 import { writeYaml } from "./yaml-write.js";
@@ -32,11 +33,12 @@ export default {
     },
   ],
 
-  run(values) {
+  run(values, lang) {
     const { text } = values;
     const label = { en: "Result", es: "Resultado" };
     if (isToYaml(values)) {
-      return [{ label, value: `${writeYaml(parseJson(text))}\n`, file: "data.yaml" }];
+      const yaml = { label, value: `${writeYaml(parseJson(text))}\n`, file: "data.yaml" };
+      return [yaml, ...noteRepeated(findRepeated(text), lang)];
     }
     const documents = parseYaml(text);
     const many = documents.length > 1;

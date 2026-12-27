@@ -1,6 +1,8 @@
 import { fail } from "./fail.js";
+import { withRepeated } from "./json-repeated.js";
 import { shape } from "./json-shape.js";
 import { parseJson } from "./parse-json.js";
+import { same } from "./texts.js";
 
 const IDENTIFIER = /^[\p{ID_Start}$_][\p{ID_Continue}$]*$/u;
 
@@ -106,9 +108,10 @@ export default {
     },
   ],
 
-  run({ text, root }) {
+  run({ text, root }, lang) {
     const main = toTypeName(root);
     if (!main) throw fail("Type a name for the main type.", "Escribe un nombre para el tipo principal.");
-    return writeTypes(shape([parseJson(text)]), main);
+    const value = writeTypes(shape([parseJson(text)]), main);
+    return withRepeated({ label: same("TypeScript"), value, file: "types.ts" }, text, lang);
   },
 };
