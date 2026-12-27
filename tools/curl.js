@@ -28,6 +28,11 @@ const LETTERS = {
   g: "globoff",
   N: "no-buffer",
   O: "remote-name",
+  J: "remote-header-name",
+  D: "dump-header",
+  "#": "progress-bar",
+  q: "disable",
+  r: "range",
   T: "upload-file",
 };
 
@@ -55,6 +60,13 @@ const WITH_VALUE = new Set([
   "upload-file",
   "retry",
   "oauth2-bearer",
+  "dump-header",
+  "range",
+  "retry-delay",
+  "retry-max-time",
+  "trace",
+  "trace-ascii",
+  "url-query",
 ]);
 
 const IGNORED = new Set([
@@ -67,11 +79,21 @@ const IGNORED = new Set([
   "globoff",
   "no-buffer",
   "remote-name",
+  "remote-header-name",
+  "dump-header",
+  "disable",
   "compressed",
   "output",
   "write-out",
   "connect-timeout",
   "retry",
+  "retry-delay",
+  "retry-max-time",
+  "retry-all-errors",
+  "retry-connrefused",
+  "trace",
+  "trace-ascii",
+  "trace-time",
   "http1.1",
   "http2",
   "no-progress-meter",
@@ -196,6 +218,7 @@ const newRequest = () => ({
   token: undefined,
   isGet: false,
   isHead: false,
+  query: [],
   isUntyped: false,
   hasGlobs: true,
   seconds: 0,
@@ -212,6 +235,15 @@ function addPlainData(request, value) {
 }
 
 const percent = (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`;
+
+// Text for --data-urlencode or --url-query. The first = separates the name, even after an @. Without any =, what follows
+// an @ is a file.
+function encodeData(value) {
+  const [match, name, content = value] = /^([^=]*)=([^]*)$/.exec(value) || [];
+  if (match === undefined && value.includes("@")) throw noFile();
+  const encoded = encodeURIComponent(content).replace(/[!'()*]/g, percent);
+  return name ? `${name}=${encoded}` : encoded;
+}
 
 // The type that curl gives to a file from the end of its name. The others go as bytes.
 const TYPES_OF_FILES = [
@@ -284,13 +316,9 @@ const APPLY = {
     addData(request, value, "");
     request.implied.set("Content-Type", "application/json").set("Accept", "application/json");
   },
-  "data-urlencode"(request, value) {
-    // The first = separates the name, even after an @. Without any =, what follows an @ is a file.
-    const [match, name, content = value] = /^([^=]*)=([^]*)$/.exec(value) || [];
-    if (match === undefined && value.includes("@")) throw noFile();
-    const encoded = encodeURIComponent(content).replace(/[!'()*]/g, percent);
-    addData(request, name ? `${name}=${encoded}` : encoded);
-  },
+  "data-urlencode": (request, value) => addData(request, encodeData(value)),
+  // After a + it is already encoded.
+  "url-query": (request, value) => request.query.push(value.startsWith("+") ? value.slice(1) : encodeData(value)),
   form: (request, text) =>
     addFormField(request, text, (value) => {
       if (/^[@<]/.test(value)) throw noFile();
@@ -325,6 +353,8 @@ const APPLY = {
     }
   },
   insecure: (request) => request.notes.push(NOTES.insecure),
+  // A single number is where it starts.
+  range: (request, value) => request.implied.set("Range", `bytes=${value}${value.includes("-") ? "" : "-"}`),
 };
 
 function readRequest(options) {
@@ -388,11 +418,19 @@ function addImpliedHeaders(request) {
   }
 }
 
-// With -G the data goes in the address.
-function moveBodyToAddress(request) {
+// Here go the pieces of --url-query and, with -G, the data.
+function addQuery(request) {
+  if (request.isGet && request.body !== null) {
+    if (request.query.length) {
+      throw fail("Use either -G or --url-query, not both.", "Usa -G o --url-query, no los dos.");
+    }
+    request.query.push(request.body);
+    request.body = null;
+  }
+  if (!request.query.length) return;
   const [, base, hash] = /^([^#]*)([^]*)$/.exec(request.url);
-  request.url = `${base}${base.includes("?") ? "&" : "?"}${request.body}${hash}`;
-  request.body = null;
+  const gap = /[?&]$/.test(base) ? "" : "&";
+  request.url = `${base}${base.includes("?") ? gap : "?"}${request.query.join("&")}${hash}`;
 }
 
 // Between the fields of a form goes a text that fetch chooses and adds to the type, so the one of -H would not have it.
@@ -443,7 +481,7 @@ function completeRequest(request) {
   if (request.hasGlobs) request.url = resolveGlobs(request.url);
   takeLogin(request);
   addImpliedHeaders(request);
-  if (request.isGet && request.body !== null) moveBodyToAddress(request);
+  addQuery(request);
   dropFormType(request);
   chooseType(request);
   chooseMethod(request);
