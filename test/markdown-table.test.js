@@ -18,6 +18,21 @@ test("reads copied cells and rows of any length", () => {
   assert.equal(run("a;b\nx,y;z", { compact: true }), "| a | b |\n| --- | --- |\n| x,y | z |");
 });
 
+test("tidies up a table that is already in Markdown", () => {
+  assert.equal(
+    run("|Name|Price|Note|\r\n|---|--:|:-:|\r\n|Tea|2.50|a\\|b|\r\n|Coffee||**c**|\r\n"),
+    [
+      "| Name   | Price | Note  |",
+      "| ------ | ----: | :---: |",
+      "| Tea    |  2.50 | a\\|b  |",
+      "| Coffee |       | **c** |",
+    ].join("\n"),
+  );
+  assert.equal(run("a | b\n--|--\n | x", { compact: true }), "| a | b |\n| --- | --- |\n| x |  |");
+  // Without the row of dashes, it is a CSV with that separator.
+  assert.equal(run("a|b\nx|y", { compact: true }), "| a | b |\n| --- | --- |\n| x | y |");
+});
+
 test("escapes what would break the table", () => {
   assert.equal(
     run('"a|b","c\nd"\n"x\\|y",e\\', { compact: true, align: "none" }),

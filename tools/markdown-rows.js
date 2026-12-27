@@ -1,4 +1,4 @@
-// Writes the rows of a Markdown table, whose cells are already in Markdown.
+// Reads and writes the rows of a Markdown table, whose cells are already in Markdown.
 
 const letters = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 const NARROWEST = 3; // For the dashes under the titles.
@@ -16,6 +16,34 @@ function rule({ side, size }) {
   if (side === "center") return `:${"-".repeat(Math.max(1, size - 2))}:`;
   if (side === "right") return `${"-".repeat(Math.max(2, size - 1))}:`;
   return "-".repeat(Math.max(3, size));
+}
+
+const SEPARATOR = /(?<!\\)\|/; // Not the | of a cell, which is written \|.
+const RULE = /^:?-+:?$/;
+
+function splitRow(line) {
+  const cells = line
+    .trim()
+    .split(SEPARATOR)
+    .map((cell) => cell.trim());
+  // The | at the ends of the row are optional, and do not make empty cells.
+  if (!cells[0]) cells.shift();
+  if (!cells.at(-1)) cells.pop();
+  return cells;
+}
+
+function sideOfRule(cell) {
+  if (cell.endsWith(":")) return cell.startsWith(":") ? "center" : "right";
+  return "left";
+}
+
+// Returns the rows of a table, without the one of dashes, and the side of each column. Null if the text is not a table.
+export function readRows(text) {
+  const lines = text.trim().split(/\r?\n/);
+  if (lines.length < 2 || !lines.every((line) => line.includes("|"))) return null;
+  const [titles, rule, ...others] = lines.map(splitRow);
+  if (rule.length !== titles.length || !rule.every((cell) => RULE.test(cell))) return null;
+  return { rows: [titles, ...others], sides: rule.map(sideOfRule) };
 }
 
 // `sides` has "left", "right" or "center" for each column. The cells get spaces up to the widest of their column, or up
