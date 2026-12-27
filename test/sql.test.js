@@ -212,6 +212,13 @@ test("keeps every comment", () => {
   assert.equal(run("select 1 -- a */ b\n, 2", "none"), "SELECT 1 /* a * / b */, 2");
 });
 
+test("reads the comments that have others inside", () => {
+  assert.equal(run("select 1 /* a /* from b */ from c */ from d"), "SELECT 1 /* a /* from b */ from c */\nFROM d");
+  // In MySQL and others, the first end closes it.
+  assert.equal(run("select 1 /* a /* b */ from c"), "SELECT 1 /* a /* b */\nFROM c");
+  assert.equal(run("select 1 -- a /* b\n, 2", "none"), "SELECT 1 /* a / * b */, 2");
+});
+
 test("writes a query as people do", () => {
   assert.equal(
     run(sql.fields[0].example),
@@ -274,7 +281,7 @@ test("is fast with a long file", () => {
   run(`${sql.fields[0].example}\n`.repeat(700));
   run(`select ${"(".repeat(150)}1${")".repeat(150)}`);
   assert.throws(() => run(`select ${"(".repeat(3000)}1${")".repeat(3000)}`), /too many parentheses/);
-  for (const part of ["{{", "$a$ ", "{% ", "${", "[a", "(", "case ", "/", "-", "'' "]) {
+  for (const part of ["{{", "$a$ ", "{% ", "${", "[a", "(", "case ", "/", "-", "'' ", "/* /* */ "]) {
     try {
       run(part.repeat(Math.floor(299000 / part.length)));
     } catch (error) {
