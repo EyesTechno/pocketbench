@@ -73,6 +73,7 @@ const TEXT = {
       "Add Authorization to Access-Control-Allow-Headers: by the standard, the * does not include it, though " +
       "some browsers still accept it.",
     literal: (name) => `With credentials, the * in ${name} is not a wildcard.`,
+    list: (name) => `The values of ${name} need commas between them. With anything else, the browser rejects it all.`,
     ignored: (name) => `The browser ignores ${name}: code cannot set it, so the server does not have to allow it.`,
     vary: "Add Vary: Origin if the allowed origin changes with each request, so that caches do not mix answers.",
     check: "The answer to OPTIONS must have a 2xx status, and the real answer needs Access-Control-Allow-Origin too.",
@@ -102,6 +103,7 @@ const TEXT = {
       "Añade Authorization a Access-Control-Allow-Headers: según el estándar, el * no la incluye, aunque " +
       "algunos navegadores todavía la aceptan.",
     literal: (name) => `Con credenciales, el * de ${name} no es un comodín.`,
+    list: (name) => `Los valores de ${name} van separados por comas. Con otra cosa, el navegador lo rechaza todo.`,
     ignored: (name) =>
       `El navegador ignora ${name}: el código no puede ponerla, así que el servidor no tiene que permitirla.`,
     vary:
@@ -115,6 +117,7 @@ const TEXT = {
 
 const HEADER = /^([!#$%&'*+.^_`|~\w-]+)\s*:\s*(.*)$/;
 const ONLY_NAME = /^([!#$%&'*+.^_`|~\w-]+)()$/;
+const isToken = (text) => ONLY_NAME.test(text);
 
 function readOrigin(text) {
   try {
@@ -183,6 +186,7 @@ function checkOrigin(answered, page, credentials, words) {
 
 function checkMethod(answered, method, credentials, words) {
   const allowed = splitList(answered("access-control-allow-methods"));
+  if (!allowed.every(isToken)) return [words.list("Access-Control-Allow-Methods")];
   const hasStar = allowed.includes("*");
   // Simple methods never need permission, even in a preflight.
   if (SIMPLE_METHODS.includes(method) || allowed.includes(method) || (hasStar && !credentials)) return [];
@@ -193,6 +197,7 @@ function checkMethod(answered, method, credentials, words) {
 
 function checkHeaders(answered, names, credentials, words) {
   const allowed = splitList(answered("access-control-allow-headers")).map((name) => name.toLowerCase());
+  if (!allowed.every(isToken)) return [words.list("Access-Control-Allow-Headers")];
   const hasStar = allowed.includes("*");
   const isWildcard = hasStar && !credentials;
   const isAllowed = (id) => allowed.includes(id) || (isWildcard && id !== "authorization");

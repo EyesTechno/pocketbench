@@ -136,6 +136,26 @@ test("checks the preflight", () => {
   );
 });
 
+test("sees when the lists of the server do not have commas", () => {
+  const request = "X-A: 1";
+  for (const [method, list, name] of [
+    ["GET", "Methods: GET POST", "Methods"],
+    ["GET", "Methods: GET; POST", "Methods"],
+    ["GET", "Headers: X-A X-B", "Headers"],
+    ["PUT", "Methods: GET, PUT;", "Methods"],
+  ]) {
+    const text = result({ method, request, response: allow("Origin: *", list, "Headers: X-A") });
+    assert.equal(
+      text.split("\n")[1],
+      `- The values of Access-Control-Allow-${name} need commas between them. ` +
+        "With anything else, the browser rejects it all.",
+      list,
+    );
+  }
+  const loose = allow("Origin: *", "Methods: ,PUT,, GET ,", "Headers: , X-A");
+  assert.match(result({ method: "PUT", request, response: loose }), /will send/);
+});
+
 test("rejects what is not an origin or a header", () => {
   for (const origin of ["", "a.com", "file:///x"]) assert.throws(() => run({ origin }), /Type the origin/);
   assert.throws(() => run({ request: "not a header" }), /is not a header/);
