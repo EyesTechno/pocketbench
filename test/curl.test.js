@@ -183,6 +183,30 @@ test("splits the command as a shell does", async () => {
   assert.equal((await sent(`curl a.b -d '");alert(1)//\`\${x}\n'`)).body, '");alert(1)//`${x}\n');
 });
 
+test("reads --url-query as curl does", async () => {
+  for (const [text, url] of [
+    ["a.b --url-query 'q=a b&c' --url-query n=2", "http://a.b?q=a%20b%26c&n=2"],
+    ["'a.b/?x=1#top' --url-query +q=a%20b", "http://a.b/?x=1&q=a%20b#top"],
+    ["'a.b/?' --url-query '=v w'", "http://a.b/?v%20w"],
+    ["-G 'a.b/?x=1&' -d q=2", "http://a.b/?x=1&q=2"],
+  ]) {
+    assert.equal((await sent(`curl ${text}`)).url, url);
+  }
+  assert.equal((await sent("curl a.b --url-query q=1 -d x=2")).body, "x=2");
+  assert.throws(() => curl.run({ text: "curl -G a.b --url-query q=1 -d x=2" }), /not both/);
+});
+
+test("reads a range as curl does", async () => {
+  assert.deepEqual((await sent("curl -r 0-99 a.b")).headers, { Range: "bytes=0-99" });
+  assert.deepEqual((await sent("curl --range 5 a.b")).headers, { Range: "bytes=5-" });
+});
+
+test("ignores the options that do not change what curl sends", async () => {
+  const options = "-#qJD - --retry 3 --retry-delay 2 --retry-max-time 9 --retry-all-errors --retry-connrefused";
+  const text = `curl a.b ${options} --trace a --trace-ascii b --trace-time`;
+  assert.deepEqual(await sent(text), { url: "http://a.b" });
+});
+
 test("explains what it cannot convert", () => {
   const bad = {
     "wget a.b": /start with curl/,
