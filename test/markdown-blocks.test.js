@@ -81,6 +81,12 @@ test("lists fit one inside another, and two in a row stay apart", () => {
   assert.equal(write(list(null, [], [plain("a")])), "- a");
 });
 
+test("a U+2028 inside a text does not end its line", () => {
+  const words = "a\u2028b";
+  assert.equal(write({ type: "quote", blocks: [plain(words), plain("c")] }), `> ${words}\n>\n> c`);
+  assert.equal(write(list(null, [plain(words)])), `- ${words}`);
+});
+
 test("quotes, headings and lines", () => {
   assert.equal(write({ type: "quote", blocks: [plain("a"), plain("b")] }), "> a\n>\n> b");
   assert.equal(write({ type: "heading", level: 2, blocks: [plain("C #")] }), "## C \\#");
