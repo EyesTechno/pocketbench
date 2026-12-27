@@ -1,6 +1,6 @@
 import { fromBase64, toHex, utf8 } from "./bytes.js";
 import { fail } from "./fail.js";
-import { extension, sniff } from "./file-type.js";
+import { extension, isSameType, sniff } from "./file-type.js";
 import { picture } from "./picture.js";
 
 const MOST_TEXT = 100000;
@@ -128,7 +128,7 @@ export default {
     const found = sniff(bytes);
     const guessed = found || (content === null ? "application/octet-stream" : "text/plain");
     const said = isUrl ? completeType(type) : guessed;
-    const isWrong = found && !said.toLowerCase().startsWith(found);
+    const isWrong = found && !isSameType(said, found);
     const real = found || said;
 
     const isImage = real.startsWith("image/");

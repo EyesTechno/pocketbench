@@ -52,3 +52,20 @@ test("handles a large address and explains mistakes", () => {
   assert.throws(() => run("data:text/plain"), /comma/);
   assert.throws(() => run("data:;base64,%%%"), /not valid Base64/);
 });
+
+test("does not take another name of the same type for a mistake", () => {
+  const typeOf = (type, bytes) => run(`data:${type};base64,${Buffer.from(bytes, "latin1").toString("base64")}`).Type;
+  for (const [type, bytes] of [
+    ["image/vnd.microsoft.icon", "\0\0\x01\0\x01\0"],
+    ["image/jpg", "\xff\xd8\xff\xe0"],
+    ["application/epub+zip", "PK\x03\x04"],
+    ["application/vnd.openxmlformats-officedocument.wordprocessingml.document", "PK\x03\x04"],
+    ["audio/mp3", "ID3\x04\0"],
+    ["font/sfnt", "\0\x01\0\0"],
+    ["image/heic", "\0\0\0\x18ftypmif1"],
+  ]) {
+    assert.equal(typeOf(type, bytes), type);
+  }
+  assert.equal(typeOf("image/png", "PK\x03\x04"), "image/png, but the content is application/zip");
+  assert.equal(typeOf("text/csv", "BMI,height,weight\n21.5,1.80,70\n"), "text/csv");
+});
