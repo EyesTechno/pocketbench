@@ -368,6 +368,14 @@ function moveBodyToAddress(request) {
   request.body = null;
 }
 
+// Between the fields of a form goes a text that fetch chooses and adds to the type, so the one of -H would not have it.
+function dropFormType(request) {
+  if (!request.form.length) return;
+  request.headers = request.headers.filter(
+    ([name, value]) => name.toLowerCase() !== "content-type" || !/^multipart\/form-data\b/i.test(value),
+  );
+}
+
 // For a text, fetch adds a Content-Type of its own; for bytes, none.
 function chooseType(request) {
   if (request.body === null || hasHeader(request, "Content-Type")) return;
@@ -402,6 +410,7 @@ function completeRequest(request) {
   takeLogin(request);
   addImpliedHeaders(request);
   if (request.isGet && request.body !== null) moveBodyToAddress(request);
+  dropFormType(request);
   chooseType(request);
   chooseMethod(request);
   if (request.headers.some(([name]) => FORBIDDEN.test(name))) request.notes.push(NOTES.ignored);

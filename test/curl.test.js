@@ -94,6 +94,18 @@ test("reads the type and the file name of a form field", async () => {
   assert.throws(() => curl.run({ text: "curl a.b -F 'm=v;headers=\"X: 1\"'" }), /cannot add headers/);
 });
 
+test("sends a form that the server can read when -H gives its type", async () => {
+  for (const type of ["multipart/form-data", "Multipart/Form-Data; boundary=x"]) {
+    const { method, headers, body } = await sent(`curl a.b -H 'content-type: ${type}' -H 'X-A: 1' -F name=Ada`);
+    const request = new Request("http://a.b", { method, headers, body });
+    assert.equal((await request.formData()).get("name"), "Ada");
+    assert.equal(request.headers.get("x-a"), "1");
+  }
+  assert.deepEqual((await sent("curl a.b -H 'Content-Type: multipart/mixed' -F name=Ada")).headers, {
+    "Content-Type": "multipart/mixed",
+  });
+});
+
 test("moves a password in the address to a header", async () => {
   const { url, headers } = await sent("curl 'https://us%40er:p%3Aw@a.b/c@d?e=f@g'");
   assert.equal(url, "https://a.b/c@d?e=f@g");
