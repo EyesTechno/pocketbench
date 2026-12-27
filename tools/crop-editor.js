@@ -1,12 +1,10 @@
 // The image with the part to keep marked on it, and the controls to change it.
+import { followKeys } from "./arrow-keys.js";
 import { CHANGES, FIRST_VIEW, largestBox, moveBox, placeBox, sizeBox, sizeIn, wholeBox } from "./crop-box.js";
 import { followPointer } from "./crop-marks.js";
 import { createStage } from "./crop-stage.js";
 import { element } from "./element.js";
 import { same } from "./texts.js";
-
-const LONG_STEP = 20; // With Shift, an arrow key moves one part of these.
-const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
 const ICONS = {
   turnLeft: "M3.5 8.5a4.5 4.5 0 1 0 1.6-3.4M4.7 2v3.3H8",
@@ -94,18 +92,6 @@ function numberFields(lang, read, apply) {
   return { group, show };
 }
 
-// The keys move an element that has the focus. `move` gets how much, in pixels of the image.
-function followKeys(target, read, move) {
-  target.onkeydown = (event) => {
-    const arrow = ARROWS[event.key];
-    if (!arrow || event.ctrlKey || event.metaKey || event.altKey) return;
-    event.preventDefault();
-    const { width, height } = read().size;
-    const step = event.shiftKey ? Math.max(1, Math.round(Math.max(width, height) / LONG_STEP)) : 1;
-    move(arrow[0] * step, arrow[1] * step);
-  };
-}
-
 // The controls over the image: the proportions, the turns and the way back.
 function createControls(lang, { onRatio, onView, onReset }) {
   const options = Object.entries(RATIO_NAMES).map(([value, text]) =>
@@ -180,8 +166,9 @@ export function cropEditor({ picture, size: realSize, crop, lang, onChange }) {
   });
 
   followPointer(stage.element, stage.frame, read, (box) => update({ box }));
-  followKeys(stage.frame, read, (across, down) => update({ box: moveBox(now.box, across, down, read().size) }));
-  followKeys(stage.corner, read, (across, down) => update({ box: growBox(read(), across, down) }));
+  const sizeOf = () => read().size;
+  followKeys(stage.frame, sizeOf, (across, down) => update({ box: moveBox(now.box, across, down, sizeOf()) }));
+  followKeys(stage.corner, sizeOf, (across, down) => update({ box: growBox(read(), across, down) }));
 
   stage.drawImage(now.view);
   draw();

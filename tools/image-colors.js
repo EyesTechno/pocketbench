@@ -1,88 +1,15 @@
-import { toHex, toHsl, toRgb } from "./css-color.js";
+import { toHex } from "./css-color.js";
 import { element } from "./element.js";
 import { fail } from "./fail.js";
 import { openImage, shrink } from "./image.js";
 import { makePalette } from "./palette.js";
+import { drawPicker, writeColor } from "./point-picker.js";
 
 const LARGEST = 2000;
 const LARGEST_FOR_PALETTE = 300;
 const MOST_COLORS = 32;
-const ZOOM = 11;
 const ALMOST_TRANSPARENT = 26;
 const ALIKE = 8;
-
-const ARROWS = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
-
-const clamp = (value, max) => Math.min(max, Math.max(0, value));
-
-// The three ways to write a color of a canvas, whose parts go from 0 to 255.
-function writeColor([red, green, blue, alpha]) {
-  const rgb = [red / 255, green / 255, blue / 255];
-  return [toHex, toRgb, toHsl].map((write) => write(rgb, Math.round(alpha / 2.55) / 100)).join("\n");
-}
-
-// The image with a mark to move, a piece of it enlarged and the color under the mark.
-function picker(canvas, lang, change) {
-  const context = canvas.getContext("2d", { willReadFrequently: true });
-  const { width, height } = canvas;
-  const mark = element("i");
-  const stage = element("div", { className: "stage", tabIndex: 0 }, canvas, mark);
-  stage.setAttribute("role", "application");
-  stage.ariaLabel = {
-    en: "Image. Move the mark with the arrow keys, or faster with Shift.",
-    es: "Imagen. Mueve la marca con las flechas, o más rápido con Mayúsculas.",
-  }[lang];
-  const zoom = element("canvas", { width: ZOOM, height: ZOOM, ariaHidden: "true" });
-  const swatch = element("span", { className: "swatch" });
-  const output = element("output");
-  let x = 0;
-  let y = 0;
-
-  function drawZoom() {
-    const enlarged = zoom.getContext("2d");
-    const half = (ZOOM - 1) / 2;
-    enlarged.imageSmoothingEnabled = false;
-    enlarged.clearRect(0, 0, ZOOM, ZOOM);
-    enlarged.drawImage(canvas, x - half, y - half, ZOOM, ZOOM, 0, 0, ZOOM, ZOOM);
-  }
-
-  function moveTo(newX, newY) {
-    x = clamp(Math.floor(newX), width - 1);
-    y = clamp(Math.floor(newY), height - 1);
-    drawZoom();
-    mark.style.left = `${((x + 0.5) / width) * 100}%`;
-    mark.style.top = `${((y + 0.5) / height) * 100}%`;
-    const color = writeColor(context.getImageData(x, y, 1, 1).data);
-    const [hex] = color.split("\n");
-    swatch.style.setProperty("--color", hex);
-    output.textContent = `${hex} (${x}, ${y})`;
-    change(color);
-  }
-
-  function follow({ clientX, clientY }) {
-    const box = canvas.getBoundingClientRect();
-    moveTo(((clientX - box.left) / box.width) * width, ((clientY - box.top) / box.height) * height);
-  }
-
-  stage.onpointerdown = (event) => {
-    if (event.button) return;
-    stage.setPointerCapture(event.pointerId);
-    follow(event);
-  };
-  stage.onpointermove = (event) => {
-    if (stage.hasPointerCapture(event.pointerId)) follow(event);
-  };
-  stage.onkeydown = (event) => {
-    const arrow = ARROWS[event.key];
-    if (!arrow || event.ctrlKey || event.metaKey || event.altKey) return;
-    event.preventDefault();
-    const step = event.shiftKey ? Math.max(1, Math.round(Math.max(width, height) / 20)) : 1;
-    moveTo(x + arrow[0] * step, y + arrow[1] * step);
-  };
-  moveTo(width / 2, height / 2);
-  const details = element("div", {}, element("div", { className: "zoom" }, zoom), swatch, output);
-  return element("div", { className: "picker" }, stage, details);
-}
 
 function swatches(colors) {
   const boxes = colors.map((color) => {
@@ -157,7 +84,7 @@ export default {
         label: { en: "Color of the point you choose", es: "Color del punto que elijas" },
         value: writeColor(chosen),
         file: "color.txt",
-        preview: (change) => picker(canvas, lang, change),
+        preview: (change) => drawPicker(canvas, lang, change),
       },
       {
         label: {

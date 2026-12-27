@@ -129,58 +129,72 @@ for (const size of [1, 2, 3, 4, 5, 6]) {
   ];
 }
 
-function readBlocks(nodes, level = 0, outerMarks = []) {
-  const blocks = [];
-  let pieces = [];
-  const add = (piece, marks) => pieces.push({ ...piece, marks });
-  const endText = () => {
-    if (pieces.length) blocks.push({ type: "text", pieces });
-    pieces = [];
-  };
+class BlockReader {
+  #blocks = [];
+  #pieces = []; // The text of the block that has not ended yet.
 
-  // Markdown takes no links inside code, so the code goes in pieces and each link has its own inside.
-  function readCodeText(node, marks) {
-    if (!node.querySelector("a[href]")) return add({ code: readCode(node) }, marks);
-    for (const child of node.childNodes) {
-      if (child.nodeType === Node.TEXT_NODE) add({ code: child.data }, marks);
-      if (!isElement(child) || DROPPED.has(child.localName)) continue;
-      if (child.localName === "br") add({ code: "\n" }, marks);
-      else readCodeText(child, child.localName === "a" ? [...marks, ...marksOf(child)] : marks);
+  read(nodes, level, marks) {
+    this.#readAll(nodes, level, marks);
+    this.#endText();
+    return this.#blocks;
+  }
+
+  #readAll(nodes, level, marks) {
+    for (const node of nodes) {
+      if (node.nodeType === Node.TEXT_NODE) this.#add({ text: node.data }, marks);
+      if (isElement(node)) this.#readElement(node, level + 1, marks);
     }
   }
 
-  function readElement(node, marks, depth) {
+  #readElement(node, level, marks) {
     const tag = node.localName;
     if (DROPPED.has(tag) || isHidden(node)) return;
-    if (depth > MOST_LEVELS) return add({ text: node.textContent }, marks);
-    if (tag === "br") return add({ isBreak: true }, marks);
-    if (tag === "img") return add(readImage(node), marks);
-    if (CODE.has(tag)) return readCodeText(node, marks);
+    if (level > MOST_LEVELS) return this.#add({ text: node.textContent }, marks);
+    if (tag === "br") return this.#add({ isBreak: true }, marks);
+    if (tag === "img") return this.#add(readImage(node), marks);
+    if (CODE.has(tag)) return this.#readCodeText(node, marks);
 
-    const special = tag === "table" ? readTable(node, (cell) => readBlocks([cell], depth, marks)) : null;
+    const special = tag === "table" ? readTable(node, (cell) => readBlocks([cell], level, marks)) : null;
     if (special || BLOCKS[tag]) {
-      endText();
-      blocks.push(...(special || BLOCKS[tag](node, depth, marks)));
+      this.#endText();
+      this.#blocks.push(...(special || BLOCKS[tag](node, level, marks)));
       return;
     }
-    const inside = [...marks, ...marksOf(node)];
-    if (CONTAINERS.has(tag)) endText();
-    if (tag === "q") add({ text: "“" }, inside);
-    readAll(node.childNodes, inside, depth);
-    if (tag === "q") add({ text: "”" }, inside);
-    if (CONTAINERS.has(tag)) endText();
+    this.#readInside(node, level, [...marks, ...marksOf(node)]);
   }
 
-  function readAll(list, marks, depth) {
-    for (const node of list) {
-      if (node.nodeType === Node.TEXT_NODE) add({ text: node.data }, marks);
-      if (isElement(node)) readElement(node, marks, depth + 1);
+  #readInside(node, level, marks) {
+    const tag = node.localName;
+    if (CONTAINERS.has(tag)) this.#endText();
+    if (tag === "q") this.#add({ text: "“" }, marks);
+    this.#readAll(node.childNodes, level, marks);
+    if (tag === "q") this.#add({ text: "”" }, marks);
+    if (CONTAINERS.has(tag)) this.#endText();
+  }
+
+  // Markdown takes no links inside code, so the code goes in pieces and each link has its own inside.
+  #readCodeText(node, marks) {
+    if (!node.querySelector("a[href]")) return this.#add({ code: readCode(node) }, marks);
+    for (const child of node.childNodes) {
+      if (child.nodeType === Node.TEXT_NODE) this.#add({ code: child.data }, marks);
+      if (!isElement(child) || DROPPED.has(child.localName)) continue;
+      if (child.localName === "br") this.#add({ code: "\n" }, marks);
+      else this.#readCodeText(child, child.localName === "a" ? [...marks, ...marksOf(child)] : marks);
     }
   }
 
-  readAll(nodes, outerMarks, level);
-  endText();
-  return blocks;
+  #add(piece, marks) {
+    this.#pieces.push({ ...piece, marks });
+  }
+
+  #endText() {
+    if (this.#pieces.length) this.#blocks.push({ type: "text", pieces: this.#pieces });
+    this.#pieces = [];
+  }
+}
+
+function readBlocks(nodes, level = 0, marks = []) {
+  return new BlockReader().read(nodes, level, marks);
 }
 
 export const readHtml = (html) => readBlocks([new DOMParser().parseFromString(html, "text/html").body]);
