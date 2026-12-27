@@ -79,6 +79,18 @@ test("IBAN: says which check digits are not right", () => {
   for (const country of RANDOM_CHECK) assert.ok(help.iban.text.en.includes(names.of(country)), country);
 });
 
+test("IBAN: in Norway, right for the programs that check 0000 with modulus 10 and for those that use modulus 11", () => {
+  const sumOf = (digits, weigh) => [...digits].reduce((sum, digit, place) => sum + weigh(Number(digit), place), 0);
+  const WEIGHTS = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2, 1];
+  const addDigits = (number) => (number > 9 ? number - 9 : number);
+  for (const id of create("NO", 1000)) {
+    const account = id.slice(4);
+    assert.match(account, /^0000/);
+    assert.equal(sumOf(account, (digit, place) => digit * WEIGHTS[place]) % 11, 0, id);
+    assert.equal(sumOf(account, (digit, place) => (place % 2 ? addDigits(digit * 2) : digit)) % 10, 0, id);
+  }
+});
+
 test("IBAN: in Iceland, without the number of a person", () => {
   for (const id of create("IS", 100)) assert.match(id, /0{10}$/);
 });
