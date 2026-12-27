@@ -184,7 +184,7 @@ function readAlternative(node) {
 
 // What each extension adds to what is known.
 const READ_EXTENSION = {
-  "2.5.29.17": (value) => ({ names: children(value).map(readAlternative).filter(Boolean) }),
+  "2.5.29.17": (value) => ({ names: children(value).map(readAlternative) }),
   "2.5.29.15": (value) => {
     const [, ...bytes] = content(value);
     const isOn = (_, bit) => bytes[bit >> 3] & (128 >> (bit % 8));
@@ -216,6 +216,7 @@ function readExtensions(node) {
 const TEXT = {
   en: {
     none: "(empty)",
+    unread: (count) => `(${count} of another kind, such as a Windows user, not shown here)`,
     valid: (days) => `Valid: ${days} days left`,
     last: "Valid: less than a day left",
     expired: "Expired",
@@ -232,6 +233,7 @@ const TEXT = {
   },
   es: {
     none: "(vacío)",
+    unread: (count) => `(${count} de otro tipo, como un usuario de Windows, que aquí no se muestra)`,
     valid: (days) => `Válido: quedan ${days} días`,
     last: "Válido: queda menos de un día",
     expired: "Caducado",
@@ -264,6 +266,12 @@ function readCertificate(parts) {
   return { subject, key, serial, issuer, dates, extensions: extensions && inside(extensions) };
 }
 
+function writeAlternatives(names, words) {
+  const known = names.filter((name) => name !== undefined);
+  const unread = names.length - known.length;
+  return [...known, ...(unread ? [words.unread(unread)] : [])].join("\n");
+}
+
 function describeDates(node, words) {
   const [from, to] = children(node).map(date);
   const now = Date.now();
@@ -292,7 +300,7 @@ async function describe(bytes, type, lang) {
   show("Subject", "Titular", writeName(subject));
   if (dates) show("Validity (UTC)", "Validez (UTC)", describeDates(dates, words));
   const { names, isAuthority, depth, uses, purposes } = extensions ? readExtensions(extensions) : {};
-  if (names?.length) show("Valid for these names", "Válido para estos nombres", names.join("\n"));
+  if (names?.length) show("Valid for these names", "Válido para estos nombres", writeAlternatives(names, words));
   if (issuer) {
     const note = issuerId === subjectId ? `\n${words.self}` : "";
     show("Issuer", "Emisor", writeName(issuer) + note);

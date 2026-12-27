@@ -81,6 +81,21 @@ test("reads a server certificate", async () => {
   assert.match(out["Validity (UTC)"], /^Valid: \d+ days left/);
 });
 
+test("says when it leaves out a name", async () => {
+  const bytes = Buffer.from(LEAF.split("\n").slice(1, -1).join(""), "base64");
+  const REGISTERED_ID = 0x88;
+  bytes[bytes.indexOf("a@example.com") - 2] = REGISTERED_ID; // Before the text go its kind and its length.
+  assert.equal(
+    (await run(bytes.toString("base64")))["Valid for these names"],
+    `example.com
+*.example.com
+192.0.2.1
+2001:db8::1
+https://example.com/x
+(1 of another kind, such as a Windows user, not shown here)`,
+  );
+});
+
 test("reads an authority and an expired certificate", async () => {
   const root = await run(ROOT);
   const old = await run(OLD);
