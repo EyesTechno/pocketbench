@@ -1,166 +1,83 @@
-// The result of a tool: its texts, what it says about them and the buttons to copy, download or send each one.
-import { button, el, iconButton, showIf } from "./dom.js";
-import { language, t } from "./language.js";
-import { messageOf, select, write } from "./run.js";
+// The panel with the result of a tool: its parts and what the page says about them.
+import { el } from "./dom.js";
+import { t } from "./language.js";
+import { ResultPart } from "./result-part.js";
 
-const SHORT = 200; // Up to these characters, a text is quicker to copy than to download.
-const MOST_MARKED = 20000; // Lines.
-const TIME_TO_SAVE = 60000; // Milliseconds.
-const HAS_NO_TEXT = /^(image\/|application\/(pdf|zip|gzip|zlib)$)/;
+export class Result {
+  #id;
+  #send;
+  #title = el("h2", { textContent: t("result") });
+  #status = el("p", { id: "status", role: "status" });
+  #tray = el("div", { className: "buttons" });
+  #out = el("div", { id: "result" });
+  #parts = []; // What is on screen.
 
-function download(file, content) {
-  const link = el("a", { href: URL.createObjectURL(new Blob([content])), download: file });
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), TIME_TO_SAVE);
-}
+  // `send` gets a text that someone wants to take to another tool.
+  constructor(id, { send }) {
+    this.#id = id;
+    this.#send = send;
+    const strip = el("div", { className: "strip" }, this.#title, this.#status, this.#tray);
+    this.element = el("section", { className: "out", ariaLabel: t("result") }, strip, this.#out);
+  }
 
-// Splits a text where `mark` changes its answer: "ins", "del" or nothing for each line.
-function marked(text, mark) {
-  const lines = text.split(/(?<=\n)/);
-  if (lines.length > MOST_MARKED) return [text];
-  const parts = [];
-  lines.forEach((line, i) => {
-    const tag = mark(line, i) || "";
-    const previous = parts.at(-1);
-    if (previous?.tag === tag) previous.content += line;
-    else parts.push({ tag, content: line });
-  });
-  return parts.map(({ tag, content }) => (tag ? el(tag, { textContent: content }) : content));
-}
+  get hasMessage() {
+    return this.#status.textContent !== "";
+  }
 
-const isLong = (value) => value.length > SHORT || value.includes("\n");
-const PNG = "image/png";
+  get isOnScreen() {
+    return this.#out.isConnected;
+  }
 
-// The name of an image is no use to copy, but the image is. Nor is the list of what a PDF or a ZIP has inside.
-function canCopy(type) {
-  if (type === PNG) return !!window.ClipboardItem;
-  return !type || !HAS_NO_TEXT.test(type);
-}
-
-// `send` gets a text that someone wants to take to another tool.
-export function createResult(id, { send }) {
-  const title = el("h2", { textContent: t("result") });
-  const status = el("p", { id: "status" });
-  const tray = el("div", { className: "buttons" });
-  const out = el("div", { id: "result" });
-  status.setAttribute("role", "status");
-  // What is on screen, as { value, pre, type, make, canCopy }. `make` gives the file, if there is one.
-  let shown = [];
-
-  function say(text, isWrong = false) {
-    status.textContent = text;
-    status.classList.toggle("wrong", isWrong);
+  say(text, isWrong = false) {
+    this.#status.textContent = text;
+    this.#status.classList.toggle("wrong", isWrong);
   }
 
   // Leaves the panel without a result, with something else in its place or nothing.
-  function clear(...children) {
-    shown = [];
-    title.textContent = t("result");
-    tray.replaceChildren();
-    out.replaceChildren(...children);
-  }
-
-  async function copy({ value, pre, type, make }) {
-    try {
-      // Safari does not wait for the image before it asks to write.
-      if (type === PNG) await navigator.clipboard.write([new ClipboardItem({ [PNG]: make() })]);
-      else await write(value);
-      say(t("copied"));
-    } catch {
-      if (type === PNG) return say(t("failed"), true);
-      pre.textContent = value;
-      select(pre);
-      say(t("blocked"), true);
-    }
-  }
-
-  function buttonsFor(part, label, file) {
-    const { value, make } = part;
-    const labelled = (action) => `${t(action)}: ${label}`;
-    const save = async () => {
-      try {
-        download(file || `${id}.txt`, make ? await make() : part.value);
-      } catch (error) {
-        say(messageOf(error), true);
-      }
-    };
-    return [
-      ...showIf(file || make || isLong(value), iconButton("save", labelled("save"), save)),
-      ...showIf(
-        !make,
-        iconButton("send", labelled("send"), () => send(part.value)),
-      ),
-      ...showIf(
-        part.canCopy,
-        button(t("copy"), () => copy(part), { ariaLabel: labelled("copy") }),
-      ),
-    ];
-  }
-
-  function draw(
-    { label, value, show, blob, type = blob?.type, make = blob && (() => blob), preview, mark, file, dir = "" },
-    isAlone,
-  ) {
-    const text = label[language()];
-    const content = mark ? marked(value, mark) : [show ?? value];
-    const pre = el("pre", { tabIndex: 0, role: "group", ariaLabel: text, dir }, ...content);
-    const part = { value, pre, type, make, canCopy: canCopy(type) };
-    shown.push(part);
-    const buttons = buttonsFor(part, text, file);
-    // What someone does in a preview can change the result.
-    const change = (changed) => {
-      part.value = changed;
-      pre.textContent = changed;
-    };
-
-    if (isAlone) {
-      title.textContent = text;
-      tray.replaceChildren(...buttons);
-      return el("section", { className: "block" }, ...(preview ? [preview(change)] : []), pre);
-    }
-    const fitsInRow = !preview && !mark && !make && !isLong(value);
-    const header = el("header", {}, el("h3", { textContent: text }), el("div", { className: "buttons" }, ...buttons));
-    const className = fitsInRow ? "row" : "block";
-    return el("section", { className }, header, ...(preview ? [preview(change)] : []), pre);
+  clear(...children) {
+    this.#parts = [];
+    this.#title.textContent = t("result");
+    this.#tray.replaceChildren();
+    this.#out.replaceChildren(...children);
   }
 
   // `file` is the name for a download. A part can have its own.
-  function show(parts, file) {
-    say("");
-    shown = [];
-    if (parts.length !== 1) {
-      title.textContent = t("result");
-      tray.replaceChildren();
-    }
-    out.replaceChildren(...parts.map((part) => draw({ file, ...part }, parts.length === 1)));
+  show(parts, file) {
+    this.say("");
+    const say = (text, isWrong) => this.say(text, isWrong);
+    const context = { id: this.#id, say, send: this.#send };
+    this.#parts = parts.map((part) => new ResultPart({ file, ...part }, context));
+    if (parts.length === 1) this.#showAlone(this.#parts[0]);
+    else this.#showSeveral();
   }
 
   // Changes only the texts: the buttons keep the focus and nothing is announced. Returns whether that was enough.
-  function refresh(parts) {
-    if (typeof parts === "string" || parts.length !== shown.length) return false;
+  refresh(parts) {
+    if (typeof parts === "string" || parts.length !== this.#parts.length) return false;
     parts.forEach(({ value }, i) => {
-      if (shown[i].value === value) return;
-      shown[i].value = value;
-      shown[i].pre.textContent = value;
+      const part = this.#parts[i];
+      if (part.value !== value) part.value = value;
     });
     return true;
   }
 
-  function copyFirst() {
-    const first = shown.find((part) => part.canCopy);
-    if (first) copy(first);
+  copyFirst() {
+    this.#parts.find((part) => part.canCopy)?.copy();
   }
 
-  const strip = el("div", { className: "strip" }, title, status, tray);
-  return {
-    element: el("section", { className: "out", ariaLabel: t("result") }, strip, out),
-    say,
-    hasMessage: () => status.textContent !== "",
-    clear,
-    show,
-    refresh,
-    copyFirst,
-    selectFirst: () => select(shown[0].pre),
-    isOnScreen: () => out.isConnected,
-  };
+  selectFirst() {
+    this.#parts[0].select();
+  }
+
+  #showAlone(part) {
+    this.#title.textContent = part.label;
+    this.#tray.replaceChildren(...part.drawButtons());
+    this.#out.replaceChildren(part.drawAlone());
+  }
+
+  #showSeveral() {
+    this.#title.textContent = t("result");
+    this.#tray.replaceChildren();
+    this.#out.replaceChildren(...this.#parts.map((part) => part.draw()));
+  }
 }
