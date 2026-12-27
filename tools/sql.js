@@ -1,14 +1,11 @@
 import { fail } from "./fail.js";
 import { WORDS } from "./sql-clauses.js";
 import { inOneRow, Lines } from "./sql-lines.js";
+import { read } from "./sql-read.js";
 import { isComment } from "./sql-spaces.js";
-import { split } from "./sql-split.js";
 import { nest } from "./sql-tree.js";
 
 const LIMIT = 300000;
-
-// Only some databases escape a quote with \'. In the others the text would not end where it seems.
-const read = (text) => split(text, false) || split(text, true);
 
 // What a database reads: everything but the comments, the spaces and the size of the words.
 const meaning = (tokens) =>

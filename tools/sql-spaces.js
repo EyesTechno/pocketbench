@@ -40,7 +40,7 @@ function spaceByRule(earlier, a, b) {
 }
 
 function staysTheSameTogether(a, b) {
-  const pieces = split(a.value + b.value, false);
+  const pieces = split(a.value + b.value);
   return pieces?.length === 2 && pieces[0].value === a.value && pieces[1].kind === b.kind;
 }
 

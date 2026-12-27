@@ -35,8 +35,26 @@ const COMMENT = /^--[^\n]*/;
 // At the start of a line, MySQL also takes # for a comment.
 const COMMENT_OF_LINE = /^(?:--|#(?![>\w-]))[^\n]*/;
 const IN_BRACKETS = /^\[[^\][\n]+\]/;
-const TEXT = /^(?:[nbxr]|u&)?'(?:[^']|'')*'/i;
-const TEXT_WITH_SLASHES = /^(?:[nbxr]|u&)?'(?:[^'\\]|\\[^]|'')*'/i;
+
+// A text can have letters before, as in N'ñ' or x'ff'.
+export const STANDARD_QUOTES = [
+  ["text", /^(?:[nbxr]|rb|br|u&)?'(?:[^']|'')*'/i],
+  ["name", /^(?:u&)?"(?:[^"]|"")*"/i],
+];
+
+// \' does not end a text, and "a" can be another one.
+const WITH_SLASHES = /^(?:[nbxr]|rb|br|u&)?'(?:[^'\\]|\\[^]|'')*'/i;
+export const MYSQL_QUOTES = [
+  ["text", WITH_SLASHES],
+  ["name", /^"(?:[^"\\]|\\[^]|"")*"/],
+];
+
+// It also has r"\d", and """ for a text of several lines.
+export const BIGQUERY_QUOTES = [
+  ["text", /^(?:r|b|rb|br)?("""|''')(?:[^\\]|\\[^])*?\1/i],
+  ["text", WITH_SLASHES],
+  ["name", /^(?:r|b|rb|br)?"(?:[^"\\]|\\[^]|"")*"/i],
+];
 
 // 1..10 are two numbers and an operator. 256K and 12c are not numbers but words.
 const NUMBER = /^(?:0x[\da-f]+|(?:\d[\d_]*(?:\.(?!\.)[\d_]*)?|\.\d[\d_]*)(?:e[-+]?\d+)?)(?![\p{L}\p{N}_$])/iu;
@@ -82,7 +100,7 @@ const KINDS = [
   ["text", TEXT_OF_ORACLE],
   ["text", /^e'(?:[^'\\]|\\[^]|'')*'/i],
   ["text", /^(\$(?:[a-z_]\w*)?\$)[^]*?\1/i],
-  ["name", /^(?:"(?:[^"]|"")*"|`(?:[^`]|``)*`)/],
+  ["name", /^`(?:[^`]|``)*`/],
   ["name", oneOf(PLACES, "u")],
   ["number", NUMBER],
   ["word", /^#{0,2}[\p{L}\p{N}_][\p{L}\p{N}_$#]*/u],
@@ -91,14 +109,14 @@ const KINDS = [
 ];
 
 // Returns [kind, value]. `before` is the piece before it.
-function readPiece(rest, { before, space, line, slashes }) {
+function readPiece(rest, { before, space, line, quotes }) {
   // In SQL Server [a b] is a name. In others it is a place in a list, as in a[1].
   const canBeName = space || !before || /^[.,(]$/.test(before.value);
   const kinds = [
     ["comment", line ? COMMENT_OF_LINE : COMMENT],
     ...(canBeName ? [["name", IN_BRACKETS]] : []),
     ["block", { exec: readBlock }],
-    ["text", slashes ? TEXT_WITH_SLASHES : TEXT],
+    ...quotes,
     ...KINDS,
   ];
   for (const [kind, pattern] of kinds) {
@@ -115,8 +133,8 @@ function hasNoEnd(kind, value, rest) {
 }
 
 // Each piece has { kind, value, low, space, line }: its text, the word in small letters, and whether a space or a new
-// line came before. `slashes` says if \' is a quote inside a text, as in MySQL. Returns null if something has no end.
-export function split(sql, slashes) {
+// line came before. `quotes` says how the database writes texts. Returns null if something has no end.
+export function split(sql, quotes = STANDARD_QUOTES) {
   const pieces = [];
   const spaces = /\s*/y;
   let at = 0;
@@ -132,7 +150,7 @@ export function split(sql, slashes) {
     // What follows a dot is a name, also when it is a word of SQL.
     const isAfterDot = before?.value === "." || before?.value === "..";
     const isVariable = before?.value === "<@" && !space;
-    const [kind, value] = readPiece(rest, { before, space, line, slashes });
+    const [kind, value] = readPiece(rest, { before, space, line, quotes });
     if (hasNoEnd(kind, value, rest)) return null;
     pieces.push({
       kind,
