@@ -2,16 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DatabaseSync } from "node:sqlite";
 import { sql } from "../tools/index.js";
-import { read as readPieces } from "../tools/sql-read.js";
+import { meaning } from "../tools/sql-read.js";
 import { repeatableRandom } from "./helpers.js";
 
 const run = (text, indent = "2", letters = "upper") => sql.run({ text, indent, letters });
-
-// What a database reads: the pieces without comments, and words without their size.
-const read = (text) =>
-  readPieces(text)
-    .filter((t) => t.kind !== "comment" && t.kind !== "block")
-    .map((t) => t.low || t.value);
 
 const WAYS = ["2", "4", "tab", "none"].flatMap((indent) =>
   ["upper", "lower", "keep"].map((letters) => [indent, letters]),
@@ -55,7 +49,7 @@ const QUERIES = [
 test("never changes what a database reads", () => {
   for (const text of QUERIES) {
     for (const [indent, letters] of WAYS) {
-      assert.deepEqual(read(run(text, indent, letters)), read(text), `${indent} ${letters}: ${text}`);
+      assert.deepEqual(meaning(run(text, indent, letters)), meaning(text), `${indent} ${letters}: ${text}`);
     }
   }
 });
@@ -195,7 +189,7 @@ test("random pieces stay as they were", () => {
         continue;
       }
       made++;
-      assert.deepEqual(read(out), read(text), JSON.stringify([text, out]));
+      assert.deepEqual(meaning(out), meaning(text), JSON.stringify([text, out]));
     }
   }
   assert.ok(made > 5000, `${made}`);
@@ -270,6 +264,14 @@ HAVING count(o.id) > 3
 ORDER BY spent DESC
 LIMIT 10;`,
   );
+});
+
+test("puts a list of several lines in one", () => {
+  const list = "SELECT ['a', 'b'][SAFE_OFFSET(0)] FROM UNNEST([1, 2])";
+  assert.equal(run(list, "none"), list);
+  assert.equal(run(list.replaceAll(", ", ",\n  "), "none"), list);
+  const typed = run("select array<int64>[\n1]", "none");
+  assert.equal(run(typed, "none"), typed);
 });
 
 test("keeps the names in brackets", () => {

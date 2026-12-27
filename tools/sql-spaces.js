@@ -29,7 +29,9 @@ function spaceByRule(earlier, a, b) {
   }
   // In SQL Server [a[]]b] is the name a[]b.
   const isRestOfName = a.value === "]" && (b.kind === "word" || b.kind === "number");
-  if (b.value === "[" || isRestOfName) return b.space;
+  // ARRAY<INT64>[1, 2] is a list with its type.
+  const isTypedList = /^>+$/.test(a.value) && b.value.startsWith("[");
+  if (b.value === "[" || isRestOfName || isTypedList) return b.space;
   if (a.value === ",") return true;
 
   // The minus of -1 goes with its number, but not with another minus: two of them start a comment.
