@@ -43,74 +43,110 @@ function createSearchField(title) {
   return input;
 }
 
-// `pick` gets the id of a tool. `only` says which ones to offer. `actions` are [name, function].
-export function openFinder({ title, pick, only = () => true, actions = [], current, send = false }) {
-  const dialog = $("finder");
-  const input = createSearchField(title);
-  const count = el("p", { className: "count", ariaLive: "polite" });
-  const list = el("div", { id: "found", role: "listbox", ariaLabel: title });
-  const close = () => dialog.close();
-  const options = createOptions(input, "tool", (run) => {
-    close();
-    run();
-  });
+class Finder {
+  #dialog = $("finder");
+  #title;
+  #pick;
+  #only;
+  #actions;
+  #current;
+  #isToSend;
+  #input;
+  #count = el("p", { className: "count", ariaLive: "polite" });
+  #list;
+  #options;
 
-  function toolOption(id) {
-    const option = options.create(name(id), catalog[id].about[language()], () => pick(id));
+  constructor({ title, pick, only = () => true, actions = [], current, send = false }) {
+    this.#title = title;
+    this.#pick = pick;
+    this.#only = only;
+    this.#actions = actions;
+    this.#current = current;
+    this.#isToSend = send;
+    this.#input = createSearchField(title);
+    this.#list = el("div", { id: "found", role: "listbox", ariaLabel: title });
+    this.#options = createOptions(this.#input, "tool", (run) => {
+      this.#dialog.close();
+      run();
+    });
+    this.#input.oninput = () => this.#draw();
+    this.#input.onkeydown = (event) => this.#onKey(event);
+  }
+
+  open() {
+    const dialog = this.#dialog;
+    const close = () => dialog.close();
+    dialog.onclose = () => dialog.replaceChildren();
+    dialog.onclick = (event) => {
+      if (event.target === dialog) close();
+    };
+    dialog.ariaLabel = this.#title;
+    dialog.className = "";
+    const ask = el("div", { className: "ask" }, this.#input, iconButton("close", t("close"), close));
+    dialog.replaceChildren(ask, this.#count, this.#list);
+    if (!dialog.open) dialog.showModal();
+    this.#draw();
+    this.#input.focus();
+  }
+
+  #onKey(event) {
+    if (event.isComposing) return;
+    const steps = STEPS[event.key];
+    if (steps && !this.#options.isEmpty()) this.#options.move(steps);
+    // A search field uses the first Escape to clear its text.
+    else if (event.key === "Escape") this.#dialog.close();
+    else if (event.key === "Enter") this.#options.pressMarked();
+    else return;
+    event.preventDefault();
+  }
+
+  #draw() {
+    const query = this.#input.value.trim();
+    this.#options.clear();
+    if (query) this.#drawFound(query);
+    else this.#drawAll();
+    this.#options.mark(0);
+    this.#list.scrollTop = 0;
+  }
+
+  #drawFound(query) {
+    const exact = search(catalog, query, language()).filter(this.#only);
+    const found = exact.length ? exact : searchClosest(catalog, query, language()).filter(this.#only);
+    const isAsked = ([label]) => withoutAccents(label).includes(withoutAccents(query));
+    const tools = found.map((id) => this.#toolOption(id));
+    this.#list.replaceChildren(...tools, ...this.#actionGroup(this.#actions.filter(isAsked)));
+    this.#count.textContent = countText(found.length, exact.length > 0);
+  }
+
+  #drawAll() {
+    const first = this.#isToSend
+      ? this.#toolGroup(t("related"), relatedTo(this.#current))
+      : [...this.#toolGroup(t("recent"), recent()), ...this.#toolGroup(t("favourites"), favourites())];
+    const categories = byCategory().flatMap(({ title, ids }) => this.#toolGroup(title, ids));
+    this.#list.replaceChildren(...first, ...categories, ...this.#actionGroup(this.#actions));
+    this.#count.textContent = "";
+  }
+
+  #toolGroup(label, ids) {
+    const offered = ids.filter((id) => id !== this.#current && this.#only(id));
+    return group(
+      label,
+      offered.map((id) => this.#toolOption(id)),
+    );
+  }
+
+  #toolOption(id) {
+    const option = this.#options.create(name(id), catalog[id].about[language()], () => this.#pick(id));
     option.dataset.tool = id;
     return option;
   }
-  const toolGroup = (label, ids) => group(label, ids.filter((id) => id !== current && only(id)).map(toolOption));
-  const actionGroup = (some) =>
-    group(
-      t("actions"),
-      some.map(([label, run]) => options.create(label, "", run)),
-    );
 
-  function drawFound(query) {
-    const exact = search(catalog, query, language()).filter(only);
-    const found = exact.length ? exact : searchClosest(catalog, query, language()).filter(only);
-    const isAsked = ([label]) => withoutAccents(label).includes(withoutAccents(query));
-    list.replaceChildren(...found.map(toolOption), ...actionGroup(actions.filter(isAsked)));
-    count.textContent = countText(found.length, exact.length > 0);
+  #actionGroup(actions) {
+    const options = actions.map(([label, run]) => this.#options.create(label, "", run));
+    return group(t("actions"), options);
   }
-  function drawAll() {
-    const first = send
-      ? toolGroup(t("related"), relatedTo(current))
-      : [...toolGroup(t("recent"), recent()), ...toolGroup(t("favourites"), favourites())];
-    const categories = byCategory().flatMap(({ title: label, ids }) => toolGroup(label, ids));
-    list.replaceChildren(...first, ...categories, ...actionGroup(actions));
-    count.textContent = "";
-  }
-  function draw() {
-    const query = input.value.trim();
-    options.clear();
-    if (query) drawFound(query);
-    else drawAll();
-    options.mark(0);
-    list.scrollTop = 0;
-  }
-
-  input.oninput = draw;
-  input.onkeydown = (event) => {
-    if (event.isComposing) return;
-    const steps = STEPS[event.key];
-    if (steps && !options.isEmpty()) options.move(steps);
-    // A search field uses the first Escape to clear its text.
-    else if (event.key === "Escape") close();
-    else if (event.key === "Enter") options.pressMarked();
-    else return;
-    event.preventDefault();
-  };
-  dialog.onclose = () => dialog.replaceChildren();
-  dialog.onclick = (event) => {
-    if (event.target === dialog) close();
-  };
-  dialog.ariaLabel = title;
-  dialog.className = "";
-  const ask = el("div", { className: "ask" }, input, iconButton("close", t("close"), close));
-  dialog.replaceChildren(ask, count, list);
-  if (!dialog.open) dialog.showModal();
-  draw();
-  input.focus();
 }
+
+// `pick` gets the id of a tool. `only` says which ones to offer. `actions` are [name, function]. `send` is true to
+// choose where a result goes, and then the first tools are those related to the `current` one.
+export const openFinder = (request) => new Finder(request).open();

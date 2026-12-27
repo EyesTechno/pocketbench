@@ -9,10 +9,8 @@ const MOST = 80;
 const START = { form: 36, compare: 50 };
 const KEYS = { ArrowLeft: -2, ArrowUp: -2, ArrowRight: 2, ArrowDown: 2, Home: -100, End: 100 };
 
-export function splitter(work, shape) {
-  const start = START[shape] || 50;
-  const key = `split-${shape}`;
-  const bar = el("div", {
+const createBar = () =>
+  el("div", {
     className: "bar",
     role: "separator",
     tabIndex: 0,
@@ -21,6 +19,11 @@ export function splitter(work, shape) {
     ariaValueMax: String(MOST),
     title: t("resize"),
   });
+
+export function splitter(work, shape) {
+  const start = START[shape] || 50;
+  const key = `split-${shape}`;
+  const bar = createBar();
   // The style sheet says when the panels are one above the other.
   const isStacked = () => shape === "compare" || getComputedStyle(work).getPropertyValue("--stacked") === "1";
 

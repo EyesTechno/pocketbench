@@ -22,8 +22,10 @@ const CRON_WORDS = "@(yearly|annually|monthly|weekly|daily|hourly)";
 const CRON = new RegExp(raw`^(${CRON_WORDS}|(${CRON_NUMBERS}\s+){2}(${CRON_NAMES}\s+){2}${CRON_NAMES})$`, "i");
 
 // ".card > a { color: red" or "@media (min-width: 600px) {". The braces of code have no name and colon after them.
-const CSS =
-  /^(\/\*[^]*?\*\/\s*)*(@(media|font-face|keyframes|layer|supports|import|charset)\b|(?!<)[^{};=]+\{\s*[\w-]+\s*:[^{}]+[;}])/;
+const CSS_COMMENTS = raw`(/\*[^]*?\*/\s*)*`;
+const CSS_AT_RULE = raw`@(media|font-face|keyframes|layer|supports|import|charset)\b`;
+const CSS_RULE = raw`(?!<)[^{};=]+\{\s*[\w-]+\s*:[^{}]+[;}]`;
+const CSS = new RegExp(raw`^${CSS_COMMENTS}(${CSS_AT_RULE}|${CSS_RULE})`);
 
 // Elements that XML does not use, or the start of a page.
 const HTML = /^(<!doctype html|<(html|head|body|div|p|h[1-6]|ul|ol|table|article|section|main|span|a\s+href)[\s>])/i;
