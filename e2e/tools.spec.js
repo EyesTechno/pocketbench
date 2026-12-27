@@ -43,15 +43,17 @@ test("opens a text file, chosen or dropped", async ({ page }) => {
 });
 
 test("keeps the invisible mark at the start of a file where each byte counts", async ({ page }) => {
-  const open = (text) => page.locator("input[type=file]").setInputFiles(textFile(text));
-  await page.goto("/#unicode");
-  await open("\ufeffa");
+  // Only the end of the address changes, so the field of the tool before stays until the new one is drawn.
+  async function openIn(id, text) {
+    await page.goto(`/#${id}`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(tools[id].name.en);
+    await page.locator("input[type=file]").setInputFiles(textFile(text));
+  }
+  await openIn("unicode", "\ufeffa");
   await expect(page.locator("pre").first()).toContainText("U+FEFF");
-  await page.goto("/#hash");
-  await open("\ufeffa");
+  await openIn("hash", "\ufeffa");
   await expect(page.locator("pre").first()).toHaveText(digest("sha256", "\ufeffa"));
-  await page.goto("/#json");
-  await open("\ufeff[1]");
+  await openIn("json", "\ufeff[1]");
   await expect(page.locator("pre")).toHaveText("[\n  1\n]");
 });
 
