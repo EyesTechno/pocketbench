@@ -1,9 +1,9 @@
 // The small parts of TOML: spaces, comments, keys and texts.
 import { TextReader } from "./text-reader.js";
 
-const ESCAPES = { b: "\b", t: "\t", n: "\n", f: "\f", r: "\r", '"': '"', "\\": "\\" };
-// "\u00e9" or "\U0001f600"
-const UNICODE_ESCAPE = /\\(?:u([\da-fA-F]{4})|U([\da-fA-F]{8}))/y;
+const ESCAPES = { b: "\b", t: "\t", n: "\n", f: "\f", r: "\r", e: "\x1b", '"': '"', "\\": "\\" };
+// "\xe9", "\u00e9" or "\U0001f600"
+const UNICODE_ESCAPE = /\\(?:x([\da-fA-F]{2})|u([\da-fA-F]{4})|U([\da-fA-F]{8}))/y;
 const LAST_CHARACTER = 0x10ffff;
 const CONTROL = /[\0-\x08\x0b-\x1f\x7f]/;
 
