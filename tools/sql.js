@@ -1,15 +1,10 @@
 import { fail } from "./fail.js";
 import { WORDS } from "./sql-clauses.js";
 import { inOneRow, Lines } from "./sql-lines.js";
-import { read } from "./sql-read.js";
-import { isComment } from "./sql-spaces.js";
+import { meaning, read } from "./sql-read.js";
 import { nest } from "./sql-tree.js";
 
 const LIMIT = 300000;
-
-// What a database reads: everything but the comments, the spaces and the size of the words.
-const meaning = (tokens) =>
-  JSON.stringify(tokens?.filter((token) => !isComment(token)).map(({ kind, value, low }) => [kind, low || value]));
 
 // A comment up to the end of the line, for a text of one line. What it says cannot start or end another comment.
 function writeAsBlock(comment) {
@@ -89,7 +84,7 @@ export default {
     const write = writer(letters, isOneLine);
     const tab = indent === "tab" ? "\t" : " ".repeat(Number(indent) || 0);
     const result = isOneLine ? inOneRow(items, write, { allowBreaks: true }) : new Lines(write, tab).format(items);
-    if (meaning(read(result)) !== meaning(tokens)) {
+    if (meaning(result) !== meaning(text)) {
       throw fail(
         "This text cannot be put in order without changing it.",
         "Este texto no se puede ordenar sin cambiarlo.",

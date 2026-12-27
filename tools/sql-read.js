@@ -1,4 +1,5 @@
 // Reads SQL without knowing which database it is for.
+import { isComment } from "./sql-spaces.js";
 import { BIGQUERY_QUOTES, MYSQL_QUOTES, split, STANDARD_QUOTES } from "./sql-split.js";
 
 const isQuoted = ({ kind, value }) => (kind === "text" || kind === "name") && /['"`]$/.test(value);
@@ -22,4 +23,19 @@ export function read(sql) {
     first ??= pieces;
   }
   return first;
+}
+
+// A list on one line, such as [1, 2], can be taken for a name of SQL Server, and on several lines it cannot.
+function openBrackets(piece) {
+  const isInBrackets = piece.kind === "name" && piece.value.startsWith("[");
+  const inside = isInBrackets ? read(piece.value.slice(1)) : null;
+  return inside ? [{ value: "[" }, ...inside] : [piece];
+}
+
+// What a database reads: everything but the comments, the spaces and the size of the words.
+export function meaning(sql) {
+  const pieces = read(sql)
+    ?.flatMap(openBrackets)
+    .filter((piece) => !isComment(piece));
+  return JSON.stringify(pieces?.map(({ value, low }) => low || value));
 }
