@@ -26,7 +26,7 @@ test("reads dates", () => {
   );
   assert.match(run("Set-Cookie: a=1; Max-Age=0")["Cookie a"], /deleted now/);
   assert.match(run("Set-Cookie: a=1")["Cookie a"], /Until the browser closes/);
-  assert.match(advice("a=1; Expires=soon"), /not valid/);
+  assert.match(advice("a=1; Expires=soon"), /ignore this Expires/);
   assert.match(advice("a=1; Max-Age=1h"), /whole number/);
 });
 
@@ -58,4 +58,34 @@ test("reads several headers and rejects nothing at all", () => {
   ]);
   assert.throws(() => run(" \n "), /Type a cookie/);
   assert.throws(() => run("Cookie: ;;"), /no cookie/);
+});
+
+test("reads a date as browsers do", () => {
+  for (const [date, moment] of [
+    ["Wed, 21-Oct-99 07:28:00 GMT", null],
+    ["Wed, 21-Oct-69 07:28:00 GMT", "2069-10-21T07:28:00.000Z"],
+    ["21 Oct 2069 7:28:5", "2069-10-21T07:28:05.000Z"],
+    ["Oct 21 07:28:00 2069", "2069-10-21T07:28:00.000Z"],
+    ["Mon, 21 Oct 2069 07:28:00 +0200", "2069-10-21T07:28:00.000Z"],
+  ]) {
+    const expected = moment ? `Expires: Until ${moment}` : "Expires: It is deleted now.";
+    assert.ok(run(`Set-Cookie: a=1; Expires=${date}`)["Cookie a"].includes(expected), date);
+  }
+});
+
+test("knows the dates that browsers ignore", () => {
+  for (const date of [
+    "2069-01-01",
+    "2069-01-01T00:00:00Z",
+    "0",
+    "-1",
+    "31 Feb 2069 00:00:00 GMT",
+    "1 Jan 2069",
+    "1 Jan 2069 24:00:00",
+    "1 Jan 1600 00:00:00",
+  ]) {
+    const cookie = `a=1; Expires=${date}`;
+    assert.match(run(`Set-Cookie: ${cookie}`)["Cookie a"], /Until the browser closes/, date);
+    assert.match(advice(cookie), /ignore this Expires/, date);
+  }
 });

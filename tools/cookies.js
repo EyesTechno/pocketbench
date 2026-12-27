@@ -1,4 +1,5 @@
 import { utf8 } from "./bytes.js";
+import { readCookieDate } from "./cookie-date.js";
 import { fail } from "./fail.js";
 import { duration } from "./time-words.js";
 
@@ -46,7 +47,7 @@ const TEXT = {
       partitioned: "Partitioned needs Secure: browsers reject it.",
       large: "It is larger than 4096 bytes: browsers reject it.",
       sameSite: "SameSite only accepts Strict, Lax or None.",
-      date: "The date in Expires is not valid and is ignored.",
+      date: "Browsers ignore this Expires. Write it as Wed, 21 Oct 2026 07:28:00 GMT.",
       maxAge: "Max-Age must be a whole number of seconds: it is ignored.",
       both: "Max-Age wins over Expires.",
       unknown: (name) => `“${name}” is not an attribute that browsers know.`,
@@ -83,7 +84,7 @@ const TEXT = {
       partitioned: "Partitioned necesita Secure: los navegadores la rechazan.",
       large: "Ocupa más de 4096 bytes: los navegadores la rechazan.",
       sameSite: "SameSite solo admite Strict, Lax o None.",
-      date: "La fecha de Expires no es válida y se ignora.",
+      date: "Los navegadores ignoran este Expires. Escríbelo como Wed, 21 Oct 2026 07:28:00 GMT.",
       maxAge: "Max-Age debe ser un número entero de segundos: se ignora.",
       both: "Max-Age tiene prioridad sobre Expires.",
       unknown: (name) => `«${name}» no es un atributo que conozcan los navegadores.`,
@@ -131,7 +132,7 @@ function describeEnd(attributes, words, lang) {
   const hasAge = "max-age" in attributes;
   const hasDate = "expires" in attributes;
   const age = /^-?\d+$/.test(attributes["max-age"] ?? "") ? Number(attributes["max-age"]) : null;
-  const date = hasDate ? Date.parse(attributes.expires) : NaN;
+  const date = hasDate ? readCookieDate(attributes.expires) : NaN;
   if (hasAge && age === null) warnings.push(words.warnings.maxAge);
   if (hasDate && Number.isNaN(date)) warnings.push(words.warnings.date);
   if (age !== null && hasDate) warnings.push(words.warnings.both);
