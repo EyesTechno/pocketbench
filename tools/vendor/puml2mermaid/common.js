@@ -1,12 +1,15 @@
 // The statements that mean the same in every kind of diagram.
 
 import { STYLING } from './reader.js';
-import { asOneText, toPlainText } from './text.js';
+import { asOneText, toPlainText, unquoteWhole } from './text.js';
 
 // A class or a participant can be called Title or Header too, as in: Header "1" --> Page
 const NO_ARROW = String.raw`(?!(?:"[^"]*"\s*)?(?=\S*(?:--|->|\.\.))\S*\s)`;
 
-export const HIDE = new RegExp(String.raw`^(?:hide|show|remove|restore)\s+${NO_ARROW}`, 'i');
+/** After a word that is a command, and not the name of something, as in: hide --> show, or hide : text */
+export const COMMAND_END = String.raw`(?:\s+${NO_ARROW}(?!:)|$)`;
+
+export const HIDE = new RegExp(String.raw`^(?:hide|show|remove|restore)${COMMAND_END}`, 'i');
 
 const loseAs = (reason) => (_, line, reader) => reader.lose(line, reason);
 
@@ -33,7 +36,7 @@ export function commonRules(settings) {
   return [
     {
       pattern: new RegExp(String.raw`^title(?:\s*:\s*|\s+${NO_ARROW})(?<text>\S.*)$`, 'i'),
-      read: ({ text }) => { settings.title = toPlainText(text); },
+      read: ({ text }) => { settings.title = toPlainText(unquoteWhole(text)); },
     },
     {
       pattern: /^title$/i,
@@ -45,7 +48,10 @@ export function commonRules(settings) {
     { pattern: /^<style>/i, read: skipBlock(/^<\/style>/i, STYLING) },
     { pattern: /^sprite\b.*\{$/i, read: skipBlock(/^\}$/, STYLING) },
     { pattern: /^skin\s+\w+$/i, read: loseAs(STYLING) },
-    { pattern: /^(skinparam|scale|sprite|!theme|!pragma|!option|allow_?mixing)\b/i, read: loseAs(STYLING) },
+    {
+      pattern: new RegExp(`^(?:skinparam|scale|sprite|!theme|!pragma|!option|allow_?mixing)${COMMAND_END}`, 'i'),
+      read: loseAs(STYLING),
+    },
     { pattern: /^(hide|show)\s+(empty|circle|footbox|stereotype|unlinked|members?|methods?|fields?|attributes?)\b/i,
       read: loseAs(STYLING) },
     { pattern: /^mainframe\b/i, read: loseAs('Mermaid has no frame around the diagram') },

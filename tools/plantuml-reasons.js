@@ -15,14 +15,20 @@ const IN_ENGLISH = {
 };
 
 const IN_SPANISH = {
+  "Mermaid 11.4 draws only the last of the lines that join a thing with itself":
+    "Mermaid 11.4 solo dibuja la última de las líneas que unen algo consigo mismo",
+  "Mermaid 11.4 has no arrows with half a head": "Mermaid 11.4 no tiene flechas con media punta",
+  "Mermaid can only join a note to a class": "Mermaid solo puede unir una nota a una clase",
+  "Mermaid cannot count from 0, so it counts from 1": "Mermaid no puede contar desde 0, así que cuenta desde 1",
   "Mermaid cannot format the numbers": "Mermaid no puede dar formato a los números",
   "Mermaid cannot join packages in a class diagram": "Mermaid no puede unir paquetes en un diagrama de clases",
   "Mermaid does not have this end of a line": "Mermaid no tiene esta punta de línea",
-  "Mermaid does not take all the letters of this name": "Mermaid no admite todas las letras de este nombre",
   "Mermaid has no association classes, so it is joined to both ends":
     "Mermaid no tiene clases de asociación, así que va unida a los dos extremos",
   "Mermaid has no boxes inside others, so only the inner ones are drawn":
     "Mermaid no tiene cajas dentro de otras, así que solo se dibujan las de dentro",
+  "Mermaid has no circle at the end of a message": "Mermaid no tiene un círculo en la punta de un mensaje",
+  "Mermaid has no cross at the start of a message": "Mermaid no tiene una cruz al principio de un mensaje",
   "Mermaid has no description for a state with others inside":
     "Mermaid no tiene descripción para un estado con otros dentro",
   "Mermaid has no frame around the diagram": "Mermaid no tiene marco alrededor del diagrama",
@@ -31,10 +37,18 @@ const IN_SPANISH = {
   "Mermaid has no headings between members": "Mermaid no tiene títulos entre los miembros",
   "Mermaid has no history, so it is a normal state": "Mermaid no tiene historial, así que es un estado normal",
   "Mermaid has no legend": "Mermaid no tiene leyenda",
+  "Mermaid has no pages, so all of them are in the same drawing":
+    "Mermaid no tiene páginas, así que todas van en el mismo dibujo",
+  "Mermaid has no stereotypes for packages": "Mermaid no tiene estereotipos para los paquetes",
   "Mermaid has no text next to the end of a fork": "Mermaid no tiene texto junto al final de una bifurcación",
   "Mermaid has no text on the line of a note": "Mermaid no tiene texto en la línea de una nota",
+  "Mermaid has no triangle for the direction in which the text is read":
+    "Mermaid no tiene un triángulo para el sentido en que se lee el texto",
+  "Mermaid joins the whole class, and not one of its members": "Mermaid une la clase entera, y no uno de sus miembros",
   "Mermaid needs a state for each note": "Mermaid necesita un estado para cada nota",
   "Mermaid only separates regions inside a state": "Mermaid solo separa regiones dentro de un estado",
+  "a [*] with only hidden lines is not drawn": "un [*] que solo tiene líneas ocultas no se dibuja",
+  "it goes to a note that is not drawn": "va a una nota que no se dibuja",
   "it has no participant at its ends, so it is not drawn":
     "no tiene ningún participante en sus extremos, así que no se dibuja",
   "it is drawn at the top, not where it is created": "se dibuja arriba, no donde se crea",
@@ -51,6 +65,7 @@ const IN_SPANISH = {
   "the end of a participant is not drawn": "el final de un participante no se dibuja",
   "the file is not read, so what it defines is missing":
     "no se leen otros archivos, así que falta lo que define. Pega su texto en lugar de esta línea",
+  "the formula is not drawn, and its code is written": "la fórmula no se dibuja y se escribe su código",
   "the library of PlantUML is not here, so what it defines is missing":
     "la biblioteca de PlantUML no está aquí, así que falta lo que define",
   "the mind maps of Mermaid have no title": "los mapas mentales de Mermaid no tienen título",
@@ -78,6 +93,10 @@ const IN_SPANISH = {
 const WITH_WORDS_IN_SPANISH = [
   [/^there is no "(.+)" open here$/, 'aquí no hay ningún "$1" abierto'],
   [/^<<(.+)>> is not drawn$/, "<<$1>> no se dibuja"],
+  [
+    /^Mermaid 11 has no labels for packages, so this one is drawn as (.+)$/,
+    "Mermaid 11 no tiene etiquetas para los paquetes, así que este se dibuja como $1",
+  ],
   [/^it has more than (.+) blocks inside each other$/, "tiene más de $1 bloques unos dentro de otros"],
   [/^the package (.+) has no new classes, so it is not drawn$/, "el paquete $1 no tiene clases nuevas y no se dibuja"],
   [/^Mermaid has no "else" in "(.+)", so the block became "alt"$/, 'Mermaid no tiene "else" en "$1": ahora es "alt"'],

@@ -11,7 +11,7 @@ import { Names } from './names.js';
 import { noteRules } from './notes.js';
 import { splitColours } from './patterns.js';
 import { NOT_UNDERSTOOD } from './reader.js';
-import { asOneText, stackTexts, toMermaidText, unquote } from './text.js';
+import { asOneText, stackTexts, toMermaidText, toUnderscoredText, unquote } from './text.js';
 
 // What only this syntax has: the circle where the diagram starts or ends.
 export const OLD_ACTIVITY_LINE = /^\(\*(?:top)?\)|>\s*(?:\[[^\]>]*\]\s*)?\(\*(?:top)?\)/;
@@ -118,7 +118,7 @@ class OldActivityDiagram {
     this.lastLink = null;
     if (isHidden) return;
     const style = lineStyle(body, '', line, this.reader);
-    this.lastLink = { from, to, line: linkLine({ isDotted, hasEnd: true }), label: toMermaidText(label), style };
+    this.lastLink = { from, to, line: linkLine({ isDotted, hasEnd: true }), label: toUnderscoredText(label), style };
     this.links.push(this.lastLink);
   }
 
@@ -232,7 +232,7 @@ export function readOldActivity(reader) {
       name: NO_NAME, addNote: (note) => diagram.addNote(note), addToLine: (text) => diagram.addToLine(text),
     }),
     { pattern: HIDE, read: (_, line) => reader.lose(line, 'nothing is hidden') },
-    { pattern: /^else$/i,read: (_, line) => diagram.otherwise(line) },
+    { pattern: /^else$/i, read: (_, line) => diagram.otherwise(line) },
     { pattern: /^end ?if$/i, read: (_, line) => diagram.closeQuestion(line) },
     { pattern: /^partition\s+(?<written>.*)$/i, read: ({ written }, line) => diagram.openLane(written, line) },
     { pattern: /^(?:\}|end ?partition)$/i, read: (_, line) => diagram.closeLane(line) },

@@ -35,4 +35,10 @@ const LETTER = String.raw`[\p{L}\p{N}_]`;
 /** After the letters and dots of a name. In `a..b` and `a.b.c` the last dot can be a line, but not one before it. */
 export const NO_MORE_DOTS = String.raw`(?!\.\.|\.[\p{L}\p{N}_$@\\/?:]+\.)`;
 /** The end of a name, as in `web-shop`. In `a-b-c` the last hyphen can be a line, but not one before it. */
-export const HYPHENS = `(?:-${LETTER}+)*(?!-${LETTER}+-${LETTER})`;
+export const HYPHENS = hyphensWithout('');
+
+/** The same, where `part` is a pattern of what cannot be after a hyphen of a name. */
+export function hyphensWithout(part) {
+  const hyphen = part && `(?!${part})`;
+  return `(?:-${hyphen}${LETTER}+)*(?!-${hyphen}${LETTER}+-${LETTER})`;
+}

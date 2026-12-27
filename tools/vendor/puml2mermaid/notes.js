@@ -1,4 +1,5 @@
-// The notes of class, component, deployment and use case diagrams, which are all written the same way.
+// The notes of class, component and activity diagrams, which are all written the same way. State diagrams share only
+// the note about a line.
 
 import { COLOURS, STEREOTYPE } from './patterns.js';
 import { STYLING } from './reader.js';
@@ -8,8 +9,9 @@ const NOTE_END = /^end ?note$/i;
 
 /**
  * @param name the pattern of a name in this kind of diagram
- * @param addNote receives the name of the note, if it has one, its text and the name of what it is about.
- *   That name is null when the note is about the last thing before it, and undefined when it is about nothing.
+ * @param addNote receives the name of the note, if it has one, its text, and the name of what it is about with the
+ *   line that says it. That name is null when the note is about the last thing before it, and undefined when it is
+ *   about nothing.
  * @param addToLine see lineNoteRule
  */
 export function noteRules({ name, addNote, addToLine = () => false }) {
@@ -20,10 +22,12 @@ export function noteRules({ name, addNote, addToLine = () => false }) {
   const subject = ({ floating, who }) => (floating ? undefined : who ?? null);
   return [
     lineNoteRule(addToLine),
-    rule(String.raw`${place}\s*:(?!:)\s*(?<text>.*)$`, (groups) => {
-      addNote({ text: toMermaidText(groups.text), about: subject(groups) });
+    rule(String.raw`${place}\s*:(?!:)\s*(?<text>.*)$`, (groups, line) => {
+      addNote({ text: toMermaidText(groups.text), about: subject(groups), line });
     }),
-    rule(`${place}$`, (groups, line, reader) => addNote({ text: takeText(reader), about: subject(groups) })),
+    rule(`${place}$`, (groups, line, reader) => {
+      addNote({ text: takeText(reader), about: subject(groups), line });
+    }),
     rule(String.raw`^note\s+"(?<text>.*)"\s+${alias}$`, (groups) => {
       addNote({ name: groups.alias, text: toMermaidText(groups.text) });
     }),
