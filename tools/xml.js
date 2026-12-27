@@ -8,13 +8,22 @@ const CONTROL = /[\0-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]|\p{Cs}/u;
 const VALUE = `"[^"<]*"|'[^'<]*'`;
 const QUOTED = `"[^"]*"|'[^']*'`;
 
+// Inside a DOCTYPE, a comment or an instruction can have an apostrophe alone.
+const NOTE = "<!--(?:(?!-->)[^])*-->|<\\?(?:(?!\\?>)[^])*\\?>";
+
+// <?xml version="1.0" encoding="utf-8" standalone="yes"?>
+const VERSION = /\s+version\s*=\s*(?:"1\.\d+"|'1\.\d+')/.source;
+const ENCODING = /\s+encoding\s*=\s*(?:"[A-Za-z][\w.-]*"|'[A-Za-z][\w.-]*')/.source;
+const STANDALONE = /\s+standalone\s*=\s*(?:"(?:yes|no)"|'(?:yes|no)')/.source;
+const DECLARATION = new RegExp(`^<\\?xml${VERSION}(?:${ENCODING})?(?:${STANDALONE})?\\s*\\?>$`);
+
 const TOKEN = new RegExp(
   [
     "<!--([^]*?)-->",
     "<!\\[CDATA\\[[^]*?\\]\\]>",
     "<\\?[^]*?\\?>",
     // A DOCTYPE can have definitions in brackets.
-    `<!DOCTYPE(?:[^\\[>"']|${QUOTED})*(?:\\[(?:[^\\]"']|${QUOTED})*\\]\\s*)?>`,
+    `<!DOCTYPE(?:[^\\[>"']|${QUOTED})*(?:\\[(?:${NOTE}|(?!<!--|<\\?)[^\\]"']|${QUOTED})*\\]\\s*)?>`,
     `</(${NAME})\\s*>`,
     `<(${NAME})((?:\\s+${NAME}\\s*=\\s*(?:${VALUE}))*)\\s*(/?)>`,
     "[^<]+",
@@ -85,8 +94,24 @@ function parse(text) {
     if (!isEmpty) open.push(tag);
   }
 
+  // The declaration, which looks like an instruction, and the DOCTYPE have their own place.
+  function checkPlace(source, at) {
+    if (/^<\?xml\s/.test(source)) {
+      if (at > 0) {
+        throw wrong(at, "<?xml ... ?> can only be at the very start.", "<?xml ... ?> solo puede ir al principio.");
+      }
+      if (!DECLARATION.test(source)) {
+        throw wrong(at, `this declaration is not valid: ${source}`, `esta declaración no es válida: ${source}`);
+      }
+    }
+    if (source.startsWith("<!DOCTYPE") && (open.length > 1 || root.children.some((child) => child.name))) {
+      throw wrong(at, "the DOCTYPE goes before the main element.", "el DOCTYPE va antes del elemento principal.");
+    }
+  }
+
   // Text, a comment or an instruction.
   function addOther(source, comment, at) {
+    checkPlace(source, at);
     // A DOCTYPE can define more names for characters, here or in another file.
     if (source.startsWith("<!DOCTYPE")) names = null;
     if (comment !== undefined && /--|-$/.test(comment)) {

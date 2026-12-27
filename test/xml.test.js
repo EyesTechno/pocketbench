@@ -92,3 +92,31 @@ test("copes with long and broken documents", () => {
   assert.equal(run(`<a>${items}</a>`).split("\n").length, 50002);
   assert.throws(() => run(`<a${' b="1"'.repeat(20000)}`), /not valid/);
 });
+
+test("reads a DOCTYPE that has comments with an apostrophe", () => {
+  for (const inside of ["<!-- don't ]> --><!ELEMENT a ANY>", "<?php it's ?>"]) {
+    const text = `<!DOCTYPE a [${inside}]><a/>`;
+    assert.equal(run(text, "0"), text);
+  }
+  assert.throws(() => run(`<!DOCTYPE a [${"<!-- b --><?c?>".repeat(2000)}`), /not valid/);
+});
+
+test("wants the declaration and the DOCTYPE in their place", () => {
+  for (const [text, error] of [
+    ["<!-- a -->\n<?xml version='1.0'?><a/>", /Line 2: <\?xml ... \?> can only be at the very start/],
+    ["<a><?xml version='1.0'?></a>", /can only be at the very start/],
+    ["<?xml encoding='utf-8'?><a/>", /this declaration is not valid/],
+    ["<?xml version='1.0' standalone='true'?><a/>", /this declaration is not valid/],
+    ["<a/>\n<!DOCTYPE a>", /Line 2: the DOCTYPE goes before/],
+    ["<a><!DOCTYPE a></a>", /the DOCTYPE goes before/],
+  ]) {
+    assert.throws(() => run(text), error, text);
+  }
+  for (const text of [
+    `<?xml version="1.0" encoding='UTF-8' standalone="yes" ?><a/>`,
+    "<?xml-stylesheet href='a.xsl'?><a/>",
+    "<?xml version='1.0'?><!DOCTYPE a><a/>",
+  ]) {
+    assert.equal(run(text, "0"), text);
+  }
+});
