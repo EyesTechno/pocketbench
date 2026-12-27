@@ -5,14 +5,22 @@ import { flat } from "./sql-tree.js";
 const WIDE = 60;
 const WIDE_QUERY = 40;
 
-// Everything in one row, or null if it is longer than `most` or if a comment or a text needs a new line.
+const isEnd = (item) => item?.kind === "end";
+
+function gapBetween(earlier, previous, token) {
+  if (previous && (isEnd(previous) || isEnd(token))) return "\n";
+  return needsSpace(earlier, previous, token) ? " " : "";
+}
+
+// Everything in one row, or null if it is longer than `most` or if a comment or a text needs a new line. An end such
+// as GO always has its own.
 export function inOneRow(items, write, { most = Infinity, allowBreaks = false } = {}) {
   let text = "";
   let previous;
   let earlier;
   for (const token of flat(items)) {
     if (!allowBreaks && (token.kind === "comment" || token.value.includes("\n"))) return null;
-    text += (needsSpace(earlier, previous, token) ? " " : "") + write(token);
+    text += gapBetween(earlier, previous, token) + write(token);
     if (text.length > most) return null;
     earlier = previous;
     previous = token;
@@ -70,6 +78,13 @@ export class Lines {
     while (isComment(items[at]) && !items[at].line) this.#put(items[at++]);
     this.#newLine(level);
     return at;
+  }
+
+  // An end such as GO goes on a line of its own, next to the command that it ends.
+  #end(item) {
+    this.#newLine(0);
+    if (this.#lines.at(-1) === "") this.#lines.pop();
+    this.#put(item);
   }
 
   #item(item, level) {
@@ -136,8 +151,9 @@ export class Lines {
         continue;
       }
 
-      if (item.value === ";") {
-        this.#put(item);
+      if (item.value === ";" || isEnd(item)) {
+        if (isEnd(item)) this.#end(item);
+        else this.#put(item);
         at = this.#nextLine(items, at + 1, level) - 1;
         if (at + 1 < items.length) this.#lines.push("");
         inQuery = false;
@@ -169,8 +185,9 @@ export class Lines {
 
 // Whether the clause that starts at a place has more than one thing in its list.
 function hasSeveral(items, at) {
-  for (; at < items.length && items[at].value !== ";" && !clauseAt(items, at, true); at++) {
+  for (; at < items.length && !clauseAt(items, at, true); at++) {
     if (items[at].value === ",") return true;
+    if (items[at].value === ";" || isEnd(items[at])) return false;
   }
   return false;
 }
