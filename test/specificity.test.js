@@ -89,3 +89,9 @@ test("stays fast with long input", () => {
   assert.throws(() => run('["'.repeat(20000)));
   assert.ok(performance.now() - start < 3000);
 });
+
+test("gives no weight to a view transition with any name", () => {
+  assert.equal(of("::view-transition-group(*)"), "000");
+  assert.equal(of("html::view-transition-old( * )"), "001");
+  assert.equal(of("::view-transition-new(card)"), "001");
+});
