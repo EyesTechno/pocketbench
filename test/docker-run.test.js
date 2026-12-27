@@ -156,6 +156,15 @@ test("puts several commands in one file, and connects them", async () => {
   });
 });
 
+test("connects a container that uses the processes or the memory of another", async () => {
+  const { services } = await read(`docker run --name db postgres
+    docker run --pid container:db --ipc container:db app
+    docker run --pid container:other --ipc host web`);
+  // With service:, Compose starts db first.
+  assert.deepEqual(services.app, { image: "app", pid: "service:db", ipc: "service:db" });
+  assert.deepEqual(services.web, { image: "web", pid: "container:other", ipc: "host" });
+});
+
 test("tells what is a variable from what only has a $", async () => {
   const { environment } = await service(`-e A=$HOME -e B='$HOME' -e C="\${X:-1}" -e D="a\\$b" -e E=$'a$b\\n'`);
   assert.deepEqual(environment, { A: "${HOME}", B: "$$HOME", C: "${X:-1}", D: "a$$b", E: "a$$b\n" });
