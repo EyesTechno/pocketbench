@@ -225,6 +225,13 @@ function addFormField(request, text, readParts) {
 // What each option does. The ones that are not here nor in IGNORED have no equivalent.
 const APPLY = {
   url(request, value) {
+    // Browsers also copy it for the old console of Windows, which has ^ before each quote and each line break.
+    if (value.startsWith("^")) {
+      throw fail(
+        'This is for the Windows cmd. In the browser, choose "Copy as cURL (bash)".',
+        "Esto es para el cmd de Windows. En el navegador, elige «Copiar como cURL (bash)».",
+      );
+    }
     if (request.url) throw fail("There is more than one address.", "Hay más de una dirección.");
     request.url = value;
   },
