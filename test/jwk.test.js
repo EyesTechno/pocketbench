@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createPublicKey, generateKeyPairSync } from "node:crypto";
-import { jwk } from "../tools/index.js";
+import { X509Certificate, createPublicKey, generateKeyPairSync } from "node:crypto";
+import { certificate, jwk } from "../tools/index.js";
 
 const run = async (text) => (await jwk.run({ text })).map((r) => r.value);
 
@@ -45,6 +45,35 @@ test("converts every kind both ways, as Node.js does", async () => {
   }
 });
 
+test("reads the older formats of OpenSSL as the new ones", async () => {
+  const older = [
+    ["rsa", { modulusLength: 2048 }, "pkcs1"],
+    ["ec", { namedCurve: "P-256" }, "sec1"],
+    ["ec", { namedCurve: "P-384" }, "sec1"],
+    ["ec", { namedCurve: "P-521" }, "sec1"],
+  ];
+  for (const [kind, options, type] of older) {
+    const { publicKey, privateKey } = generateKeyPairSync(kind, options);
+    const pem = privateKey.export({ type, format: "pem" });
+    assert.match(pem, /^-----BEGIN (RSA|EC) PRIVATE KEY-----/);
+    assert.deepEqual(await run(pem), await run(privateKey.export({ type: "pkcs8", format: "pem" })));
+    if (kind === "ec") {
+      // "openssl ecparam -genkey" also writes the name of the curve before.
+      const curve = "-----BEGIN EC PARAMETERS-----\nBggqhkjOPQMBBw==\n-----END EC PARAMETERS-----\n";
+      assert.deepEqual(await run(curve + pem), await run(pem));
+    } else {
+      const open = publicKey.export({ type, format: "pem" });
+      assert.deepEqual(await run(open), await run(publicKey.export({ type: "spki", format: "pem" })));
+    }
+  }
+});
+
+test("takes the public key out of a certificate", async () => {
+  const pem = certificate.fields[0].example;
+  const spki = new X509Certificate(pem).publicKey.export({ type: "spki", format: "pem" });
+  assert.deepEqual(await run(pem), await run(spki));
+});
+
 test("explains what it cannot convert", async () => {
   const curve = generateKeyPairSync("ec", { namedCurve: "secp256k1" }).publicKey;
   for (const [text, message] of [
@@ -54,8 +83,16 @@ test("explains what it cannot convert", async () => {
     ['{"kty":"oct","k":"AA"}', /shared secret/],
     ["{}", /cannot read/],
     ['{"kty":"RSA","n":"AA"}', /cannot read/],
-    ["-----BEGIN RSA PRIVATE KEY-----\nAA==\n-----END RSA PRIVATE KEY-----", /openssl pkey/],
+    ["-----BEGIN DSA PRIVATE KEY-----\nAA==\n-----END DSA PRIVATE KEY-----", /DSA PRIVATE KEY/],
+    ["-----BEGIN OPENSSH PRIVATE KEY-----\nAA==\n-----END OPENSSH PRIVATE KEY-----", /ssh-keygen/],
     ["-----BEGIN ENCRYPTED PRIVATE KEY-----\nAA==\n-----END ENCRYPTED PRIVATE KEY-----", /password/],
+    [
+      "-----BEGIN RSA PRIVATE KEY-----\nProc-Type: 4,ENCRYPTED\nDEK-Info: AES-256-CBC,00\n\nAA==\n" +
+        "-----END RSA PRIVATE KEY-----",
+      /password/,
+    ],
+    ["-----BEGIN EC PRIVATE KEY-----\nMAA=\n-----END EC PRIVATE KEY-----", /damaged/],
+    ["-----BEGIN PUBLIC KEY-----\n%\n-----END PUBLIC KEY-----", /damaged/],
     ["-----BEGIN PUBLIC KEY-----\nAAAA\n-----END PUBLIC KEY-----", /cannot read/],
     [curve.export({ type: "spki", format: "pem" }), /cannot read/],
   ]) {

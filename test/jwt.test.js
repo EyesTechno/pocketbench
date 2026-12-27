@@ -114,6 +114,7 @@ test("checks every algorithm", async () => {
           ],
         }),
       ];
+      if (kind[0] === "rsa") keys.push(publicKey.export({ type: "pkcs1", format: "pem" }));
     }
     for (const key of keys) {
       assert.match((await read(`${body}.${signature}`, key)).Signature, /^Correct/, alg);
@@ -124,6 +125,26 @@ test("checks every algorithm", async () => {
       );
     }
   }
+});
+
+test("checks the signature with the certificate of who signed", async () => {
+  // Made with OpenSSL for this test. Its private key was thrown away.
+  const text =
+    "eyJhbGciOiJFUzI1NiJ9.eyJzdWIiOiJhbmEifQ.OrUfsv4SnBsHwY3CkFVbrSl6hukLEbzuk9QgcRDi9OBBHj27-nXBxfrBBWDnq3Rr9vRyk0RMK8UROCqjQWD-og";
+  const certificate = `-----BEGIN CERTIFICATE-----
+MIIBgzCCASmgAwIBAgIUWtLyp89yTP3cw2PL5LFNNf8fZ2IwCgYIKoZIzj0EAwIw
+FjEUMBIGA1UEAwwLZXhhbXBsZS5jb20wIBcNMjYxMjI3MTM0NzE4WhgPMjA3NjA0
+MDgxMzQ3MThaMBYxFDASBgNVBAMMC2V4YW1wbGUuY29tMFkwEwYHKoZIzj0CAQYI
+KoZIzj0DAQcDQgAEgv79AOYyHmcg3dKNlKrRQwYT51gKP7cNZYAI8bwWGcdJs7AO
+yrlbfWjirt7auo0ynDg5y/h2SWTrSKSaNlYAmKNTMFEwHQYDVR0OBBYEFAr26txa
+KP2UDNO2Ssf3AZ4smxEfMB8GA1UdIwQYMBaAFAr26txaKP2UDNO2Ssf3AZ4smxEf
+MA8GA1UdEwEB/wQFMAMBAf8wCgYIKoZIzj0EAwIDSAAwRQIhAPv4NdKONHv4g76D
+eIMWShkMzGq68L1ys+/snDQGrUDOAiBmSPumghqFOkGY7VN7Erexx5tn1Ydxc2pA
+6wiag+FXAg==
+-----END CERTIFICATE-----`;
+  assert.match((await read(text, certificate)).Signature, /^Correct/);
+  const other = text.replace(/\..*\./, `.${part({ sub: "eva" })}.`);
+  assert.match((await read(other, certificate)).Signature, /^Not correct/);
 });
 
 test("explains a key that does not fit and still shows the token", async () => {
