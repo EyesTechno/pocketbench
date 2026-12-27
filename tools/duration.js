@@ -11,12 +11,16 @@ const DAYS = ["Y", "M", "W", "D"].map(numberWith).join("");
 const TIME = ["H", "M", "S"].map(numberWith).join("");
 const ISO = new RegExp(`^([+-])?P(?!$)${DAYS}(?:T(?=\\d)${TIME})?$`, "i");
 
+// How people write each unit, and how many of the unit it is if it is not one.
 const WORDS = [
   ["D", /^(d|days?|d[ií]as?)$/i],
   ["h", /^(h|hrs?|hours?|horas?)$/i],
   ["m", /^(m|mins?|minutes?|minutos?)$/i],
   ["s", /^(s|secs?|seconds?|seg|segundos?)$/i],
+  ["s", /^(ms|msecs?|milliseconds?|milisegundos?)$/i, 1 / 1000],
   ["W", /^(w|weeks?|sem|semanas?)$/i],
+  ["M", /^(months?|mes|meses)$/i],
+  ["Y", /^(y|yrs?|years?|años?)$/i],
 ];
 
 const round = (number) => Number(number.toFixed(6));
@@ -34,14 +38,7 @@ function readIso(numbers) {
     .filter(([, number]) => number);
   // ISO 8601 only allows a fraction in the last, smallest value.
   if (!found.length || found.slice(0, -1).some(([, number]) => number.includes("."))) throw wrong();
-  const parts = Object.fromEntries(found.map(([unit, number]) => [unit, Number(number)]));
-  if (parts.Y % 1 || parts.M % 1) {
-    throw fail(
-      "Years and months cannot have a fraction here: their length varies.",
-      "Los años y los meses no pueden llevar decimales aquí: su longitud varía.",
-    );
-  }
-  return parts;
+  return Object.fromEntries(found.map(([unit, number]) => [unit, Number(number)]));
 }
 
 // Reads "1h 30m" or "2 days, 3 hours".
@@ -49,11 +46,19 @@ function readWords(text) {
   if (!/^(\d+(\.\d+)?\s*\p{L}+[\s,]*)+$/u.test(text)) throw wrong();
   const parts = {};
   for (const [, number, word] of text.matchAll(/(\d+(?:\.\d+)?)\s*(\p{L}+)/gu)) {
-    const [unit] = WORDS.find(([, pattern]) => pattern.test(word)) || [];
+    const [unit, , size = 1] = WORDS.find(([, pattern]) => pattern.test(word)) || [];
     if (!unit) throw wrong();
-    parts[unit] = (parts[unit] || 0) + Number(number);
+    parts[unit] = (parts[unit] || 0) + Number(number) * size;
   }
   return parts;
+}
+
+function refuseFractions({ Y = 0, M = 0 }) {
+  if (Number.isInteger(Y) && Number.isInteger(M)) return;
+  throw fail(
+    "Years and months cannot have a fraction here: their length varies.",
+    "Los años y los meses no pueden llevar decimales aquí: su longitud varía.",
+  );
 }
 
 // Returns whether the duration is negative and its parts, by the keys of UNITS.
@@ -124,6 +129,7 @@ export default {
   run({ text }, lang = "en") {
     // 1,5 h as in Spanish. With three decimals the comma could be for thousands.
     const { isNegative, parts } = read(text.trim().replace(/(\d),(\d{1,2})(?!\d)/g, "$1.$2"));
+    refuseFractions(parts);
     const months = (parts.Y || 0) * 12 + (parts.M || 0);
     const seconds = round(
       Object.entries(SECONDS).reduce((sum, [unit, length]) => sum + (parts[unit] || 0) * length, 0),
