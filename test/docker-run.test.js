@@ -78,6 +78,7 @@ test("groups what Compose has in groups", async () => {
     },
     "--gpus all": { gpus: "all" },
     "--gpus 2": { gpus: [{ count: 2 }] },
+    "--gpus all,capabilities=utility": { gpus: [{ count: "all", capabilities: ["utility"] }] },
     "--gpus '\"device=0,2\",capabilities=utility'": { gpus: [{ device_ids: ["0", "2"], capabilities: ["utility"] }] },
     "--entrypoint ''": { entrypoint: [] },
     "--entrypoint sh": { entrypoint: ["sh"] },
