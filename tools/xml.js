@@ -39,13 +39,13 @@ function isKnown({ decimal, hex, name }, names) {
   return code <= 0x10ffff && !CONTROL.test(String.fromCodePoint(code));
 }
 
-// Returns the document as a tree. Each node keeps its source text.
-function parse(text) {
+// Returns the document as a tree. Each node keeps its source text. `before` is how many lines go before it.
+function parse(text, before) {
   const root = { name: null, children: [] };
   const open = [root];
   let names = KNOWN;
 
-  const lineOf = (at) => text.slice(0, at).split("\n").length;
+  const lineOf = (at) => before + text.slice(0, at).split("\n").length;
   const wrong = (at, en, es) => fail(`Line ${lineOf(at)}: ${en}`, `Línea ${lineOf(at)}: ${es}`);
 
   function checkCharacters() {
@@ -211,8 +211,9 @@ export default {
 
   run({ text, indent }) {
     const source = text.replace(/^\uFEFF/, "").trim();
+    const before = /^\s*/.exec(text)[0].split("\n").length - 1;
     const size = Number(indent);
-    const lines = parse(source).children.flatMap((child) => write(child, source, size));
+    const lines = parse(source, before).children.flatMap((child) => write(child, source, size));
     return lines.join(size ? "\n" : "");
   },
 };
