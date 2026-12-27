@@ -165,6 +165,10 @@ const NOTES = {
     en: "Browsers ignore some of these headers. They work in Node.js and similar.",
     es: "El navegador ignora algunas de estas cabeceras. Funcionan en Node.js y similares.",
   },
+  bytesOfHeader: {
+    en: "In a header, fetch takes one letter for each byte, so other letters look different here.",
+    es: "En una cabecera, fetch usa una letra por byte, así que las demás letras se ven distintas aquí.",
+  },
 };
 
 const noFile = () =>
@@ -401,6 +405,13 @@ function chooseMethod(request) {
 
 const FORBIDDEN = /^(cookie|referer|host|origin|content-length|accept-encoding|connection)$/i;
 
+// curl sends the bytes of UTF-8. fetch makes one byte of each letter, and refuses the ones that do not fit.
+function writeHeadersInBytes(request) {
+  if (!request.headers.some(([, value]) => /[^\0-\x7f]/.test(value))) return;
+  request.headers = request.headers.map(([name, value]) => [name, String.fromCharCode(...utf8(value))]);
+  request.notes.push(NOTES.bytesOfHeader);
+}
+
 // Turns what curl was asked for into what fetch needs.
 function completeRequest(request) {
   if (!request.url) throw fail("The address is missing.", "Falta la dirección.");
@@ -415,6 +426,7 @@ function completeRequest(request) {
   dropFormType(request);
   chooseType(request);
   chooseMethod(request);
+  writeHeadersInBytes(request);
   if (request.headers.some(([name]) => FORBIDDEN.test(name))) request.notes.push(NOTES.ignored);
 }
 
