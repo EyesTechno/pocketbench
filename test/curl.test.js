@@ -96,6 +96,8 @@ test("reads the type and the file name of a form field", async () => {
     "text/csv;charset=utf-8",
     "f.csv",
   ]);
+  assert.deepEqual(await form("m=v;filename=F.JPG"), ["v", "image/jpeg", "F.JPG"]);
+  assert.deepEqual(await form("m=v;filename=txt"), ["v", "", "txt"]);
   assert.equal(await form('m="a;b\\"c"'), 'a;b"c');
   assert.equal(await form("m=v;x=y"), "v");
   assert.equal(await form("m="), "");
