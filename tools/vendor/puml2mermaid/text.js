@@ -34,6 +34,7 @@ const SPECIAL = new RegExp([
   String.raw`[.)](?<=^\d+.)(?=\s|$)`, // 1. and 1)
   String.raw`&(?=\w)`, // &amp;
   String.raw`\$(?=\$)|(?<=\$)\$`, // $$formula$$
+  String.raw`(?<=www)\.`, // www.example.org, which is a link in Markdown
 ].join('|'), 'gu');
 const NAMED_ENTITIES = { '"': '#quot;', '<': '#lt;', '>': '#gt;' };
 
@@ -42,12 +43,15 @@ const READABLE = {
 };
 // Mermaid 11 undoes the codes of a label with several lines before it looks for Markdown. A space without width
 // (65279) next to the mark avoids it, and in the place of ` there is another accent that looks the same (715).
-const MARKDOWN = /#(?:42|95|126|64|96);|#58;(?=\/\/)|#36;(?=#36;)|&(?=\s)/g;
+const MARKDOWN = /#(?:42|95|126|64|96);|(?<=www)#46;|#58;(?=\/\/)|#36;(?=#36;)|&(?=\s)/g;
 const LIST_OR_HEADING = /^(?=#(?:35|43|45|gt);|\d+#(?:41|46);)/;
 const HARMLESS = {
   '#42;': '#42;#65279;', '#95;': '#95;#65279;', '#126;': '#126;#65279;', '#64;': '#65279;#64;', '#96;': '#715;',
-  '#58;': '#58;#65279;', '#36;': '#36;#65279;', '&': '#38;',
+  '#46;': '#65279;#46;', '#58;': '#58;#65279;', '#36;': '#36;#65279;', '&': '#38;',
 };
+const WITHOUT_WIDTH = '\uFEFF';
+// The & of a=1&b=2 and the $ of $$x$$: Mermaid 11 writes a part of their codes.
+const WRONG_IN_MIND_MAP = /#38;(?=\w)|#36;/;
 const PAIRS = ['*', '~']; // *word* and ~word~, but not 0..*
 
 export function escapeText(text) {
@@ -67,6 +71,17 @@ export function toMermaidText(text) {
 
 function avoidMarkdown(label) {
   return label.replace(MARKDOWN, (mark) => HARMLESS[mark]).replace(LIST_OR_HEADING, '#65279;');
+}
+
+/**
+ * The text of a box in a mind map, or null if it cannot be there. Mermaid 11 looks for Markdown there also if it has
+ * only one line, and takes a line of = for a heading. The space without width is not a code, because it would be
+ * next to another.
+ */
+export function toMindMapText(text) {
+  const safe = avoidMarkdown(toMermaidText(text)).replaceAll('#65279;', WITHOUT_WIDTH);
+  const label = safe.replaceAll('<br/>=', `<br/>${WITHOUT_WIDTH}=`) || NO_TEXT;
+  return WRONG_IN_MIND_MAP.test(label) ? null : label;
 }
 
 /** Joins texts for Mermaid, each one in its own lines. */

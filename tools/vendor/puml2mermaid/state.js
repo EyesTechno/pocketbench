@@ -83,6 +83,7 @@ class StateDiagram {
     state.hasContent = true;
     this.write(`${start} {`);
     this.open.push(state);
+    this.reader.checkDepth(this.open);
   }
 
   writeSpecial(state, stereotype, line) {

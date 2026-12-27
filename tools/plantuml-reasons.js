@@ -11,7 +11,7 @@ const IN_ENGLISH = {
   "this part of the preprocessor is not supported": "this kind of variable, function or macro is not supported",
   "this kind of diagram is not supported yet":
     "this is not a diagram that can be converted. The kinds are sequence, class, object, entity, state, component, " +
-    "deployment, use case, activity and C4",
+    "deployment, use case, activity, C4, mind map and work breakdown",
 };
 
 const IN_SPANISH = {
@@ -53,20 +53,22 @@ const IN_SPANISH = {
     "no se leen otros archivos, así que falta lo que define. Pega su texto en lugar de esta línea",
   "the library of PlantUML is not here, so what it defines is missing":
     "la biblioteca de PlantUML no está aquí, así que falta lo que define",
-  "the old syntax of activity diagrams, with (*), is not supported yet":
-    "la sintaxis antigua de los diagramas de actividad, con (*), no se admite todavía",
+  "the mind maps of Mermaid have no title": "los mapas mentales de Mermaid no tienen título",
+  "the picture is not kept": "la imagen no se conserva",
   "the web address is not kept": "la dirección web no se conserva",
   "there is no block to end": "no hay ningún bloque que terminar",
   "there is no line for this note": "no hay ninguna línea para esta nota",
   "there is no loop open here": "aquí no hay ningún bucle abierto",
   "there is no message to return from": "no hay ningún mensaje al que responder",
+  "there is no step before it": "no hay ningún paso antes",
   "there is nothing to close": "no hay nada que cerrar",
   "there is nothing to draw": "no hay nada que dibujar",
+  "there is nothing with that name": "no hay nada con ese nombre",
   "this block has no end": "este bloque no tiene final",
   "this diagram is already in Mermaid": "este diagrama ya está en Mermaid",
   "this kind of diagram is not supported yet":
     "esto no es un diagrama que se pueda convertir. Los tipos son secuencia, clases, objetos, entidades, estados, " +
-    "componentes, despliegue, casos de uso, actividad y C4",
+    "componentes, despliegue, casos de uso, actividad, C4, mapa mental y desglose del trabajo",
   "this part of the preprocessor is not supported": "este tipo de variable, función o macro no se admite",
   "this text is not recognised as PlantUML. If it is, write @startuml before it and @enduml after it":
     "este texto no se reconoce como PlantUML. Si lo es, escribe @startuml antes y @enduml después",
@@ -76,6 +78,7 @@ const IN_SPANISH = {
 const WITH_WORDS_IN_SPANISH = [
   [/^there is no "(.+)" open here$/, 'aquí no hay ningún "$1" abierto'],
   [/^<<(.+)>> is not drawn$/, "<<$1>> no se dibuja"],
+  [/^it has more than (.+) blocks inside each other$/, "tiene más de $1 bloques unos dentro de otros"],
   [/^the package (.+) has no new classes, so it is not drawn$/, "el paquete $1 no tiene clases nuevas y no se dibuja"],
   [/^Mermaid has no "else" in "(.+)", so the block became "alt"$/, 'Mermaid no tiene "else" en "$1": ahora es "alt"'],
   [/^Mermaid has no <<(.+)>>, so it is a normal state$/, "Mermaid no tiene <<$1>>, así que es un estado normal"],

@@ -92,6 +92,7 @@ class FlowDiagram {
   openContainer(thing) {
     thing.isContainer = true;
     this.scopes.push(thing);
+    this.reader.checkDepth(this.scopes);
   }
 
   openNameless(groups, line) {

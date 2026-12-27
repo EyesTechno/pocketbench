@@ -14,6 +14,8 @@ const KINDS = {
   component: { en: "component diagram", es: "diagrama de componentes" },
   state: { en: "state diagram", es: "diagrama de estados" },
   activity: { en: "activity diagram", es: "diagrama de actividad" },
+  mindmap: { en: "mind map", es: "mapa mental" },
+  wbs: { en: "work breakdown", es: "desglose del trabajo" },
 };
 
 // Most diagrams take much less than a second, but tens of thousands of lines, or many macros, can take several.

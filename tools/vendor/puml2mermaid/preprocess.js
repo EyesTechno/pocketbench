@@ -72,7 +72,7 @@ class Preprocessor {
   expandLine(line) {
     try {
       const texts = this.macros.expand(line.text).split('\n').map((text) => text.trim()).filter(Boolean);
-      return texts.map((text) => ({ text, number: line.number }));
+      return texts.map((text) => ({ ...line, text }));
     } catch (error) {
       if (!(error instanceof NotSupported)) throw error;
       this.losses.push({ line: line.number, text: line.text, reason: PREPROCESSOR });
@@ -171,7 +171,7 @@ class Preprocessor {
     this.included.add(file);
     const [{ lines }] = findDiagrams(text);
     const chosen = kind === 'sub' ? linesOfPart(lines, part) : lines;
-    return this.runFile(file, chosen.map((line) => ({ text: line.text, number })));
+    return this.runFile(file, chosen.map((line) => ({ ...line, number })));
   }
 
   /** If the file is there, and is not a copy of the C4 library. */

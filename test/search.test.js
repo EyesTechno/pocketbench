@@ -198,6 +198,8 @@ test("finds a tool by a sentence and by any word for what it does", () => {
     "diagrama de clases": "plantuml",
     "sequence diagram": "plantuml",
     "mermaid github": "plantuml",
+    mindmap: "plantuml",
+    "mapa mental": "plantuml",
   };
   for (const [text, id] of Object.entries(known)) {
     for (const lang of ["en", "es"]) {

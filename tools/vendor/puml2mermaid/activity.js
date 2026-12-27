@@ -1,4 +1,5 @@
-// Activity diagrams, in the syntax that starts with `start` or `:Do this;`. They become flowcharts.
+// Activity diagrams, in the syntax that starts with `start` or `:Do this;`. They become flowcharts. The old syntax,
+// with `(*)`, is in old-activity.js.
 //
 // PlantUML has no names for the steps: each one follows the one before it. So the diagram remembers the loose
 // ends, which are the steps that still wait for the next one, and each new step is joined to all of them.
@@ -6,7 +7,7 @@
 import { describeBody } from './arrow.js';
 import { boxStyle, lineStyle } from './colours.js';
 import { commonRules } from './common.js';
-import { linkLine, writeActivity } from './flowchart.js';
+import { linkLine, withoutEmpty, writeActivity } from './flowchart.js';
 import { Names } from './names.js';
 import { noteRules } from './notes.js';
 import { splitColours } from './patterns.js';
@@ -134,6 +135,7 @@ class ActivityDiagram {
 
   open(type, line, details = {}) {
     this.blocks.push({ type, line, ends: [], ...details });
+    this.reader.checkDepth(this.blocks);
   }
 
   /** The block that a line such as `else` belongs to. Without it, the line is reported. */
@@ -282,6 +284,7 @@ class ActivityDiagram {
     const group = { ...this.create('group', toMermaidText(title)), isContainer: true, line, style };
     this.place.push(group);
     this.groups.push(group);
+    this.reader.checkDepth(this.groups);
   }
 
   closeGroup(line) {
@@ -299,18 +302,7 @@ class ActivityDiagram {
   toMermaid(settings) {
     this.detach();
     for (const { line } of this.blocks) this.reader.lose(line, 'this block has no end');
-    return writeActivity(this.withoutEmpty(this.children), this.links, settings);
-  }
-
-  /** Mermaid would draw a group with nothing inside as one more step. */
-  withoutEmpty(things) {
-    const kept = [];
-    for (const thing of things) {
-      const children = this.withoutEmpty(thing.children);
-      if (thing.isContainer && children.length === 0) this.reader.lose(thing.line, 'it is empty, so it is not drawn');
-      else kept.push({ ...thing, children });
-    }
-    return kept;
+    return writeActivity(withoutEmpty(this.children, this.reader), this.links, settings);
   }
 }
 
