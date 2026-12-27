@@ -3,7 +3,7 @@
   "manifest_version": "0.3",
   "name": "pocketbench",
   "display_name": "Pocketbench",
-  "version": "0.4.0",
+  "version": "1.0.0",
   "description": "Exact hashes, networks, time zones, cron, certificates and other small developer tools, offline",
   "long_description": "Five tools for what is easy to get wrong by heart, and two to find and run the rest: formats, encodings, tokens, dates, CSS and text. Everything runs on your computer: it does not connect to anything and reads no files.",
   "author": {
