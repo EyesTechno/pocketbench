@@ -23,8 +23,10 @@ const CURLY_QUOTES = { "“": "”", "‘": "’" };
 const LONG_DASH = /[–—]/;
 
 const LAST_CHARACTER = 0x10ffff;
-// One or more bytes (\x41 or \101), \u00e9, \U0001f600 or a backslash and any other character.
-const ANSI_ESCAPE = /((?:\\x[\da-fA-F]{1,2}|\\[0-7]{1,3})+)|\\u([\da-fA-F]{1,4})|\\U([\da-fA-F]{1,8})|\\([^])/g;
+const DELETE = "\x7f";
+// One or more bytes (\x41 or \101), \u00e9, \U0001f600, \cA for Control+A or a backslash and any other character.
+const ANSI_ESCAPE =
+  /((?:\\x[\da-fA-F]{1,2}|\\[0-7]{1,3})+)|\\u([\da-fA-F]{1,4})|\\U([\da-fA-F]{1,8})|\\c([?-_a-z])|\\([^])/g;
 
 function decodeBytes(escapes) {
   const codes = escapes.match(/x[\da-fA-F]+|[0-7]+/g);
@@ -32,14 +34,20 @@ function decodeBytes(escapes) {
   return new TextDecoder().decode(Uint8Array.from(bytes));
 }
 
-const decodeAnsi = (raw) =>
-  raw.replace(ANSI_ESCAPE, (all, bytes, unit, point, letter) => {
+const withControl = (key) => (key === "?" ? DELETE : String.fromCharCode(key.charCodeAt(0) & 0x1f));
+
+function decodeAnsi(raw) {
+  const text = raw.replace(ANSI_ESCAPE, (all, bytes, unit, point, key, letter) => {
     if (bytes) return decodeBytes(bytes);
     if (unit) return String.fromCharCode(parseInt(unit, 16));
+    if (key) return withControl(key);
     if (!point) return LETTER[letter] ?? all;
     const code = parseInt(point, 16);
     return code > LAST_CHARACTER ? "\ufffd" : String.fromCodePoint(code);
   });
+  // For a shell, a text ends at its first \0.
+  return text.split("\0", 1)[0];
+}
 
 // What a shell would change for something else: `date`, $(date), ${NAME:-value} or $NAME.
 const VARIABLE = /`[^`]*`|\$(?:\([^)]*\)|\{[^}]*\}|\w+|[@*#?!-])/y;

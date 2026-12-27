@@ -163,6 +163,8 @@ test("splits the command as a shell does", async () => {
     (await sent("curl a.b -d $'\\xc3\\xb1\\303\\261 \\U0001F389 \\ud83c\\udf89 \\101\\e\\a\\q\\\\'")).body,
     "ññ 🎉 🎉 A\x1b\x07\\q\\",
   );
+  assert.equal((await sent("curl a.b -d $'\\cA\\cz\\c[\\c?'")).body, "\x01\x1a\x1b\x7f");
+  assert.equal((await sent("curl a.b -d $'one\\0two'three")).body, "onethree");
   assert.equal((await sent("curl a.b -d 'a'\"b\"c\\ d")).body, "abc d");
   // Text cannot leave its string in the code.
   assert.equal((await sent(`curl a.b -d '");alert(1)//\`\${x}\n'`)).body, '");alert(1)//`${x}\n');
