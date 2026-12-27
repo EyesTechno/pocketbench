@@ -212,6 +212,14 @@ test("keeps every comment", () => {
   assert.equal(run("select 1 -- a */ b\n, 2", "none"), "SELECT 1 /* a * / b */, 2");
 });
 
+test("keeps the texts of Oracle with other quotes", () => {
+  const texts = ["q'[it's  a]'", "Q'{it's  a}'", "nq'(it's  a)'", "q'<it's  a>'", "q'!it's  a!'", "q'|a'b  'c|'"];
+  for (const text of texts) {
+    assert.equal(run(`select ${text} from dual`), `SELECT ${text}\nFROM dual`);
+    assert.equal(run(`select ${text}, 'b  c' from dual`, "none"), `SELECT ${text}, 'b  c' FROM dual`);
+  }
+});
+
 test("reads the comments that have others inside", () => {
   assert.equal(run("select 1 /* a /* from b */ from c */ from d"), "SELECT 1 /* a /* from b */ from c */\nFROM d");
   // In MySQL and others, the first end closes it.

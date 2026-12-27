@@ -75,7 +75,11 @@ function readBlock(text) {
   return [end ? text.slice(0, end) : block];
 }
 
+// The other way of Oracle to write a text, with a quote of any kind: q'[it's]', q'{it's}', q'!it's!'.
+const TEXT_OF_ORACLE = /^n?q'(?:\[[^]*?\]|\{[^]*?\}|\([^]*?\)|<[^]*?>|([^\s[{(<])[^]*?\1)'/i;
+
 const KINDS = [
+  ["text", TEXT_OF_ORACLE],
   ["text", /^e'(?:[^'\\]|\\[^]|'')*'/i],
   ["text", /^(\$(?:[a-z_]\w*)?\$)[^]*?\1/i],
   ["name", /^(?:"(?:[^"]|"")*"|`(?:[^`]|``)*`)/],
