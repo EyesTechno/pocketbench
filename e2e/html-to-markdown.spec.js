@@ -14,6 +14,10 @@ const CASES = {
     '<p>A <b>bold <i>and italic</i></b> <a href="https://example.com/?a=1&amp;b=2" title="T">link</a>,<br>x<sup>2</sup></p>',
     'A **bold *and italic*** [link](https://example.com/?a=1&b=2 "T"),  \nx<sup>2</sup>',
   ],
+  "links inside code": [
+    '<p><code>Vec&lt;<span><a href="/t">T</a></span>, <a href="/a">A</a>&gt;</code> and <code><a href="/b">b</a></code></p>',
+    "`Vec<`[`T`](/t)`,` [`A`](/a)`>` and [`b`](/b)",
+  ],
   "a link around blocks": ['<a href="/a"><h3>Title</h3><p>Text</p></a>', "### [Title](/a)\n\n[Text](/a)"],
   "tasks and a list without its item": [
     '<ul><li><input type="checkbox" checked> a</li><li><input type="checkbox"> b</li><ul><li>c</li></ul></ul>',

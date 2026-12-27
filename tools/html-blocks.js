@@ -138,13 +138,24 @@ function readBlocks(nodes, level = 0, outerMarks = []) {
     pieces = [];
   };
 
+  // Markdown takes no links inside code, so the code goes in pieces and each link has its own inside.
+  function readCodeText(node, marks) {
+    if (!node.querySelector("a[href]")) return add({ code: readCode(node) }, marks);
+    for (const child of node.childNodes) {
+      if (child.nodeType === Node.TEXT_NODE) add({ code: child.data }, marks);
+      if (!isElement(child) || DROPPED.has(child.localName)) continue;
+      if (child.localName === "br") add({ code: "\n" }, marks);
+      else readCodeText(child, child.localName === "a" ? [...marks, ...marksOf(child)] : marks);
+    }
+  }
+
   function readElement(node, marks, depth) {
     const tag = node.localName;
     if (DROPPED.has(tag) || isHidden(node)) return;
     if (depth > MOST_LEVELS) return add({ text: node.textContent }, marks);
     if (tag === "br") return add({ isBreak: true }, marks);
     if (tag === "img") return add(readImage(node), marks);
-    if (CODE.has(tag)) return add({ code: readCode(node) }, marks);
+    if (CODE.has(tag)) return readCodeText(node, marks);
 
     const special = tag === "table" ? readTable(node, (cell) => readBlocks([cell], depth, marks)) : null;
     if (special || BLOCKS[tag]) {
