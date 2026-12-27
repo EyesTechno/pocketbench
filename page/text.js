@@ -51,6 +51,7 @@ export default {
     waitingFile: "The result appears here when you choose a file.",
     copy: "Copy",
     copied: "Copied",
+    tooBig: "This is too large for the browser, or has too many levels, one inside another.",
     blocked: "The browser did not let the page copy it. The text is selected: copy it with the keyboard or the menu.",
     save: "Download",
     send: "Send to another tool",
@@ -136,6 +137,7 @@ export default {
     waitingFile: "El resultado aparece aquí al elegir un archivo.",
     copy: "Copiar",
     copied: "Copiado",
+    tooBig: "Esto es demasiado grande para el navegador, o tiene demasiados niveles, uno dentro de otro.",
     blocked:
       "El navegador no ha dejado que la página lo copie. El texto está seleccionado: cópialo con el teclado o el menú.",
     save: "Descargar",

@@ -16,6 +16,13 @@ test("finds a tool and uses it", async ({ page }) => {
   await expect(page.locator("pre")).toHaveCount(0);
 });
 
+test("explains that a text has too many levels", async ({ page }) => {
+  await page.goto("/#looseJson");
+  await page.getByLabel("Language").selectOption("es");
+  await page.locator("#field-text").fill("[".repeat(100000));
+  await expect(page.getByRole("status")).toContainText("demasiados niveles");
+});
+
 test("remembers the language", async ({ page }) => {
   await page.goto("/#json");
   await page.getByLabel("Language").selectOption("es");
