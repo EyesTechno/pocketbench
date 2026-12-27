@@ -49,8 +49,39 @@ function decodeAnsi(raw) {
   return text.split("\0", 1)[0];
 }
 
-// What a shell would change for something else: `date`, $(date), ${NAME:-value} or $NAME.
-const VARIABLE = /`[^`]*`|\$(?:\([^)]*\)|\{[^}]*\}|\w+|[@*#?!-])/y;
+// What a shell would change for something else: `date`, ${NAME:-value} or $NAME. For $(date) there is endOfCommand.
+const VARIABLE = /`[^`]*`|\$(?:\{[^}]*\}|\w+|[@*#?!-])/y;
+
+// Where the '...' that starts here ends.
+function endOfText(text, start) {
+  const end = text.indexOf("'", start + 1);
+  return end < 0 ? text.length : end;
+}
+
+// Where the $(...) that starts here ends. It can have quotes, parentheses and others inside: $(cat "$(ls)").
+function endOfCommand(text, start) {
+  const closings = [];
+  let at = start + 1;
+  do {
+    const character = text[at];
+    const isInQuotes = closings.at(-1) === '"';
+    if (character === "\\") at++;
+    else if (character === closings.at(-1)) closings.pop();
+    else if (character === '"') closings.push('"');
+    else if (character === "(" && (!isInQuotes || text[at - 1] === "$")) closings.push(")");
+    else if (character === "'" && !isInQuotes) at = endOfText(text, at);
+    at++;
+  } while (closings.length && at < text.length);
+  if (closings.length) throw fail("There is a $( that never closes.", "Hay un $( que no se cierra.");
+  return at;
+}
+
+function variableAt(text, at) {
+  if (text.startsWith("$(", at)) return text.slice(at, endOfCommand(text, at));
+  VARIABLE.lastIndex = at;
+  return VARIABLE.exec(text)?.[0];
+}
+
 const same = (text) => text;
 
 class Splitter {
@@ -102,9 +133,10 @@ class Splitter {
     } else if (/[|;&<>]/.test(character)) {
       throw this.#notAlone(character);
     } else {
-      const variable = onVariable && this.#match(VARIABLE);
+      const variable = onVariable && variableAt(this.#text, this.#at);
       if (variable) this.#addRaw(onVariable(variable));
-      else this.#add(this.#text[this.#at++]);
+      else this.#add(character);
+      this.#at += (variable || character).length;
     }
   }
 
@@ -139,8 +171,7 @@ class Splitter {
     this.#addRaw("");
     let at = 0;
     while (at < raw.length) {
-      VARIABLE.lastIndex = at;
-      const [variable] = (onVariable && VARIABLE.exec(raw)) || [];
+      const variable = onVariable && variableAt(raw, at);
       const [escape, escaped] = /^\\(\r?\n|["\\$`])/.exec(raw.slice(at, at + 3)) ?? [];
       if (variable) this.#addRaw(onVariable(variable));
       else if (escape) this.#addRaw(escaped.endsWith("\n") ? "" : literal(escaped));
@@ -154,7 +185,9 @@ class Splitter {
     const start = this.#at + length;
     let end = start;
     while (end < this.#text.length && this.#text[end] !== quote) {
-      end += hasEscapes && this.#text[end] === "\\" ? 2 : 1;
+      // A command inside "" has its own quotes: "$(cat "a b")".
+      if (quote === '"' && this.#text.startsWith("$(", end)) end = endOfCommand(this.#text, end);
+      else end += hasEscapes && this.#text[end] === "\\" ? 2 : 1;
     }
     if (end >= this.#text.length) {
       throw fail("There is a quote that never closes.", "Hay unas comillas que no se cierran.");
@@ -169,10 +202,8 @@ class Splitter {
   }
 }
 
-// The words of a command. `name` is the command that the message talks about when there is something else.
-export const splitWords = (text, name) => new Splitter(text, { name }).read()[0] ?? [];
-
-// The words of each command. The options can also have:
+// The words of each command. The options can have:
+// - name: the command that the message talks about when there is something else.
 // - endsAt: a pattern with the flag y for what goes between two commands.
 // - onVariable: gives the text for what the shell would change, such as $HOME or $(date).
 // - literal: gives the text for what the shell would not change.

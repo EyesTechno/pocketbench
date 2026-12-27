@@ -187,6 +187,7 @@ test("tells what is a variable from what only has a $", async () => {
   const { environment } = await service(`-e A=$HOME -e B='$HOME' -e C="\${X:-1}" -e D="a\\$b" -e E=$'a$b\\n'`);
   assert.deepEqual(environment, { A: "${HOME}", B: "$$HOME", C: "${X:-1}", D: "a$$b", E: "a$$b\n" });
   await assert.rejects(convert("docker run -u $(id -u) app"), /The shell changes \$\(id -u\)/);
+  await assert.rejects(convert('docker run -e A="$(cat "a b")" app'), /changes \$\(cat "a b"\) for/);
   await assert.rejects(convert('docker run -l "rule=Host(`a.b`)" app'), /The shell changes `a\.b`/);
 });
 
