@@ -1,5 +1,7 @@
 // Turns PlantUML text, which can carry its own markup, into text that is safe anywhere in Mermaid.
 
+import { ADDRESS_HINT, ADDRESS_URL, ADDRESS_WORDS } from './patterns.js';
+
 /** A space, for the places where Mermaid needs a text. Without it, it would show the id or fail. */
 export const NO_TEXT = '#32;';
 
@@ -9,9 +11,9 @@ const LINE_BREAK = '\u0000';
 const STYLE_TAG = /<\/?(?:b|i|u|s|w|color|size|font|back|sub|sup|plain|code|img)\b[^<>]*>|<[&$][^<>]*>/gi;
 // At the end of a line it opens nothing, so it is text, as in: List<S>
 const LAST_TAG = /<(?:[biusw]|back|sub|sup|plain|code)>(?=\s*(?:\u0000|$))/gi;
-const LINK = /\[\[(?<url>[^\s\]{]+)(?:\{[^}]*\})?\s*(?<label>[^\]]*)\]\]/g;
+const LINK = new RegExp(String.raw`\[\[(?<url>${ADDRESS_URL})${ADDRESS_HINT}(?<label>${ADDRESS_WORDS})\]\]`, 'g');
 // **bold**, //italic//, __underlined__, --struck--, ""monospaced"" and ~~waved~~
-const PAIRED_MARKS = /(\*\*|(?<!:)\/\/|__|""|~~)(?=\S)(.+?)(?<=\S)\1/g;
+const FIRST_MARK = /(?:\*\*|(?<!:)\/\/|__|""|~~)(?=\S)/g;
 
 // == Heading
 const HEADING = /^=+\s*(?=[\p{L}\p{N}])/u;
@@ -29,7 +31,7 @@ const SPECIAL = new RegExp([
   String.raw`[#;"<>{}:%\x60\\@]`,
   String.raw`(?<![\p{L}\p{N}])_|_(?![\p{L}\p{N}])`, // _word_, but not order_id
   String.raw`^[-+]|^\*(?=\s)`, // the start of a list
-  String.raw`(?<=^\d+)[.)](?=\s|$)`, // 1. and 1)
+  String.raw`[.)](?<=^\d+.)(?=\s|$)`, // 1. and 1)
   String.raw`&(?=\w)`, // &amp;
   String.raw`\$(?=\$)|(?<=\$)\$`, // $$formula$$
 ].join('|'), 'gu');
@@ -59,7 +61,7 @@ function toEntity(character) {
 
 /** Text without markup, escaped for Mermaid, with <br/> for the line breaks. */
 export function toMermaidText(text) {
-  const label = plainLines(text).map(escapeText).join('<br/>').replace(/^(<br\/>)+|(<br\/>)+$/g, '');
+  const label = plainLines(text).map(escapeText).join('<br/>').replace(/^(<br\/>)+|(?<!<br\/>)(<br\/>)+$/g, '');
   return label.includes('<br/>') ? avoidMarkdown(label) : label;
 }
 
@@ -88,15 +90,43 @@ export function toPlainText(text) {
 }
 
 function plainLines(text) {
-  return hideEscaped(text)
+  const unmarked = hideEscaped(text)
     .replace(/\\t/g, ' ')
     .replace(/\\[nlr]|%newline\(\)|%n\(\)|<br\s*\/?>/g, LINE_BREAK)
     .replace(LINK, (_, url, label) => label.trim() || url)
     .replace(LAST_TAG, (tag) => tag.replace(/./g, hideCharacter))
-    .replace(STYLE_TAG, '')
-    .replace(PAIRED_MARKS, '$2')
+    .replace(STYLE_TAG, '');
+  return withoutPairedMarks(unmarked)
     .split(LINE_BREAK)
     .map((line) => showEscaped(line.trim().replace(HEADING, '')));
+}
+
+/** `**bold**` as `bold`. A mark without a second one is text, and then those after it do not have one either. */
+function withoutPairedMarks(text) {
+  const marksWithoutEnd = new Set();
+  const firstMark = new RegExp(FIRST_MARK);
+  let written = '';
+  let position = 0;
+  for (let match = firstMark.exec(text); match; match = firstMark.exec(text)) {
+    const [mark] = match;
+    const start = match.index + mark.length;
+    const end = marksWithoutEnd.has(mark) ? -1 : findSecondMark(text, mark, start + 1);
+    if (end === -1) {
+      marksWithoutEnd.add(mark);
+      firstMark.lastIndex = match.index + 1;
+    } else {
+      written += text.slice(position, match.index) + text.slice(start, end);
+      position = end + mark.length;
+      firstMark.lastIndex = position;
+    }
+  }
+  return written + text.slice(position);
+}
+
+function findSecondMark(text, mark, from) {
+  let end = text.indexOf(mark, from);
+  while (end !== -1 && /\s/.test(text[end - 1])) end = text.indexOf(mark, end + 1);
+  return end;
 }
 
 /** Moves the characters after a ~, or written with their number, to a private range where they are not markup. */

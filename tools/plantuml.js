@@ -16,7 +16,7 @@ const KINDS = {
   activity: { en: "activity diagram", es: "diagrama de actividad" },
 };
 
-// A large diagram takes less than a second, but a single line with 2,000 dots takes 20.
+// Most diagrams take much less than a second, but tens of thousands of lines, or many macros, can take several.
 const convertInWorker = runnerInWorker(WORKER, {
   milliseconds: 5000,
   tooSlow: fail(

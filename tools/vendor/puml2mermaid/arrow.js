@@ -10,7 +10,7 @@ const WAY = '[Ll][Ee][Ff][Tt]|[Rr][Ii][Gg][Hh][Tt]|[Uu][Pp]|[Dd][Oo][Ww][Nn]|le|
 // The sign of an interface in the middle of a line, as in: Phone -(0- Charger
 const SOCKET = String.raw`\(0\)|\(0|0\)|\(|\)|0`;
 const STYLE = String.raw`\[[^\]]*\]`;
-const DASHES = '[-.=~]+';
+const DASHES = '[-.=~]+(?![-.=~])';
 // In `A -up|> B` a direction is next to the end of the arrow, but in `A --user` the u is part of the name.
 const DIRECTION = String.raw`(?:${WAY})(?:${STYLE})?(?:${DASHES}|(?=[|>*+#^]))`;
 const MIDDLE = [
@@ -23,7 +23,7 @@ const BODY = `${DASHES}(?:${MIDDLE})?`;
 /** The words on a line: its stereotype, such as «include», and its label. */
 export function relationText({ stereotype, label = '' }) {
   // `contains >` says with a little triangle in which direction to read it.
-  const words = label.replace(/^[<>]\s+|\s+[<>]$/g, '');
+  const words = label.replace(/^[<>]\s+|(?<!\s)\s+[<>]$/g, '');
   return [stereotype && `«${stereotype.trim()}»`, words].filter(Boolean).join(' ');
 }
 

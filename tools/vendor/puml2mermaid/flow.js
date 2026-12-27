@@ -6,7 +6,7 @@ import { commonRules, HIDE } from './common.js';
 import { linkLine, SHAPES, writeFlowchart } from './flowchart.js';
 import { Names } from './names.js';
 import { noteRules } from './notes.js';
-import { ADDRESS, COLOURS, NO_ADDRESS, STEREOTYPE } from './patterns.js';
+import { ADDRESS, COLOURS, HYPHENS, NO_ADDRESS, NO_MORE_DOTS, STEREOTYPE } from './patterns.js';
 import { asOneText, stackTexts, toMermaidText, unquote, withoutSpot } from './text.js';
 
 const OTHER_KINDS = [
@@ -15,7 +15,7 @@ const OTHER_KINDS = [
 ];
 const KIND = [...Object.keys(SHAPES), ...OTHER_KINDS].sort((one, other) => other.length - one.length).join('|');
 
-const PLAIN_NAME = String.raw`[\p{L}\p{N}_][\p{L}\p{N}_.$/]*(?:-[\p{L}\p{N}_]+)*`;
+const PLAIN_NAME = String.raw`[\p{L}\p{N}_][\p{L}\p{N}_.$/]*${NO_MORE_DOTS}${HYPHENS}`;
 const COMPONENT = String.raw`\[[^\]*][^\]]*\]`;
 const USE_CASE = String.raw`\((?!\))[^()]*(?:\([^()]*\)[^()]*)*\)`;
 const ACTOR = ':[^:]+:';
@@ -26,7 +26,7 @@ const NAME = `${SHORT_FORM}|"[^"]+"|${PLAIN_NAME}`;
 const STEREOTYPES = String.raw`(?<stereotypes>(?:\s*${STEREOTYPE})*)(?:\s*\$\w+)*${ADDRESS}`;
 const ENDING = String.raw`${STEREOTYPES}(?<colours>${COLOURS})\s*(?<open>\{(?<empty>\s*\})?|\[(?<long>[^\]]*)\]?)?$`;
 const DECLARATION = new RegExp(
-  String.raw`^(?<kind>${KIND})/?\s+(?<first>${NAME})(?<early>(?:\s*${STEREOTYPE})*)`
+  String.raw`^(?<kind>${KIND})/?\s+(?<first>${NAME})(?<early>(?:\s*${STEREOTYPE})*)(?!\s*<<)`
   + String.raw`(?:\s+as\s+(?<second>${NAME}))?${ENDING}`,
   'iu',
 );

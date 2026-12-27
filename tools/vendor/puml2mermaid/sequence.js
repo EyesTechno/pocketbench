@@ -4,22 +4,22 @@ import { backgroundOf } from './colours.js';
 import { commonRules, heading } from './common.js';
 import { declaration, Lives } from './lives.js';
 import { Names } from './names.js';
-import { STEREOTYPE, STEREOTYPE_TEXT } from './patterns.js';
+import { HYPHENS, STEREOTYPE, STEREOTYPE_TEXT } from './patterns.js';
 import { NOT_UNDERSTOOD, STYLING } from './reader.js';
 import { joinLines, NO_TEXT, stackTexts, toBlockText, toMermaidText, unquote, withoutSpot } from './text.js';
 
-const NAME = String.raw`"[^"]+"|[\p{L}\p{N}_.@$/]+(?:-[\p{L}\p{N}_]+)*`;
+const NAME = String.raw`"[^"]+"|[\p{L}\p{N}_.@$/]+${HYPHENS}`;
 const LEFT_HEAD = String.raw`(?:[ox](?=[-<\\/]))?(?:<<|<|\\\\|\\|//|/)?`;
 const RIGHT_HEAD = String.raw`(?:>>|>|\\\\|\\|//|/)?(?:[ox](?=[\s"\]]))?`;
-const LINE = String.raw`(?:\[#[^\]]*\])?-+(?:\[[^\]]*\]-*)?`;
+const LINE = String.raw`(?:\[#[^\]]*\])?-+(?:\[[^\]]*\]-*)?(?!-)`;
 const MARK = String.raw`\+\+|--|\*\*|!!`;
 const COLOUR = String.raw`#[\w#\\/|-]+`;
 
 const MESSAGE = new RegExp(
-  String.raw`^(?:&\s*)?(?:\{\w+\}\s*)?(?<from>${NAME}|\[|\?)?`
-  + String.raw`\s*(?<left>${LEFT_HEAD})(?<line>${LINE})(?<right>${RIGHT_HEAD})`
-  + String.raw`\s*(?<to>${NAME}|\]|\?)?(?:\s+as\s+(?<alias>${NAME}))?`
-  + String.raw`\s*(?<marks>(?:(?:${MARK})\s*)*)(?<colour>${COLOUR})?\s*(?::\s*(?<text>.*))?$`,
+  String.raw`^(?:&\s*)?(?:\{\w+\}\s*)?(?:(?<from>${NAME}|\[|\?)\s*)?`
+  + String.raw`(?<left>${LEFT_HEAD})(?<line>${LINE})(?<right>${RIGHT_HEAD})`
+  + String.raw`(?:\s*(?<to>${NAME}|\]|\?)(?:(?<![\]?])\s+as\s+(?<alias>${NAME}))?)?`
+  + String.raw`(?<marks>(?:\s*(?:${MARK})){0,2})(?:\s*(?<colour>${COLOUR}))?\s*(?::\s*(?<text>.*))?$`,
   'u',
 );
 
@@ -33,6 +33,7 @@ const PARTICIPANT = new RegExp(
 
 // The name of the participant for arrows such as `[-> A`. No real name can have a line break.
 const OUTSIDE = 'outside\n';
+const isParticipant = (end) => end !== undefined && !/^[[\]?]$/.test(end);
 const SEPARATOR_LINE = /^(?:--+|==+|\.\.+|__+)$/;
 const GREY = 'rgba(128, 128, 128, 0.1)';
 
@@ -111,7 +112,7 @@ class SequenceDiagram {
   }
 
   end(name, side) {
-    if (name !== undefined && !/^[[\]?]$/.test(name)) return this.participant(name);
+    if (isParticipant(name)) return this.participant(name);
     if (!this.participants.has(OUTSIDE)) {
       const outside = this.participant(OUTSIDE);
       outside.label = 'outside';
@@ -121,6 +122,10 @@ class SequenceDiagram {
   }
 
   message(groups, line) {
+    if (!isParticipant(groups.from) && !isParticipant(groups.to)) {
+      this.reader.lose(line, 'it has no participant at its ends, so it is not drawn');
+      return;
+    }
     const isReversed = /[<\\/]/.test(groups.left) && !/[>\\/]/.test(groups.right);
     const left = this.end(groups.from, 'left');
     const right = groups.alias
@@ -333,11 +338,12 @@ function noteRules(diagram) {
         diagram.note(groups, joinLines(reader.takeUntil(/^end ?[hr]?note$/i)));
       },
     },
-    { pattern: /^==+\s*(?<text>.*?)\s*=*$/, read: ({ text }) => diagram.writeAcross(toMermaidText(text)) },
-    { pattern: /^\.\.\.+(?:(?<text>.*?)\.\.\.+)?$/, read: ({ text }) => diagram.writeAcross(delayText(text)) },
-    { pattern: /^\|\|+\d*\|+$/, read: () => {} },
+    { pattern: /^==+(?<text>.*)$/, read: ({ text }) => diagram.writeAcross(dividerText(text)) },
+    { pattern: /^\.\.\.+(?:(?<text>[^.].*?)(?<!\.)\.\.\.+)?$/,
+      read: ({ text }) => diagram.writeAcross(delayText(text)) },
+    { pattern: /^\|\|(?:\|+|\|*\d+\|+)$/, read: () => {} },
     {
-      pattern: /^ref\s+over\s+(?<who>[^:]+?)\s*:\s*(?<text>.*)$/i,
+      pattern: /^ref\s+over\s+(?<who>[^:]+):\s*(?<text>.*)$/i,
       read: ({ who, text }) => diagram.note({ side: 'over', who }, `ref#58; ${toMermaidText(text)}`),
     },
     {
@@ -348,6 +354,11 @@ function noteRules(diagram) {
       },
     },
   ];
+}
+
+/** The text of `== Payment ==` is not the signs after it. */
+function dividerText(text) {
+  return toMermaidText(text.replace(/(?<!=)=+$/, ''));
 }
 
 function delayText(text) {
@@ -361,7 +372,9 @@ const BLOCK = new RegExp(
   + String.raw`(?<colours>(?:\s*#\w+)*)(?:\s+(?<text>.*))?$`,
   'i',
 );
-const BOX = new RegExp(String.raw`^box${NO_MESSAGE}(?:\s+(?<title>"[^"]*"|[^#]*?))?(?:\s*(?<colour>#\w+))?$`, 'i');
+const BOX_TITLE = String.raw`[^\s#]+(?:\s+[^\s#]+)*`;
+const BOX = new RegExp(
+  String.raw`^box${NO_MESSAGE}(?:\s+(?<title>"[^"]*"|${BOX_TITLE}))?(?:\s*(?<colour>#\w+))?$`, 'i');
 
 function blockRules(diagram) {
   return [
@@ -394,7 +407,7 @@ function activationRules(diagram) {
   const target = `(?<name>${NAME})`;
   return [
     {
-      pattern: new RegExp(String.raw`^activate\s+${target}(?<colours>(?:\s*${COLOUR})*)$`, 'iu'),
+      pattern: new RegExp(String.raw`^activate\s+${target}(?<colours>(?:\s*${COLOUR}(?:\s+${COLOUR})*)?)$`, 'iu'),
       read: ({ name, colours }, line, reader) => {
         if (colours) reader.lose(line, STYLING);
         diagram.activate(diagram.participant(name), diagram.lastMessage?.from);

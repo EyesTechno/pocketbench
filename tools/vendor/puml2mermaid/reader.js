@@ -12,6 +12,8 @@ export class Reader {
     this.lines = lines;
     this.position = 0;
     this.losses = losses;
+    this.understood = [];
+    this.missingEnds = new Set();
   }
 
   next() {
@@ -23,13 +25,23 @@ export class Reader {
   /** The lines up to the one that fits `end`, which is read too. Without an end, nothing is taken. */
   takeUntil(end) {
     const start = this.position;
-    const length = this.lines.slice(start).findIndex((line) => end.test(line.text));
+    const length = this.lengthUntil(end);
     if (length === -1) {
       this.lose(this.lines[start - 1], 'this block has no end');
       return [];
     }
     this.position = start + length + 1;
     return this.lines.slice(start, start + length);
+  }
+
+  /** An end that is not in the rest of the lines is not looked for again, because each time would read them all. */
+  lengthUntil(end) {
+    if (this.missingEnds.has(end.source)) return -1;
+    for (let position = this.position; position < this.lines.length; position += 1) {
+      if (end.test(this.lines[position].text)) return position - this.position;
+    }
+    this.missingEnds.add(end.source);
+    return -1;
   }
 
   /** Like takeUntil, with the line that fits `end` too. */
@@ -45,7 +57,8 @@ export class Reader {
 
   apply(rules) {
     for (let line = this.next(); line; line = this.next()) {
-      if (!this.applyOne(rules, line)) this.lose(line, NOT_UNDERSTOOD);
+      if (this.applyOne(rules, line)) this.understood.push(line);
+      else this.lose(line, NOT_UNDERSTOOD);
     }
   }
 
