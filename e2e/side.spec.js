@@ -1,5 +1,6 @@
 // The list of tools, at the side of a wide screen and in a window of its own on a narrow one.
 import { expect, test } from "@playwright/test";
+import * as tools from "../tools/index.js";
 import { example, expectAccessible, isWide } from "./helpers.js";
 
 test("hides the list and the help, and remembers it", async ({ page }) => {
@@ -118,7 +119,8 @@ test("keeps the recent tools of the start page in their places", async ({ page }
   test.skip(isWide(page), "They are in the list at the side");
   for (const id of ["json", "jwt", "uuid", "diff"]) {
     await page.goto(`/#${id}`);
-    await expect(page).toHaveTitle(/ \| /);
+    // Only the end of the address changes, so the tool before stays until the new one is drawn.
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(tools[id].name.en);
   }
   await page.goto("/#");
   await expect(page).toHaveTitle("Pocketbench");
