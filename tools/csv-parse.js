@@ -12,13 +12,17 @@ export function guessSeparator(text) {
   return [",", ";", "\t", "|"].reduce((best, mark) => (count(first, mark) > count(first, best) ? mark : best));
 }
 
+// Excel starts a file with "sep=;" to say its separator. It is not a row.
+const SEPARATOR_LINE = /^sep=(.)(?:\r\n?|\n|$)/i;
+
 // RFC 4180, for any separator and line ending. Returns [{ line, cells }], without blank lines.
 export function parseCsv(input, separator) {
   const text = input.replace(/^\uFEFF/, "");
-  const mark = separator || guessSeparator(text);
+  const [declaration = "", declared] = SEPARATOR_LINE.exec(text) || [];
+  const mark = separator || declared || guessSeparator(text);
   const rows = [];
-  let at = 0;
-  let line = 1;
+  let at = declaration.length;
+  let line = declaration ? 2 : 1;
 
   const isCellEnd = () => at >= text.length || text[at] === mark || text[at] === "\n" || text[at] === "\r";
 
