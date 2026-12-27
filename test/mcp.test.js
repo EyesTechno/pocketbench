@@ -8,7 +8,7 @@ import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import * as all from "../tools/index.js";
 import { LEFT_OUT, find, tools } from "../mcp/catalog.js";
 import { fit, write } from "../mcp/server.js";
-import { startingValues } from "./helpers.js";
+import { ENDLESS, startingValues } from "./helpers.js";
 
 const CLI = fileURLToPath(new URL("../mcp/cli.js", import.meta.url));
 
@@ -190,14 +190,13 @@ test("text gets the line breaks that the page would give it", async () => {
 });
 
 test("stops what takes too long, and goes on", async () => {
-  const start = Date.now();
-  const slow = run("regex", { pattern: "(a+)+$", text: `${"a".repeat(50)}b` });
-  // Others are answered meanwhile.
+  const answered = [];
+  const slow = run("regex", { pattern: "(a+)+$", text: `${"a".repeat(50)}b` }).finally(() => answered.push("slow"));
   assert.equal(
     value(await run("regex", { pattern: "a", text: "banana", mode: "replace", replacement: "o" }), "Replaced text"),
     "bonono",
   );
-  assert.ok(Date.now() - start < 4500);
+  assert.deepEqual(answered, [], "others are answered meanwhile");
   assert.match(error(await slow), /^Stopped after 5 seconds[^]*repetitions/);
   assert.match(error(await run("json", { text: "a".repeat(1100000) })), /too long/);
   // Many at once wait for their turn.
@@ -297,20 +296,23 @@ test("closes with its input, even in the middle of something slow", async () => 
     params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "test", version: "1" } },
   });
   send({ method: "notifications/initialized" });
-  send({
-    id: 2,
-    method: "tools/call",
-    params: {
-      name: "run_tool",
-      arguments: { tool: "regex", input: { pattern: "(a+)+$", text: `${"a".repeat(50)}b` } },
-    },
-  });
+  // Four at once and five seconds each: to wait for all of them would take 50 seconds.
+  for (let id = 2; id < 42; id++) {
+    send({
+      id,
+      method: "tools/call",
+      params: {
+        name: "run_tool",
+        arguments: { tool: "regex", input: { pattern: "(a+)+$", text: `${"a".repeat(50)}b` } },
+      },
+    });
+  }
   await new Promise((resolve) => setTimeout(resolve, 1000));
   const from = Date.now();
   child.stdin.end();
   const { code, stdout } = await done;
   assert.equal(code, 0);
-  assert.ok(Date.now() - from < 2000);
+  assert.ok(Date.now() - from < ENDLESS, "it does not wait for the slow ones");
   for (const line of stdout.trim().split("\n")) assert.equal(JSON.parse(line).jsonrpc, "2.0");
 });
 

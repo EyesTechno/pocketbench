@@ -144,7 +144,9 @@ test("reads the older formats of keys, which no browser knows", async ({ page })
 });
 
 test("keeps a two-step code up to date without moving the focus", async ({ page }) => {
-  await page.clock.install({ time: 1_000 });
+  // The clock stands still, and only moves when the test says so.
+  await page.clock.install({ time: 0 });
+  await page.clock.pauseAt(1_000);
   await page.goto("/#totp");
   await page.locator("#field-text").fill("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ");
   const [code, left, next] = [0, 1, 2].map((n) => page.locator("pre").nth(n));
@@ -152,16 +154,17 @@ test("keeps a two-step code up to date without moving the focus", async ({ page 
   await expect(next).toHaveText("287082");
   const copy = page.getByRole("button", { name: "Copy: Code", exact: true });
   await copy.focus();
-  await page.clock.runFor(5_000);
-  await expect(left).toHaveText(/^2[2-4]$/);
-  await page.clock.runFor(26_000);
+  await expect(left).toHaveText("29");
+  await page.clock.fastForward(5_000);
+  await expect(left).toHaveText("24");
+  await page.clock.fastForward(26_000);
   await expect(code).toHaveText("287082");
   await expect(copy).toBeFocused();
   await expect(page.getByRole("status")).toBeEmpty();
   // A fixed moment stays still.
   await page.locator("#field-time").fill("59");
   await expect(left).toHaveText("1");
-  await page.clock.runFor(5_000);
+  await page.clock.fastForward(5_000);
   await expect(left).toHaveText("1");
 });
 
