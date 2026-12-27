@@ -78,6 +78,27 @@ test("reads the parts of an address that is not whole, and does not join two", a
   assert.equal((await run("url", { text: "https://a.com/long\n/path" }))[0].value, "https://a.com/long/path");
 });
 
+test("reads a JSON file with the byte order mark of Windows", async () => {
+  const file = '[{"id": 1}]';
+  for (const [id, values] of [
+    ["json", { text: file }],
+    ["jsonPath", { text: file, path: "$[0].id" }],
+    ["jsonTypes", { text: file }],
+    ["jsonLines", { text: file }],
+    ["jsonDiff", { before: file, after: "[]" }],
+    ["csv", { text: file }],
+    ["env", { text: '{"PORT": 80}' }],
+    ["yaml", { text: file }],
+    ["jwt", { key: '{"kty":"oct","k":"AAAA"}', text: JWT }],
+  ]) {
+    const [first, text] = Object.entries(values)[0];
+    const marked = { ...values, [first]: `\ufeff${text}` };
+    assert.deepEqual(await run(id, marked), await run(id, values), id);
+  }
+  // The mark does not count in the place of a mistake.
+  await assert.rejects(run("json", { text: "\ufeff[1,]" }), /column 3 /);
+});
+
 test("does not guess when the meaning is not clear", async () => {
   await assert.rejects(run("cron", { text: "0 0 12 * * MON" }), /five fields/);
   await assert.rejects(run("cron", { text: "0 0 12 * * ?" }), /five fields/);

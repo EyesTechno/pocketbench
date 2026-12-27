@@ -31,9 +31,12 @@ export const isTree = (value) => value !== null && typeof value === "object" && 
 // An object, not a list.
 export const isRecord = (value) => isTree(value) && !Array.isArray(value);
 
+// Windows programs save files with an invisible mark at the start, and JSON.parse refuses it.
+const withoutByteOrderMark = (text) => text.replace(/^\ufeff/, "");
+
 export function isJson(text) {
   try {
-    JSON.parse(text);
+    JSON.parse(withoutByteOrderMark(text));
     return true;
   } catch {
     return false;
@@ -60,10 +63,11 @@ function parseInOrder(text) {
 }
 
 export function parseJson(text) {
+  const json = withoutByteOrderMark(text);
   try {
-    return text.search(NUMBER_KEY) < 0 ? JSON.parse(text, exact) : parseInOrder(text);
+    return json.search(NUMBER_KEY) < 0 ? JSON.parse(json, exact) : parseInOrder(json);
   } catch {
-    throw jsonError(text);
+    throw jsonError(json);
   }
 }
 
