@@ -8,6 +8,9 @@ const COMMENT_START = /^\s*\/'.*$/;
 const COMMENT_END = /^.*?'\//;
 const ENDS_IN_BACKSLASH = /(^|[^\\])\\$/;
 const OPEN_LABEL = /^\w+\s+\S+\s+as\s+"[^"]*$/;
+// A note of several lines, `note right of Shop`, but not `note right of Shop : open` nor `note "open" as N`.
+const NOTE_START = /^(?:floating\s+)?[hr]?note\b[^:"]*$/i;
+const NOTE_END = /^end ?[hr]?note$/i;
 
 /**
  * @returns {{ tag: string, isDeclared: boolean, lines: { text: string, number: number, indent: number }[] }[]}
@@ -66,12 +69,15 @@ function withoutLastComment(text) {
 }
 
 // A line goes on in the next one if it ends in a single backslash, or in a label whose quote is still open.
-// A brace can be in the line after the one that it belongs to.
+// A brace can be in the line after the one that it belongs to, but in a note it is text, as in an example of JSON.
 function joinLongLines(lines) {
   const joined = [];
   let last = null;
+  let isInNote = false;
   for (const { text, number, indent } of lines) {
-    if (text === '{' && last) {
+    if (NOTE_START.test(text)) isInNote = true;
+    if (NOTE_END.test(text)) isInNote = false;
+    if (text === '{' && last && !isInNote) {
       last.pieces.push(' {');
       continue;
     }

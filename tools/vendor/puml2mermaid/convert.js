@@ -6,7 +6,7 @@ import { readFlow } from './flow.js';
 import { OLD_ACTIVITY_LINE, readOldActivity } from './old-activity.js';
 import { ADDRESS_HINT, ADDRESS_URL, ADDRESS_WORDS, NO_ADDRESS } from './patterns.js';
 import { preprocess } from './preprocess.js';
-import { MOST_BLOCKS_INSIDE, NOT_UNDERSTOOD, Reader, STYLING, TooDeep } from './reader.js';
+import { MOST_BLOCKS_INSIDE, NOT_UNDERSTOOD, Reader, TooDeep } from './reader.js';
 import { isMermaid, isPlantUml } from './recognise.js';
 import { readSequence } from './sequence.js';
 import { findDiagrams } from './source.js';
@@ -34,6 +34,7 @@ const ADDRESS_WITH_WORDS = new RegExp(String.raw`\[\[${ADDRESS_URL}${ADDRESS_HIN
 const LOST_IN_TEXTS = [
   { pattern: ADDRESS_WITH_WORDS, reason: NO_ADDRESS },
   { pattern: /<img\b[^<>]*>/i, reason: 'the picture is not kept' },
+  { pattern: /<(?:math|latex)>/i, reason: 'the formula is not drawn, and its code is written' },
 ];
 const WORTH_IT = 0.5;
 const NOTHING_TO_DRAW = 'there is nothing to draw';
@@ -78,12 +79,14 @@ function possibleKinds(tag, lines) {
   return isPossible(OLD_ACTIVITY) ? [OLD_ACTIVITY] : KINDS.filter(isPossible);
 }
 
-/** What the readers leave out of a text without saying it, in the lines where they have not said anything else. */
+/** What the readers leave out of a text without saying it, in the lines that they understood. */
 function lostInTexts(lines, losses) {
-  const reported = new Set(losses.filter(({ reason }) => reason !== STYLING).map(({ line }) => line));
-  return lines.filter(({ number }) => !reported.has(number)).flatMap(({ number, text }) => {
+  const reported = new Set(losses.map(({ line, reason }) => `${line} ${reason}`));
+  return lines.flatMap(({ number, text }) => {
+    if (reported.has(`${number} ${NOT_UNDERSTOOD}`)) return [];
     const reasons = LOST_IN_TEXTS.filter(({ pattern }) => pattern.test(text)).map(({ reason }) => reason);
-    return reasons.map((reason) => ({ line: number, text, reason }));
+    const missing = reasons.filter((reason) => !reported.has(`${number} ${reason}`));
+    return missing.map((reason) => ({ line: number, text, reason }));
   });
 }
 

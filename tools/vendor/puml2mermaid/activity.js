@@ -12,7 +12,7 @@ import { Names } from './names.js';
 import { noteRules } from './notes.js';
 import { splitColours } from './patterns.js';
 import { NOT_UNDERSTOOD, STYLING } from './reader.js';
-import { asOneText, toMermaidText, unquote } from './text.js';
+import { asOneText, toMermaidText, toUnderscoredText, unquote } from './text.js';
 
 // What only this kind of diagram has. Without one of these lines the text is of another kind.
 export const ACTIVITY_LINE = new RegExp([
@@ -43,8 +43,9 @@ const SHAPES = {
 };
 const PLAIN_STEREOTYPES = ['task', 'continuous', 'load', 'save', 'object', 'objectsignal'];
 
-// `-> then;`, `-[#blue,dashed]-> then;` or `-left-> then;`
-const ARROW_BODY = String.raw`-(?:\[[^\]]*\]|left|right|up|down)*-?`;
+// `-> then;` or `-[#blue,dashed]-> then;`. In this syntax an arrow has no direction: PlantUML reads `-left-> then;`
+// and `-->` as one more point of a list, with the text that comes after the first hyphen.
+const ARROW_BODY = String.raw`-(?:\[[^\]]*\]-)?`;
 const ARROW = new RegExp(String.raw`^(?<body>${ARROW_BODY})>\s*(?<text>.*?);?$`, 'i');
 const LONG_ARROW = new RegExp(String.raw`^${ARROW_BODY}>\s*[^;\s][^;]*$`, 'i');
 
@@ -124,7 +125,7 @@ class ActivityDiagram {
       return;
     }
     if (text && this.loose.length > 1) this.merge();
-    const label = toMermaidText(text);
+    const label = toUnderscoredText(text);
     this.loose = this.loose.map((end) => ({
       ...end,
       label: [end.label, label].filter(Boolean).join(' '),
@@ -307,7 +308,7 @@ class ActivityDiagram {
 }
 
 function looseEnd(step, label = '') {
-  return { step, label: toMermaidText(label), isDotted: false, style: '' };
+  return { step, label: toUnderscoredText(label), isDotted: false, style: '' };
 }
 
 function stepRules(diagram) {
@@ -338,8 +339,8 @@ function stepRules(diagram) {
     { pattern: new RegExp(String.raw`^(?:${COLOUR})?\s*:`), read: joinThrough(STEP_LAST_LINE, STEP, readStep) },
     { pattern: LONG_ARROW, read: joinThrough(/;$/, ARROW, readArrow) },
     { pattern: ARROW, read: readArrow },
-    // A list is a short way to write steps.
-    { pattern: /^(?:\*+|-+)\s*(?<text>[^\s*-].*)$/, read: ({ text }) => diagram.step('action', toMermaidText(text)) },
+    // A list is a short way to write steps. Its mark is some stars or only one hyphen.
+    { pattern: /^(?:\*+|-)\s*(?<text>[^\s*].*)$/, read: ({ text }) => diagram.step('action', toMermaidText(text)) },
     { pattern: /^\((?<name>[^()*]{1,3})\)$/, read: ({ name }) => diagram.step('connector', toMermaidText(name)) },
   ];
 }

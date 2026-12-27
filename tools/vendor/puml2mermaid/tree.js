@@ -92,7 +92,8 @@ class Tree {
     const things = nodes.map(({ id, text, style }) => {
       return { id, kind: 'card', label: toMermaidText(text), style, children: [], isContainer: false };
     });
-    const links = nodes.flatMap((node) => node.children.map((child) => ({ from: node, to: child, line: linkLine({}) })));
+    const line = linkLine({});
+    const links = nodes.flatMap((node) => node.children.map((child) => ({ from: node, to: child, line })));
     return writeFlowchart(things, [...links, ...this.arrows], settings);
   }
 }

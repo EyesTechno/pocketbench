@@ -2,6 +2,7 @@
 // and puts the lines of other files in the place of each !include.
 
 import { c4KindOf, c4Library, isC4Library } from './c4.js';
+import { Conditions } from './conditions.js';
 import { isTrue, NotSupported } from './expression.js';
 import { COST_OF_RUNNING, Macros, readParameters, TooLong } from './macros.js';
 import { Reader } from './reader.js';
@@ -45,12 +46,11 @@ class Preprocessor {
   run(lines, frame = {}) {
     this.macros.count(COST_OF_RUNNING);
     const written = [];
-    const conditions = [];
-    const isSkipped = () => frame.isDone || conditions.some(({ isOpen }) => !isOpen);
+    const conditions = new Conditions();
     const reader = new Reader(lines, this.losses);
     reader.apply([
       ...this.conditionRules(conditions),
-      { pattern: /^/, isFor: isSkipped, read: () => {} },
+      { pattern: /^/, isFor: () => frame.isDone || conditions.isSkipping, read: () => {} },
       ...this.definitionRules(),
       ...this.includeRules(written),
       statement(/^!return\b\s*(?<value>.*)$/i, ({ value }) => {
@@ -75,7 +75,7 @@ class Preprocessor {
       return texts.map((text) => ({ ...line, text }));
     } catch (error) {
       if (!(error instanceof NotSupported)) throw error;
-      this.losses.push({ line: line.number, text: line.text, reason: PREPROCESSOR });
+      this.lose(line);
       return [line];
     }
   }
@@ -86,36 +86,37 @@ class Preprocessor {
     return kind === 'function' ? frame.value : lines.map(({ text }) => text).join('\n');
   }
 
-  /** Each open !if says if its lines count, and if one of its parts has counted already. */
   conditionRules(conditions) {
-    const open = (isOpen) => conditions.push({ isOpen, wasOpen: isOpen });
-    const isDefined = (name) => this.macros.macros.has(name) || this.macros.variable(name) !== undefined;
-    const isInsideSkipped = () => conditions.slice(0, -1).some(({ isOpen }) => !isOpen);
-    const change = (condition, isOpen) => Object.assign(condition, { isOpen, wasOpen: condition.wasOpen || isOpen });
-    const evaluate = (text, line, reader) => {
-      try {
-        return isTrue(this.macros.evaluate(text));
-      } catch (error) {
-        if (!(error instanceof NotSupported)) throw error;
-        reader.lose(line, PREPROCESSOR);
-        return false;
-      }
-    };
-    const isSkipped = () => conditions.some(({ isOpen }) => !isOpen);
+    const isFor = () => conditions.isAnyOpen;
     return [
       { pattern: /^!if(?<not>n?)def\s+(?<name>\S+)$/i,
-        read: ({ not, name }) => open(isDefined(name) !== (not !== '')) },
+        read: ({ not, name }) => conditions.start(this.isDefined(name) === (not === '')) },
       { pattern: /^!if\b\s*(?<test>.*)$/i,
-        read: ({ test }, line, reader) => open(!isSkipped() && evaluate(test, line, reader)) },
-      { pattern: /^!else\s*if\b\s*(?<test>.*)$/i, isFor: () => conditions.length > 0,
-        read: ({ test }, line, reader) => {
-          const condition = conditions.at(-1);
-          change(condition, !condition.wasOpen && !isInsideSkipped() && evaluate(test, line, reader));
-        } },
-      { pattern: /^!else\b/i, isFor: () => conditions.length > 0,
-        read: () => change(conditions.at(-1), !conditions.at(-1).wasOpen) },
-      { pattern: /^!endif\b/i, isFor: () => conditions.length > 0, read: () => conditions.pop() },
+        read: ({ test }, line) => conditions.start(!conditions.isSkipping && this.isTrue(test, line)) },
+      { pattern: /^!else\s*if\b\s*(?<test>.*)$/i, isFor,
+        read: ({ test }, line) => conditions.next(conditions.needsNextTest && this.isTrue(test, line)) },
+      { pattern: /^!else\b/i, isFor, read: () => conditions.otherwise() },
+      { pattern: /^!endif\b/i, isFor, read: () => conditions.end() },
     ];
+  }
+
+  isDefined(name) {
+    return this.macros.macros.has(name) || this.macros.variable(name) !== undefined;
+  }
+
+  /** What needs something that is not supported is reported, and does not count. */
+  isTrue(test, line) {
+    try {
+      return isTrue(this.macros.evaluate(test));
+    } catch (error) {
+      if (!(error instanceof NotSupported)) throw error;
+      this.lose(line);
+      return false;
+    }
+  }
+
+  lose({ number, text }) {
+    this.losses.push({ line: number, text, reason: PREPROCESSOR });
   }
 
   definitionRules() {

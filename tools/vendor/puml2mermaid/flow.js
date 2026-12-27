@@ -1,13 +1,17 @@
 // Component, deployment and use case diagrams. Mermaid has none of them, so they become flowcharts.
 
-import { describeBody, relationPattern, relationText } from './arrow.js';
+import {
+  describeBody, hasOtherEnds, NO_END, NO_READING_DIRECTION, relationPattern, relationTexts, WAY,
+} from './arrow.js';
 import { boxStyle, lineStyle } from './colours.js';
 import { commonRules, HIDE } from './common.js';
 import { linkLine, SHAPES, writeFlowchart } from './flowchart.js';
+import { Loops } from './loops.js';
 import { Names } from './names.js';
 import { noteRules } from './notes.js';
-import { ADDRESS, COLOURS, HYPHENS, NO_ADDRESS, NO_MORE_DOTS, STEREOTYPE } from './patterns.js';
-import { asOneText, stackTexts, toMermaidText, unquote, withoutSpot } from './text.js';
+import { ADDRESS, COLOURS, hyphensWithout, NO_ADDRESS, NO_MORE_DOTS, STEREOTYPE } from './patterns.js';
+import { NOT_UNDERSTOOD } from './reader.js';
+import { asOneText, stackTexts, stereotypeTexts, toMermaidText, toUnderscoredText, unquote } from './text.js';
 
 const OTHER_KINDS = [
   'action', 'agent', 'artifact', 'boundary', 'component', 'control', 'entity', 'file', 'folder', 'frame', 'label',
@@ -15,7 +19,9 @@ const OTHER_KINDS = [
 ];
 const KIND = [...Object.keys(SHAPES), ...OTHER_KINDS].sort((one, other) => other.length - one.length).join('|');
 
-const PLAIN_NAME = String.raw`[\p{L}\p{N}_][\p{L}\p{N}_.$/]*${NO_MORE_DOTS}${HYPHENS}`;
+// In `shop-down->bank` the name is `shop`, and the line goes down.
+const LINE_WITH_WAY = String.raw`(?:${WAY})[-.=~\[]`;
+const PLAIN_NAME = String.raw`[\p{L}\p{N}_][\p{L}\p{N}_.$/]*${NO_MORE_DOTS}${hyphensWithout(LINE_WITH_WAY)}`;
 const COMPONENT = String.raw`\[[^\]*][^\]]*\]`;
 const USE_CASE = String.raw`\((?!\))[^()]*(?:\([^()]*\)[^()]*)*\)`;
 const ACTOR = ':[^:]+:';
@@ -23,17 +29,21 @@ const INTERFACE = String.raw`\(\)\s*(?:"[^"]+"|${PLAIN_NAME})`;
 const SHORT_FORM = `${INTERFACE}|${COMPONENT}|${USE_CASE}|${ACTOR}`;
 const NAME = `${SHORT_FORM}|"[^"]+"|${PLAIN_NAME}`;
 
+// The space before `as` can be left out after a sign that ends a name, as in: node "Web shop"as shop
+const AS = String.raw`\s*(?<=[\s"\]):])as\s+`;
 const STEREOTYPES = String.raw`(?<stereotypes>(?:\s*${STEREOTYPE})*)(?:\s*\$\w+)*${ADDRESS}`;
 const ENDING = String.raw`${STEREOTYPES}(?<colours>${COLOURS})\s*(?<open>\{(?<empty>\s*\})?|\[(?<long>[^\]]*)\]?)?$`;
 const DECLARATION = new RegExp(
   String.raw`^(?<kind>${KIND})/?\s+(?<first>${NAME})(?<early>(?:\s*${STEREOTYPE})*)(?!\s*<<)`
-  + String.raw`(?:\s+as\s+(?<second>${NAME}))?${ENDING}`,
+  + `(?:${AS}(?<second>${NAME}))?${ENDING}`,
   'iu',
 );
 const SHORT_DECLARATION = new RegExp(
-  String.raw`^(?<first>${SHORT_FORM}|"[^"]+")(?:\s+as\s+(?<second>${NAME}))?${ENDING}`, 'iu');
+  `^(?<first>${SHORT_FORM}|"[^"]+")(?:${AS}(?<second>${NAME}))?${ENDING}`, 'iu');
 const ALIAS_DECLARATION = new RegExp(
   String.raw`^(?<second>${PLAIN_NAME})\s+as\s+(?<first>${SHORT_FORM})${ENDING}`, 'iu');
+// The end of `component Shop [`. A line such as `see [1]` or `[[https://example.com help]]` is part of the text.
+const LONG_LABEL_END = /^[^[\]]*\]$/;
 const NAMELESS_CONTAINER = new RegExp(String.raw`^(?<kind>${KIND})${ENDING}`, 'iu');
 
 class FlowDiagram {
@@ -44,6 +54,7 @@ class FlowDiagram {
     this.root = { children: [] };
     this.scopes = [this.root];
     this.links = [];
+    this.loops = new Loops(reader);
     this.last = null;
     this.lastLink = null;
     this.noteCount = 0;
@@ -70,7 +81,8 @@ class FlowDiagram {
     const label = second === undefined ? written : readName(isLabelFirst ? first : second);
     const thing = this.things.get(written.name) ?? this.add(written.name, written.kind, '');
     thing.kind = kind?.toLowerCase() ?? (label.kind || written.kind);
-    thing.label = stackTexts(toMermaidText(label.name), ...stereotypeTexts(early + stereotypes));
+    const kinds = stereotypeTexts(early + stereotypes).map((text) => `«${text}»`);
+    thing.label = stackTexts(toMermaidText(label.name), ...kinds);
     this.last = thing;
     this.decorate(thing, groups, line);
     if (long !== undefined) thing.label = this.readLongLabel(long, line);
@@ -79,7 +91,7 @@ class FlowDiagram {
 
   readLongLabel(start, line) {
     if (line.text.endsWith(']')) return toMermaidText(start);
-    const lines = this.reader.takeThrough(/\]$/);
+    const lines = this.reader.takeThrough(LONG_LABEL_END);
     const text = asOneText([{ text: start }, ...lines]);
     return toMermaidText(text.replace(/\]$/, ''));
   }
@@ -98,7 +110,7 @@ class FlowDiagram {
   openNameless(groups, line) {
     const { kind, open } = groups;
     if (!open?.startsWith('{')) {
-      this.reader.lose(line, 'not understood');
+      this.reader.lose(line, NOT_UNDERSTOOD);
       return;
     }
     const container = this.add(`${kind} ${line.number}`, kind.toLowerCase(), toMermaidText(kind));
@@ -112,13 +124,17 @@ class FlowDiagram {
   }
 
   relate(groups, line) {
-    const { from, fromCount, left = '', body, right = '', toCount, to } = groups;
+    const { from, left = '', body, right = '', to } = groups;
     const start = this.find(from);
     const end = this.find(to);
     const { isDotted, isThick, isHidden } = describeBody(body);
     this.lastLink = null;
     if (isHidden) return;
-    const texts = [fromCount, relationText(groups), toCount].filter(Boolean).map(toMermaidText);
+    this.loops.add(start, end, line);
+    const { fromCount = '', words, toCount = '', hasDirection } = relationTexts(groups);
+    if (hasDirection) this.reader.lose(line, NO_READING_DIRECTION);
+    if (hasOtherEnds(groups)) this.reader.lose(line, NO_END);
+    const texts = [toMermaidText(fromCount), toUnderscoredText(words), toMermaidText(toCount)].filter(Boolean);
     // A flowchart cannot have an arrow only at the start, so the line is written from the other side.
     const isReversed = isHead(left) && !isHead(right);
     const hasStart = isHead(left) && isHead(right);
@@ -154,13 +170,6 @@ function readName(written) {
   if (written.startsWith('(')) return { kind: 'usecase', name: written.slice(1, -1).trim() };
   if (written.startsWith(':')) return { kind: 'actor', name: written.slice(1, -1).trim() };
   return { kind: '', name: unquote(written) };
-}
-
-function stereotypeTexts(stereotypes) {
-  return [...stereotypes.matchAll(/<<(.*?)>>/g)]
-    .map((match) => toMermaidText(withoutSpot(match[1])))
-    .filter(Boolean)
-    .map((text) => `«${text}»`);
 }
 
 function isHead(end) {

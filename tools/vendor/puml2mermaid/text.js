@@ -7,10 +7,21 @@ export const NO_TEXT = '#32;';
 
 const LINE_BREAK = '\u0000';
 
-// Markup that only changes how a text looks: <b>, </color>, <size:12>, <&icon>, <$sprite>, <img:file.png>
-const STYLE_TAG = /<\/?(?:b|i|u|s|w|color|size|font|back|sub|sup|plain|code|img)\b[^<>]*>|<[&$][^<>]*>/gi;
+// Markup that only changes how a text looks. Types such as Map<S, B>, Set<Color> and Box<S extends Shop> are not.
+const STYLE_TAG = new RegExp([
+  String.raw`</?(?:b|i|u|s|w|sub|sup|plain|code)(?::[^<>]*)?>`, // <b>, </b> and <u:red>
+  String.raw`<(?:color|back)[\s:]+[^\s<>]+>|<size[\s:]+\d+>|<(?:font|img)[\s:][^<>]*>`, // <color:red> and <size:12>
+  '</(?:color|back|size|font|img)>',
+  '<[&$][^<>]*>', // <&icon> and <$sprite>
+].join('|'), 'gi');
+// Alone in its line it opens or closes a block of code.
+const CODE_LINE = /(^|\u0000)\s*<\/?code>\s*(?=\u0000|$)/gi;
+// <math>a^2</math> and <latex>\alpha</latex>
+const FORMULA = /<(math|latex)>(.*?)<\/\1>/gi;
 // At the end of a line it opens nothing, so it is text, as in: List<S>
 const LAST_TAG = /<(?:[biusw]|back|sub|sup|plain|code)>(?=\s*(?:\u0000|$))/gi;
+// <<include>> is written «include» in any text
+const GUILLEMETS = /<<([^<>\u0000]+)>>/g;
 const LINK = new RegExp(String.raw`\[\[(?<url>${ADDRESS_URL})${ADDRESS_HINT}(?<label>${ADDRESS_WORDS})\]\]`, 'g');
 // **bold**, //italic//, __underlined__, --struck--, ""monospaced"" and ~~waved~~
 const FIRST_MARK = /(?:\*\*|(?<!:)\/\/|__|""|~~)(?=\S)/g;
@@ -69,6 +80,14 @@ export function toMermaidText(text) {
   return label.includes('<br/>') ? avoidMarkdown(label) : label;
 }
 
+/**
+ * The same for the names and members of classes and for the text on a line. There PlantUML does not underline what is
+ * between `__`, so `__init__` keeps them.
+ */
+export function toUnderscoredText(text) {
+  return toMermaidText(text.replace(/(?<!~)__/g, '~__'));
+}
+
 function avoidMarkdown(label) {
   return label.replace(MARKDOWN, (mark) => HARMLESS[mark]).replace(LIST_OR_HEADING, '#65279;');
 }
@@ -91,6 +110,11 @@ export function stackTexts(...texts) {
   return written.map((text) => (text.includes('<br/>') ? text : avoidMarkdown(text))).join('<br/>');
 }
 
+/** The texts of `<<Entity>> <<Root>>`. */
+export function stereotypeTexts(written) {
+  return [...written.matchAll(/<<(.*?)>>/g)].map((match) => toMermaidText(withoutSpot(match[1]))).filter(Boolean);
+}
+
 /** The text of a stereotype. `(S,#FF7700) Singleton` also says the letter and the colour of a circle. */
 export function withoutSpot(stereotype) {
   return stereotype.replace(/^\s*\([^)]*\)/, '').trim();
@@ -105,10 +129,12 @@ export function toPlainText(text) {
 }
 
 function plainLines(text) {
-  const unmarked = hideEscaped(text)
+  const unmarked = hideEscaped(text.replace(FORMULA, formulaCode))
     .replace(/\\t/g, ' ')
     .replace(/\\[nlr]|%newline\(\)|%n\(\)|<br\s*\/?>/g, LINE_BREAK)
     .replace(LINK, (_, url, label) => label.trim() || url)
+    .replace(GUILLEMETS, (_, words) => `«${words.trim()}»`)
+    .replace(CODE_LINE, '')
     .replace(LAST_TAG, (tag) => tag.replace(/./g, hideCharacter))
     .replace(STYLE_TAG, '');
   return withoutPairedMarks(unmarked)
@@ -142,6 +168,11 @@ function findSecondMark(text, mark, from) {
   let end = text.indexOf(mark, from);
   while (end !== -1 && /\s/.test(text[end - 1])) end = text.indexOf(mark, end + 1);
   return end;
+}
+
+/** In a formula, \neq is not a line break and `eq`. */
+function formulaCode(written, kind, code) {
+  return code.trim().replaceAll('\\', hideCharacter);
 }
 
 /** Moves the characters after a ~, or written with their number, to a private range where they are not markup. */
@@ -182,4 +213,9 @@ export function asOneText(lines) {
 
 export function unquote(text) {
   return text.replace(/^"(.*)"$/, '$1');
+}
+
+/** The same for a text that can have quotes inside too: `"buys" and "sells"` keeps its quotes. */
+export function unquoteWhole(text) {
+  return text.replace(/^"([^"]*)"$/, '$1');
 }

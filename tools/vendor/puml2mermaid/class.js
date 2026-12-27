@@ -1,19 +1,26 @@
 // Class diagrams, and the object and entity diagrams that share their statements.
 
-import { describeBody, hasColour, relationPattern, relationText } from './arrow.js';
+import {
+  describeBody, hasSocket, hasStyle, NO_END, NO_READING_DIRECTION, relationPattern, relationTexts,
+} from './arrow.js';
+import { ClassNames } from './class-names.js';
 import { boxStyle } from './colours.js';
 import { commonRules, heading, HIDE } from './common.js';
+import { Loops } from './loops.js';
 import { readMember } from './members.js';
-import { losesLetters, Names } from './names.js';
+import { Names } from './names.js';
 import { NOT_UNDERSTOOD, STYLING } from './reader.js';
 import { noteRules } from './notes.js';
 import { ADDRESS, COLOURS, HYPHENS, NO_ADDRESS, NO_MORE_DOTS, STEREOTYPE } from './patterns.js';
-import { NO_TEXT, stackTexts, toMermaidText, unquote, withoutSpot } from './text.js';
+import {
+  NO_TEXT, stackTexts, stereotypeTexts, toMermaidText, toPlainText, toUnderscoredText, unquote,
+} from './text.js';
 
 // A colon alone starts a label, but two are part of a name: shop::Order
 const PLAIN_NAME = String.raw`\.?[\p{L}\p{N}_$@\\?](?:[\p{L}\p{N}_.$@\\/?]|::)*${NO_MORE_DOTS}${HYPHENS}`;
 const GENERIC = String.raw`<[^-<>]+(?:<[^<>]*>[^<>]*)*>`;
 const NAME = String.raw`"[^"]+"|${PLAIN_NAME}(?:${GENERIC})?`;
+const NAME_WITH_PARAMETERS = new RegExp(`^(?<name>[^<]+)(?<generic>${GENERIC})$`);
 const RELATION = relationPattern(NAME);
 // A dot can be a line too, as in `A.B`, but `shop.Order : total` is a member of a class.
 const FULL_NAME = String.raw`[\p{L}\p{N}_$@]+(?:\.[\p{L}\p{N}_$@]+)+`;
@@ -49,13 +56,20 @@ const WORD = String.raw`(?:(?!\[\[)[^\s"{<#])+`;
 const WORDS = String.raw`${WORD}(?:\s+${WORD})*?`;
 const PACKAGE = new RegExp(
   String.raw`^(?<keyword>package|namespace|rectangle|folder|frame|node|cloud|database|component)`
-  + String.raw`(?:\s+(?<first>${NAME}|${WORDS}))?(?:\s+as\s+(?<second>${NAME}))?(?:\s*${STEREOTYPE})*`
+  + String.raw`(?:\s+(?<first>${NAME}|${WORDS}))?(?:\s+as\s+(?<second>${NAME}))?${STEREOTYPES}`
   + String.raw`${ADDRESS}(?<colours>${COLOURS})\s*\{(?<empty>\s*\})?$`,
   'iu',
 );
 
+// These say how the package looks, and PlantUML does not write them.
+const PACKAGE_SHAPE = /^\s*<<\s*(?:node|rectangle|folder|frame|cloud|database)\s*>>$/i;
+
 // In a map, `key *--> Order` is a line from the key to another object.
 const MAP_ENTRY = new RegExp(String.raw`^(?<key>.+?)(?<!\s)\s*\*-+>\s*(?<to>${NAME})$`, 'u');
+
+// In `shop::Order::total` the last name is the member.
+const MEMBER = /::(?:(?!::).)*$/;
+const NO_MEMBER = 'Mermaid joins the whole class, and not one of its members';
 
 const LEFT_HEADS = { '<|': '<|', '^': '<|', '<||': '<|', '*': '*', o: 'o', '<': '<', '<<': '<' };
 const RIGHT_HEADS = { '|>': '|>', '^': '|>', '||>': '|>', '*': '*', o: 'o', '>': '>', '>>': '>' };
@@ -69,12 +83,15 @@ class ClassDiagram {
   constructor(reader) {
     this.reader = reader;
     this.names = new Names();
-    this.classes = new Map();
-    this.shortNames = new Map();
+    this.classNames = new ClassNames();
+    this.classes = this.classNames.classes;
     this.scopes = [];
-    this.packages = new Set();
-    this.separator = '.';
+    // Where each part of the name of a package was first written.
+    this.packageLines = new Map();
+    // What is read in the packages that have an alias.
+    this.packageLabels = new Map();
     this.relations = [];
+    this.loops = new Loops(reader);
     this.notes = new Map();
     this.freeNotes = [];
     this.lastClass = null;
@@ -86,44 +103,48 @@ class ClassDiagram {
     return this.scopes.slice(Math.max(start, 0)).flatMap((scope) => scope.path);
   }
 
-  /** The class with this name, which is created on its first use. */
+  /** The class that a line, a note or a member is about. It is created on its first use. */
   find(written) {
-    const { path, name, generic } = splitName(written, this.separator);
-    const known = this.lookUp(path, name);
-    if (known) return known;
-    // A name with dots is complete. A short one belongs to the package around it.
-    const fullPath = path.length > 0 ? path : this.path;
-    const fullName = [...fullPath, name].join('.');
+    return this.lookUp(written) ?? this.findDeclared(written);
+  }
+
+  lookUp(written) {
+    return this.classNames.findClass(this.classNames.locate(written, this.path));
+  }
+
+  /** The class that is declared here, although there is another with the same name in another package. */
+  findDeclared(written) {
+    const place = this.classNames.locate(written, this.path);
+    return this.classes.get(place.fullName) ?? this.create(place);
+  }
+
+  create(place) {
+    const { path, name, generic } = place;
+    this.reader.checkDepth(path);
     const created = {
-      id: this.names.idFor(fullName),
-      label: toMermaidText(name + generic),
-      parameters: toMermaidText(generic),
-      path: fullPath,
+      id: this.names.idFor([...path, name].join('.')),
+      label: labelText(name + generic),
+      parameters: parametersText(generic),
+      path,
       stereotypes: [],
       members: [],
     };
-    this.classes.set(fullName, created);
-    if (!this.shortNames.has(name)) this.shortNames.set(name, created);
+    this.rememberPackage(path, this.reader.current);
+    this.classNames.addClass(place, created);
     return created;
-  }
-
-  /** Looks in the package around the name, then in the one around that, and so on. */
-  lookUp(path, name) {
-    const around = this.path;
-    for (let depth = around.length; depth >= 0; depth -= 1) {
-      const known = this.classes.get([...around.slice(0, depth), ...path, name].join('.'));
-      if (known) return known;
-    }
-    return path.length === 0 ? this.shortNames.get(name) : undefined;
   }
 
   declare(groups, line) {
     const { keyword, first, second, generic, stereotypes, parents, interfaces, body, inline } = groups;
     // Both `"Long name" as X` and `X as "Long name"` are valid.
     const isLabelFirst = second !== undefined && !second.startsWith('"');
-    const declared = this.find(isLabelFirst ? second : first);
-    if (second !== undefined) declared.label = toMermaidText(unquote(isLabelFirst ? first : second));
-    if (generic) this.setParameters(declared, toMermaidText(generic));
+    const declared = this.findDeclared(isLabelFirst ? second : first);
+    const label = isLabelFirst || second === undefined ? first : second;
+    // The name of an object is underlined in UML, as in `object "__cart : Cart__" as C`.
+    const isObject = /^(?:object|map)$/i.test(keyword);
+    if (isObject && label.startsWith('"')) declared.label = toMermaidText(unquote(label));
+    else if (second !== undefined) declared.label = labelText(unquote(label));
+    if (generic) this.setParameters(declared, parametersText(generic));
     this.lastClass = declared;
     this.decorate(declared, groups, line);
     this.addStereotypes(declared, KEYWORDS[keyword.toLowerCase().replace(/\s+/, ' ')], stereotypes);
@@ -146,15 +167,14 @@ class ClassDiagram {
   }
 
   addStereotypes(declared, own, written) {
-    const texts = [...written.matchAll(/<<(.*?)>>/g)].map((match) => toMermaidText(withoutSpot(match[1])));
-    for (const text of [own, ...texts]) {
+    for (const text of [own, ...stereotypeTexts(written)]) {
       if (text && !declared.stereotypes.includes(text)) declared.stereotypes.push(text);
     }
   }
 
   addParents(declared, names, arrow) {
     for (const name of splitOutsideGenerics(names ?? '')) {
-      this.relations.push({ from: declared, arrow, to: this.find(name) });
+      this.relations.push({ from: declared, arrow, to: this.findDeclared(name) });
     }
   }
 
@@ -175,26 +195,50 @@ class ClassDiagram {
       this.relations.push({ from: declared, arrow: '*--', to: this.find(to), label: key });
       return;
     }
-    const member = readMember(line.text);
-    if (member.text) declared.members.push(member.text);
-    if (member.separator) this.reader.lose(line, 'Mermaid has no headings between members');
+    const { text, problem } = readMember(line.text);
+    if (text) declared.members.push(text);
+    if (problem) this.reader.lose(line, problem);
   }
 
-  openPackage({ keyword, first, second, empty, colours, address }, line) {
-    if (colours) this.reader.lose(line, STYLING);
-    if (address) this.reader.lose(line, NO_ADDRESS);
-    const isAliasSecond = second !== undefined && !second.startsWith('"');
-    const name = unquote((isAliasSecond ? first : second ?? first) ?? keyword);
-    // Dots in a namespace are levels, as in Java. In quotes they are part of the text.
-    const isPlain = first === undefined || !first.startsWith('"');
-    const parts = this.separator ? name.split(this.separator).filter(Boolean) : [name];
-    const isComplete = parts.length > 1 && parts[0] === this.path[0];
-    const path = isPlain || isComplete ? parts : [name];
-    for (const used of [name, second, path.at(-1)]) this.packages.add(unquote(used ?? name));
-    if (path.some(losesLetters)) this.reader.lose(line, 'Mermaid does not take all the letters of this name');
-    this.scopes.push({ path, isComplete, classesBefore: this.classes.size });
+  openPackage(groups, line) {
+    this.loseLooks(groups, line);
+    const scope = this.readPackageName(groups);
+    this.rememberPackage(scope.path, line);
+    this.scopes.push({ ...scope, classesBefore: this.classes.size });
     this.reader.checkDepth(this.scopes);
-    if (empty) this.closeScope(line);
+    this.reader.checkDepth(this.path);
+    this.classNames.addPackage(this.path);
+    if (groups.empty) this.closeScope(line);
+  }
+
+  /** The path of a package and if it is complete, or if it goes inside the package around it. */
+  readPackageName({ keyword, first, second }) {
+    if (second !== undefined) {
+      const isAliasSecond = !second.startsWith('"');
+      const alias = unquote(isAliasSecond ? second : first);
+      const label = toPlainText(unquote(isAliasSecond ? first : second));
+      this.packageLabels.set([...this.path, alias].join('.'), label);
+      return { path: [alias], isComplete: false };
+    }
+    const name = unquote(first ?? keyword);
+    // Dots in a namespace are levels, as in Java. In quotes they are part of the text.
+    const isPlain = !first?.startsWith('"');
+    const parts = this.classNames.split(name);
+    const isComplete = parts.length > 1 && parts[0] === this.path[0];
+    return { path: (isPlain || isComplete ? parts : [name]).map(toPlainText), isComplete };
+  }
+
+  loseLooks({ stereotypes, colours, address }, line) {
+    const isShape = PACKAGE_SHAPE.test(stereotypes);
+    if (colours || isShape) this.reader.lose(line, STYLING);
+    if (stereotypes && !isShape) this.reader.lose(line, 'Mermaid has no stereotypes for packages');
+    if (address) this.reader.lose(line, NO_ADDRESS);
+  }
+
+  rememberPackage(path, line) {
+    for (const part of path) {
+      if (!this.packageLines.has(part)) this.packageLines.set(part, line);
+    }
   }
 
   closeScope(line) {
@@ -206,68 +250,86 @@ class ClassDiagram {
   }
 
   loseEmpty({ path }, line) {
-    if (path.length > 0) this.reader.lose(line, `the package ${path.at(-1)} has no new classes, so it is not drawn`);
+    if (path.length === 0) return;
+    const label = this.packageLabel([...this.path, ...path]);
+    this.reader.lose(line, `the package ${label} has no new classes, so it is not drawn`);
+  }
+
+  packageLabel(path) {
+    return this.packageLabels.get(path.join('.')) ?? path.at(-1);
   }
 
   relate(groups, line) {
     const { left = '', body, right = '' } = groups;
     const { isDotted, isHidden } = describeBody(body);
-    if (this.attachNote(groups)) {
+    if (this.attachNote(groups, line)) {
       if (groups.label) this.reader.lose(line, 'Mermaid has no text on the line of a note');
       return;
     }
-    if (this.isPackage(groups.from) || this.isPackage(groups.to)) {
+    const names = [groups.from, groups.to].map((name) => this.withoutMember(name));
+    if (names.some((name) => this.isPackage(name))) {
       this.reader.lose(line, 'Mermaid cannot join packages in a class diagram');
       return;
     }
-    const from = this.findEnd(groups.from);
-    const to = this.findEnd(groups.to);
+    const [from, to] = names.map((name) => this.find(name));
     this.lastRelation = null;
     if (isHidden) return;
-    if (hasColour(groups)) this.reader.lose(line, STYLING);
+    if (names[0] !== groups.from || names[1] !== groups.to) this.reader.lose(line, NO_MEMBER);
+    this.loops.add(from, to, line);
+    if (hasStyle(groups)) this.reader.lose(line, STYLING);
     const fromHead = LEFT_HEADS[left] ?? '';
     const toHead = RIGHT_HEADS[right] ?? '';
+    const { fromCount, words, toCount, hasDirection } = relationTexts(groups);
+    if (hasDirection) this.reader.lose(line, NO_READING_DIRECTION);
     this.lastRelation = {
       from,
-      fromCount: groups.fromCount ?? COUNTS[left],
+      fromCount: fromCount ?? COUNTS[left],
       arrow: `${fromHead}${isDotted ? '..' : '--'}${toHead}`,
-      toCount: groups.toCount ?? COUNTS[right],
+      toCount: toCount ?? COUNTS[right],
       to,
-      label: relationText(groups),
+      label: words,
     };
     this.relations.push(this.lastRelation);
     const isLost = (left && !fromHead && !COUNTS[left]) || (right && !toHead && !COUNTS[right]);
-    if (isLost) this.reader.lose(line, 'Mermaid does not have this end of a line');
+    if (isLost || hasSocket(groups)) this.reader.lose(line, NO_END);
   }
 
-  // In `Order::total --> Price` the line starts at a member. Mermaid only joins classes.
-  findEnd(name) {
-    const { path, name: ownName } = splitName(name, this.separator);
-    const isWhole = this.separator === '::' || name.startsWith('"') || this.lookUp(path, ownName);
-    return this.find(isWhole ? name : name.replace(/::.*$/, ''));
+  /** In `Order::total --> Price` the line starts at a member of the class Order. */
+  withoutMember(name) {
+    const isWhole = this.classNames.separator === '::' || name.startsWith('"') || this.lookUp(name);
+    return isWhole ? name : name.replace(MEMBER, '');
   }
 
   isPackage(name) {
-    const plain = unquote(name);
-    return this.packages.has(plain) && !this.lookUp([], plain);
+    return this.classNames.isPackage(this.classNames.locate(name, this.path), this.path);
   }
 
   /** `(Student, Course) .. Enrolment`: the third class says more about the line between the other two. */
   relateToLine({ first, second, third }, line) {
     this.reader.lose(line, 'Mermaid has no association classes, so it is joined to both ends');
     for (const name of [first, second]) {
-      this.relations.push({ from: this.findEnd(third), arrow: '..', to: this.findEnd(name) });
+      this.relations.push({ from: this.find(third), arrow: '..', to: this.find(name) });
     }
   }
 
   /** `N1 .. Order`, where N1 is a note, is not a relation: it says what the note is about. */
-  attachNote({ from, to }) {
+  attachNote({ from, to }, line) {
     const isFromNote = this.notes.has(from);
     if (!isFromNote && !this.notes.has(to)) return false;
     const note = this.notes.get(isFromNote ? from : to);
-    const other = isFromNote ? to : from;
-    if (!this.notes.has(other)) note.targets.push(this.findEnd(other));
+    note.targets.push(...this.noteTargets(isFromNote ? to : from, line));
     return true;
+  }
+
+  /** The class that a note is about, if Mermaid can join them. */
+  noteTargets(written, line) {
+    const name = this.withoutMember(written);
+    if (this.notes.has(name) || this.isPackage(name)) {
+      this.reader.lose(line, 'Mermaid can only join a note to a class');
+      return [];
+    }
+    if (name !== written) this.reader.lose(line, NO_MEMBER);
+    return [this.find(name)];
   }
 
   addToLine(text) {
@@ -276,9 +338,10 @@ class ClassDiagram {
     return true;
   }
 
-  addNote({ name, text, about }) {
-    const target = about ? this.findEnd(about) : about === null && this.lastClass;
-    const note = { text, targets: target ? [target] : [] };
+  addNote({ name, text, about, line }) {
+    const note = { text, targets: [] };
+    if (about) note.targets = this.noteTargets(about, line);
+    else if (about === null && this.lastClass) note.targets = [this.lastClass];
     if (name) this.notes.set(name, note);
     else this.freeNotes.push(note);
   }
@@ -310,9 +373,20 @@ class ClassDiagram {
   namespaceId(path) {
     const ids = path.map((part, index) => {
       const names = index === 0 ? this.names : new Names();
-      return names.readableIdFor(`package ${part}`, part);
+      const label = this.packageLabel(path.slice(0, index + 1));
+      const id = names.readableIdFor(`package ${part}`, label);
+      if (id !== label.normalize('NFC')) this.loseName(part, id);
+      return id;
     });
     return ids.join('.');
+  }
+
+  /** Once for each name, because a package is written again for each one inside it. */
+  loseName(part, id) {
+    const line = this.packageLines.get(part);
+    if (!line) return;
+    this.reader.lose(line, `Mermaid 11 has no labels for packages, so this one is drawn as ${id}`);
+    this.packageLines.delete(part);
   }
 }
 
@@ -330,9 +404,20 @@ function classLines({ id, label, stereotypes, members }, indent) {
   return [`${start} {`, ...content.map((text) => `${indent}  ${text}`), `${indent}}`];
 }
 
+/** The name of a class and its parameters, as in `Shop` and `Box<T>`. */
+function labelText(written) {
+  const { name, generic } = written.match(NAME_WITH_PARAMETERS)?.groups ?? { name: written, generic: '' };
+  return toUnderscoredText(name) + parametersText(generic);
+}
+
+/** `<T extends Set<S>>`. Its inside is a text of its own, because at the end of a text `<S>` is not markup. */
+function parametersText(generic) {
+  return generic ? `${toMermaidText('<')}${toMermaidText(generic.slice(1, -1))}${toMermaidText('>')}` : '';
+}
+
 function relationLine({ from, fromCount, arrow, toCount, to, label, note }) {
   const parts = [from.id, countText(fromCount), arrow, countText(toCount), to.id].filter(Boolean);
-  const text = stackTexts(label && toMermaidText(label), note);
+  const text = stackTexts(label && toUnderscoredText(label), note);
   return text ? `${parts.join(' ')} : ${text}` : parts.join(' ');
 }
 
@@ -343,14 +428,6 @@ function countText(count) {
 function noteLines({ text, targets }) {
   if (targets.length === 0) return [`  note "${text}"`];
   return targets.map(({ id }) => `  note for ${id} "${text}"`);
-}
-
-/** `shop.Order<T>` is the class Order, with T, in the package shop. */
-function splitName(written, separator) {
-  if (written.startsWith('"')) return { path: [], name: unquote(written), generic: '' };
-  const [, plain, generic] = written.match(/^([^<]*)(<.*>)?$/) ?? [null, written, ''];
-  const parts = separator ? plain.split(separator).filter(Boolean) : [plain];
-  return { path: parts.slice(0, -1), name: parts.at(-1) ?? plain, generic: generic ?? '' };
 }
 
 /** The names between the commas. The first comma of `Map<K, V>, Closeable` is part of a name. */
@@ -379,7 +456,7 @@ export function readClass(reader) {
       name: NAME, addNote: (note) => diagram.addNote(note), addToLine: (text) => diagram.addToLine(text),
     }),
     { pattern: /^set\s+(?:namespaceSeparator|separator)\s+(?<separator>\S+)$/i,
-      read: ({ separator }) => { diagram.separator = separator.toLowerCase() === 'none' ? null : separator; } },
+      read: ({ separator }) => diagram.classNames.setSeparator(separator) },
     { pattern: HIDE, read: (_, line) => reader.lose(line, 'nothing is hidden') },
     { pattern: DECLARATION, read: (groups, line) => diagram.declare(groups, line) },
     { pattern: /^together\s*\{$/i, read: () => diagram.scopes.push({ path: [], classesBefore: 0 }) },

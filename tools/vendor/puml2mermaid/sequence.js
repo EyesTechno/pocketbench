@@ -1,9 +1,11 @@
 // Sequence diagrams.
 
+import { describeBody } from './arrow.js';
 import { backgroundOf } from './colours.js';
-import { commonRules, heading } from './common.js';
-import { declaration, Lives } from './lives.js';
-import { Names } from './names.js';
+import { COMMAND_END, commonRules, heading, HIDE } from './common.js';
+import { Lives } from './lives.js';
+import { numberRules, Numbers } from './numbers.js';
+import { Participants } from './participants.js';
 import { HYPHENS, STEREOTYPE, STEREOTYPE_TEXT } from './patterns.js';
 import { NOT_UNDERSTOOD, STYLING } from './reader.js';
 import { joinLines, NO_TEXT, stackTexts, toBlockText, toMermaidText, unquote, withoutSpot } from './text.js';
@@ -11,7 +13,7 @@ import { joinLines, NO_TEXT, stackTexts, toBlockText, toMermaidText, unquote, wi
 const NAME = String.raw`"[^"]+"|[\p{L}\p{N}_.@$/]+${HYPHENS}`;
 const LEFT_HEAD = String.raw`(?:[ox](?=[-<\\/]))?(?:<<|<|\\\\|\\|//|/)?`;
 const RIGHT_HEAD = String.raw`(?:>>|>|\\\\|\\|//|/)?(?:[ox](?=[\s"\]]))?`;
-const LINE = String.raw`(?:\[#[^\]]*\])?-+(?:\[[^\]]*\]-*)?(?!-)`;
+const LINE = String.raw`(?:\[(?:#|hidden)[^\]]*\])?-+(?:\[[^\]]*\]-*)?(?!-)`;
 const MARK = String.raw`\+\+|--|\*\*|!!`;
 const COLOUR = String.raw`#[\w#\\/|-]+`;
 
@@ -31,8 +33,6 @@ const PARTICIPANT = new RegExp(
   'iu',
 );
 
-// The name of the participant for arrows such as `[-> A`. No real name can have a line break.
-const OUTSIDE = 'outside\n';
 const isParticipant = (end) => end !== undefined && !/^[[\]?]$/.test(end);
 const SEPARATOR_LINE = /^(?:--+|==+|\.\.+|__+)$/;
 const GREY = 'rgba(128, 128, 128, 0.1)';
@@ -44,51 +44,22 @@ class SequenceDiagram {
   constructor(reader) {
     this.reader = reader;
     this.lives = new Lives(reader);
-    this.names = new Names();
-    this.participants = new Map();
-    this.boxes = [];
-    this.openBoxes = [];
+    this.numbers = new Numbers(reader);
+    this.participants = new Participants(reader);
     this.body = [];
     this.blocks = [];
     this.active = [];
+    // The messages that made someone active. A `return` answers the last one.
+    this.calls = [];
     this.lastMessage = null;
     this.activatesAlone = false;
-  }
-
-  participant(name) {
-    const key = unquote(name);
-    if (!this.participants.has(key)) {
-      const participant = { id: this.names.idFor(key), label: toMermaidText(key), kind: 'participant', order: 0 };
-      this.participants.set(key, participant);
-    }
-    return this.participants.get(key);
-  }
-
-  /** Also one that was used before the box. */
-  putInBox(participant) {
-    const box = this.openBoxes.at(-1);
-    if (!box || box.hasOthers || participant.isInBox) return;
-    box.members.push(participant);
-    participant.isInBox = true;
-  }
-
-  openBox(title, colour, line) {
-    const around = this.openBoxes.at(-1);
-    if (around && !around.hasOthers) {
-      this.reader.lose(around.line, 'Mermaid has no boxes inside others, so only the inner ones are drawn');
-      for (const participant of around.members) participant.isInBox = false;
-      Object.assign(around, { hasOthers: true, members: [] });
-    }
-    const box = { title, colour, line, members: [] };
-    this.boxes.push(box);
-    this.openBoxes.push(box);
   }
 
   declare({ create, kind, first, second, stereotype, order, colour }, line) {
     // Both `"Long name" as X` and `X as "Long name"` are valid.
     const isLabelFirst = second !== undefined && !second.startsWith('"');
-    const participant = this.participant(isLabelFirst ? second : first);
-    this.putInBox(participant);
+    const participant = this.participants.find(isLabelFirst ? second : first);
+    this.participants.putInBox(participant);
     if (second !== undefined) participant.label = toMermaidText(unquote(isLabelFirst ? first : second));
     const kindText = toMermaidText(withoutSpot(stereotype ?? ''));
     if (kindText) participant.label = stackTexts(`«${kindText}»`, participant.label);
@@ -112,13 +83,7 @@ class SequenceDiagram {
   }
 
   end(name, side) {
-    if (isParticipant(name)) return this.participant(name);
-    if (!this.participants.has(OUTSIDE)) {
-      const outside = this.participant(OUTSIDE);
-      outside.label = 'outside';
-      outside.order = side === 'left' ? -Infinity : Infinity;
-    }
-    return this.participant(OUTSIDE);
+    return isParticipant(name) ? this.participants.find(name) : this.participants.findOutside(side);
   }
 
   message(groups, line) {
@@ -135,38 +100,65 @@ class SequenceDiagram {
     const text = groups.text ? toMermaidText(groups.text) : '';
     if (groups.marks.includes('**')) this.lives.create(to, line);
     if (groups.line.includes('#') || groups.colour) this.reader.lose(line, STYLING);
-    this.writeMessage(from, mermaidArrow(groups), to, text);
+    if (describeBody(groups.line).isHidden) {
+      this.hideMessage(from, to);
+    } else {
+      const heads = isReversed ? { start: groups.right, end: groups.left } : { start: groups.left, end: groups.right };
+      this.loseHeads(heads, line);
+      this.writeMessage(from, mermaidArrow(groups.line, heads), to, text);
+    }
     this.applyMarks(groups.marks, from, to, line);
+  }
+
+  loseHeads({ start, end }, line) {
+    if (/o/.test(start + end)) this.reader.lose(line, 'Mermaid has no circle at the end of a message');
+    if (/[\\/]/.test(start + end)) this.reader.lose(line, 'Mermaid 11.4 has no arrows with half a head');
+    if (/x/.test(start)) this.reader.lose(line, 'Mermaid has no cross at the start of a message');
+  }
+
+  /** PlantUML does not draw it, but it has a number, and the next note is about it. */
+  hideMessage(from, to) {
+    this.lastMessage = { from, to };
+    this.numbers.count();
+    if (this.numbers.isOn) this.write(this.numbers.turnOn());
   }
 
   writeMessage(from, arrow, to, text) {
     this.lives.message(this.write(`${from.id}${arrow}${to.id}: ${text || NO_TEXT}`), from, to);
+    this.numbers.count();
     this.lastMessage = { from, to };
   }
 
   applyMarks(marks, from, to, line) {
     for (const mark of marks.match(/\+\+|--|\*\*|!!/g) ?? []) {
-      if (mark === '++') this.activate(to, from);
+      if (mark === '++') this.activate(to);
       if (mark === '--') this.deactivate(from, line);
       if (mark === '!!') this.destroy(to, line);
     }
-    if (this.activatesAlone && !marks.includes('++')) this.activate(to, from);
+    if (this.activatesAlone && !marks.includes('++')) this.activate(to);
   }
 
   destroy(participant, line) {
     this.lives.end(participant, line);
-    while (this.active.some((entry) => entry.participant === participant)) this.deactivate(participant, line);
+    while (this.active.includes(participant)) this.stop(participant, line);
   }
 
-  activate(participant, caller) {
+  activate(participant) {
     this.lives.use(participant);
-    this.active.push({ participant, caller });
+    this.active.push(participant);
+    if (this.lastMessage) this.calls.push(this.lastMessage);
     this.write(`activate ${participant.id}`, { activates: participant });
   }
 
-  // Mermaid refuses to deactivate what is not active; PlantUML does not mind.
+  /** As in PlantUML, the last call is over then, also if it was for another participant. */
   deactivate(participant, line) {
-    const index = this.active.findLastIndex((entry) => entry.participant === participant);
+    this.calls.pop();
+    this.stop(participant, line);
+  }
+
+  // Mermaid refuses to deactivate what is not active; PlantUML does not mind.
+  stop(participant, line) {
+    const index = this.active.lastIndexOf(participant);
     if (index === -1) {
       if (this.lives.ended.has(participant)) return;
       this.reader.lose(line, 'it was not active');
@@ -177,16 +169,15 @@ class SequenceDiagram {
   }
 
   returnToCaller(text, line) {
-    const last = this.active.at(-1);
-    const wasCalled = Boolean(last?.caller);
-    if (!wasCalled && !this.lastMessage) {
+    const call = this.calls.pop();
+    const answered = call ?? this.lastMessage;
+    if (!answered) {
       this.reader.lose(line, 'there is no message to return from');
       return;
     }
-    const from = wasCalled ? last.participant : this.lastMessage.to;
-    const to = wasCalled ? last.caller : this.lastMessage.from;
-    this.writeMessage(from, '-->>', to, toMermaidText(text));
-    if (wasCalled) this.deactivate(from, line);
+    const { from: caller, to: called } = answered;
+    this.writeMessage(called, '-->>', caller, toMermaidText(text));
+    if (call && this.active.includes(called)) this.stop(called, line);
   }
 
   openBlock(kind, written) {
@@ -225,7 +216,7 @@ class SequenceDiagram {
   }
 
   note({ side, who }, text) {
-    const participants = who ? who.split(',').map((name) => this.participant(name.trim())) : [];
+    const participants = who ? who.split(',').map((name) => this.participants.find(name.trim())) : [];
     const place = side.toLowerCase();
     for (const participant of participants) this.lives.use(participant);
     if (place === 'across') {
@@ -244,23 +235,18 @@ class SequenceDiagram {
   endOfLastMessage(place) {
     if (!this.lastMessage) return undefined;
     const { from, to } = this.lastMessage;
-    const known = this.sorted();
+    // Mermaid puts the ones that a message creates after the rest.
+    const { created } = this.lives;
+    const known = [...this.participants.sortedWithout(created), ...created];
     const isFromFirst = known.indexOf(from) <= known.indexOf(to);
     return isFromFirst === (place === 'left') ? from : to;
-  }
-
-  /** From left to right. Mermaid puts the ones that a message creates after the rest. */
-  sorted() {
-    const { created } = this.lives;
-    const others = [...this.participants.values()].filter((participant) => !created.includes(participant));
-    return [...others.sort((one, other) => compareOrder(one.order, other.order)), ...created];
   }
 
   toMermaid(settings) {
     while (this.blocks.length > 0) this.closeBlock();
     this.lives.finish();
-    const participants = this.sorted().filter((participant) => !this.lives.created.includes(participant));
-    const lines = [...heading('sequenceDiagram', settings.title), ...this.declarations(participants)];
+    const participants = this.participants.sortedWithout(this.lives.created);
+    const lines = [...heading('sequenceDiagram', settings.title), ...this.participants.declarations(participants)];
     for (const entry of this.body) {
       const { text, across, depth } = entry;
       if (this.lives.isRepeated(entry, this.body)) continue;
@@ -271,33 +257,6 @@ class SequenceDiagram {
     }
     return lines.join('\n');
   }
-
-  declarations(participants) {
-    const lines = [];
-    const written = new Set();
-    for (const participant of participants) {
-      if (written.has(participant)) continue;
-      const box = this.boxes.find(({ members }) => members.includes(participant));
-      if (!box) {
-        lines.push(`  ${declaration(participant)}`);
-        continue;
-      }
-      const members = participants.filter((candidate) => box.members.includes(candidate));
-      lines.push(`  box ${box.colour} ${box.title}`.trimEnd());
-      for (const member of members) {
-        lines.push(`    ${declaration(member)}`);
-        written.add(member);
-      }
-      lines.push('  end');
-    }
-    return lines;
-  }
-}
-
-// Subtracting would give NaN for two equal infinities.
-function compareOrder(one, other) {
-  if (one === other) return 0;
-  return one < other ? -1 : 1;
 }
 
 function ends(participants) {
@@ -306,14 +265,16 @@ function ends(participants) {
   return first === last ? first : `${first},${last}`;
 }
 
-function mermaidArrow({ left, line, right }) {
+const HEAD = /[<>\\/]/;
+
+function mermaidArrow(line, { start, end }) {
   const isDotted = line.replace(/\[.*?\]/g, '').length > 1;
   const dashes = isDotted ? '--' : '-';
-  const heads = left + right;
-  if (/x/.test(heads)) return `${dashes}x`;
-  if (/[<\\/]/.test(left) && /[>\\/]/.test(right)) return `<<${dashes}>>`;
+  const heads = start + end;
+  if (/x/.test(end)) return `${dashes}x`;
+  if (HEAD.test(start) && HEAD.test(end)) return `<<${dashes}>>`;
   if (/>>|<<|\\\\|\/\//.test(heads)) return `${dashes})`;
-  return /[<>\\/]/.test(heads) ? `${dashes}>>` : `${dashes}>`;
+  return HEAD.test(heads) ? `${dashes}>>` : `${dashes}>`;
 }
 
 const NOTE_PLACE = String.raw`(?<side>left|right|over|across)(?:\s+of)?`;
@@ -396,10 +357,11 @@ function blockRules(diagram) {
     {
       pattern: BOX,
       read: ({ title, colour }, line) => {
-        diagram.openBox(toMermaidText(unquote(title ?? '')), backgroundOf(colour) ?? 'transparent', line);
+        const background = backgroundOf(colour) ?? 'transparent';
+        diagram.participants.openBox(toMermaidText(unquote(title ?? '')), background, line);
       },
     },
-    { pattern: /^end ?box$/i, read: () => { diagram.openBoxes.pop(); } },
+    { pattern: /^end ?box$/i, read: () => diagram.participants.closeBox() },
     { pattern: /^end(?:\s+(?:alt|opt|loop|par|break|critical|group))?$/i, read: (_, line) => diagram.closeBlock(line) },
   ];
 }
@@ -411,37 +373,22 @@ function activationRules(diagram) {
       pattern: new RegExp(String.raw`^activate\s+${target}(?<colours>(?:\s*${COLOUR}(?:\s+${COLOUR})*)?)$`, 'iu'),
       read: ({ name, colours }, line, reader) => {
         if (colours) reader.lose(line, STYLING);
-        diagram.activate(diagram.participant(name), diagram.lastMessage?.from);
+        diagram.activate(diagram.participants.find(name));
       },
     },
     {
       pattern: new RegExp(String.raw`^deactivate\s+${target}$`, 'iu'),
-      read: ({ name }, line) => diagram.deactivate(diagram.participant(name), line),
+      read: ({ name }, line) => diagram.deactivate(diagram.participants.find(name), line),
     },
-    { pattern: /^deactivate$/i, read: (_, line) => diagram.deactivate(diagram.active.at(-1)?.participant, line) },
+    { pattern: /^deactivate$/i, read: (_, line) => diagram.deactivate(diagram.active.at(-1), line) },
     {
       pattern: new RegExp(String.raw`^destroy\s+${target}$`, 'iu'),
-      read: ({ name }, line) => diagram.destroy(diagram.participant(name), line),
+      read: ({ name }, line) => diagram.destroy(diagram.participants.find(name), line),
     },
-    { pattern: /^return(?:\s+(?<text>.*))?$/i, read: ({ text }, line) => diagram.returnToCaller(text ?? '', line) },
+    // `return: paid` is also valid, and PlantUML draws its colon.
+    { pattern: /^return(?:\s+|(?=:)|$)(?<text>.*)$/i, read: ({ text }, line) => diagram.returnToCaller(text, line) },
     { pattern: /^autoactivate\s+(?<value>on|off)$/i,
       read: ({ value }) => { diagram.activatesAlone = value.toLowerCase() === 'on'; } },
-  ];
-}
-
-function numberRules(diagram) {
-  return [
-    { pattern: /^autonumber(?<numbers>(?:\s+\d+){0,2})$/i,
-      read: ({ numbers }) => diagram.write(`autonumber${numbers}`) },
-    { pattern: /^autonumber\s+stop$/i, read: () => diagram.write('autonumber off') },
-    { pattern: /^autonumber\s+resume\b.*$/i, read: () => diagram.write('autonumber') },
-    {
-      pattern: /^autonumber\b/i,
-      read: (_, line, reader) => {
-        diagram.write('autonumber');
-        reader.lose(line, 'Mermaid cannot format the numbers');
-      },
-    },
   ];
 }
 
@@ -453,8 +400,12 @@ export function readSequence(reader) {
     ...noteRules(diagram),
     ...blockRules(diagram),
     ...activationRules(diagram),
-    ...numberRules(diagram),
-    { pattern: /^(newpage|hide|show)\b/i, read: (_, line) => reader.lose(line, STYLING) },
+    ...numberRules(diagram.numbers, (text) => diagram.write(text)),
+    { pattern: HIDE, read: (_, line) => reader.lose(line, STYLING) },
+    {
+      pattern: new RegExp(`^newpage${COMMAND_END}`, 'i'),
+      read: (_, line) => reader.lose(line, 'Mermaid has no pages, so all of them are in the same drawing'),
+    },
     { pattern: MESSAGE, read: (groups, line) => diagram.message(groups, line) },
     // Without a keyword a lone name is not a participant, but a statement that we do not know.
     {

@@ -1,15 +1,18 @@
 // Gives every PlantUML name an id that Mermaid accepts: letters, digits and underscores, and no reserved word.
 
 const RESERVED = new Set([
-  'accdescr', 'acctitle', 'activate', 'actor', 'alt', 'and', 'as', 'autonumber', 'box', 'break', 'call', 'class',
-  'classdef', 'classdiagram', 'click', 'create', 'critical', 'cssclass', 'deactivate', 'default', 'destroy',
-  'direction', 'else', 'end', 'flowchart', 'graph', 'href', 'interpolate', 'link', 'linkstyle', 'links', 'loop',
-  'namespace', 'note', 'opt', 'option', 'over', 'par', 'participant', 'rect', 'state', 'style', 'subgraph', 'title',
+  'accdescr', 'acctitle', 'activate', 'actor', 'alt', 'and', 'as', 'autonumber', 'box', 'break', 'call', 'callback',
+  'class', 'classdef', 'classdiagram', 'click', 'create', 'critical', 'cssclass', 'deactivate', 'default', 'destroy',
+  'details', 'direction', 'else', 'end', 'flowchart', 'graph', 'href', 'interpolate', 'link', 'linkstyle', 'links',
+  'loop', 'namespace', 'note', 'o', 'off', 'opt', 'option', 'over', 'par', 'par_over', 'participant', 'properties',
+  'rect', 'scale', 'sequencediagram', 'state', 'statediagram', 'style', 'subgraph', 'title',
+  // Mermaid 11 calls the whole diagram `root`, and looks for the others in an object of JavaScript, which has these.
+  'root', 'constructor', 'hasownproperty', 'isprototypeof', 'propertyisenumerable', 'tolocalestring', 'tostring',
+  'valueof',
 ]);
 
 // Mermaid does not take accents that are apart from their letter, nor the letters after U+FFFF.
 const NOT_READABLE = /(?:[^\p{L}0-9]|[\u{10000}-\u{10FFFF}])+/gu;
-const LETTER_OR_NUMBER = /[\p{L}\p{M}\p{N}]/gu;
 
 export class Names {
   constructor() {
@@ -47,10 +50,4 @@ function toWords(name, separators) {
 
 function toReadable(name) {
   return toWords(name.normalize('NFC'), NOT_READABLE);
-}
-
-/** If readableIdFor would leave out some letters or numbers of this name. */
-export function losesLetters(name) {
-  const count = (text) => text.match(LETTER_OR_NUMBER)?.length ?? 0;
-  return count(toReadable(name)) < count(name.normalize('NFC'));
 }

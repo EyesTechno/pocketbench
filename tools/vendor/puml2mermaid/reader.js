@@ -1,7 +1,6 @@
 // Goes through the lines of a diagram and applies the first rule that fits each one.
 // A rule is { pattern, read(groups, line, reader) }, and has isFor(line, nextLine) if the pattern is not enough.
-// What no rule understands becomes a loss, so nothing
-// disappears without the user knowing.
+// What no rule understands becomes a loss, so nothing disappears without the user knowing.
 
 export const NOT_UNDERSTOOD = 'not understood';
 // The reason of what only changes how the diagram looks.
@@ -20,10 +19,14 @@ export class Reader {
     this.missingEnds = new Set();
   }
 
+  /** The last line that was read. */
+  get current() {
+    return this.lines[this.position - 1];
+  }
+
   next() {
-    const line = this.lines[this.position];
     this.position += 1;
-    return line;
+    return this.current;
   }
 
   /** The lines up to the one that fits `end`, which is read too. Without an end, nothing is taken. */

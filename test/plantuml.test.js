@@ -127,7 +127,7 @@ const FOLDER = new URL("../tools/vendor/puml2mermaid/", import.meta.url);
 // reader.lose(line, 'it was not active') or problem: `@start${tag} diagrams are not supported yet`
 const REASON = /\b(?:lose|loseAs|skipBlock|reason:|problem:)[^;\n]*?(?:'([^'\n]+ [^'\n]+)'|`([^`\n]+ [^`\n]+)`)/g;
 // const NOT_UNDERSTOOD = 'not understood';
-const NAMED_REASON = /const (?:NO|NOT|PREPROCESSOR|TOO)[A-Z_]* =\s+(?:'([a-z]+ [^'\n]+)'|`([a-z]+ [^`\n]+)`)/g;
+const NAMED_REASON = /const (?:NO|NOT|PREPROCESSOR|TOO)[A-Z_]* =\s+(?:'([A-Za-z]+ [^'\n]+)'|`([A-Za-z]+ [^`\n]+)`)/g;
 // Of an !include: throw new Error('nothing is downloaded')
 const NOT_INCLUDED = /throw new Error\('([^']+)'\)/g;
 
