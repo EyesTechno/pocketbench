@@ -7,6 +7,9 @@ const WIDE_QUERY = 40;
 
 const isEnd = (item) => item?.kind === "end";
 
+// Their OR is not of a condition: CREATE OR REPLACE, and INSERT OR UPDATE in a trigger.
+const COMMANDS = /^(create|insert|update|delete)$/;
+
 function gapBetween(earlier, previous, token) {
   if (previous && (isEnd(previous) || isEnd(token))) return "\n";
   return needsSpace(earlier, previous, token) ? " " : "";
@@ -166,8 +169,9 @@ export class Lines {
       }
 
       if (item.low === "between") betweens++;
+      const isCondition = /^(and|or)$/.test(item.low) && !COMMANDS.test(items[at - 1]?.low);
       if (item.low === "and" && betweens) betweens--;
-      else if ((item.low === "and" || item.low === "or") && !this.#isEmpty) this.#newLine(inner);
+      else if (isCondition && !this.#isEmpty) this.#newLine(inner);
 
       this.#item(item, this.#level);
 
