@@ -33,6 +33,7 @@ test("looks at the value of a simple header", () => {
     'Content-Type: multipart/form-data; boundary="x"',
     "Range: bytes=-5",
     "Range: bytes=0-1,3-4",
+    "Range: bytes=9-3",
   ]) {
     assert.ok(asks(request), request);
   }

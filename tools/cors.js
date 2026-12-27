@@ -11,12 +11,18 @@ const LONGEST_SIMPLE = 128;
 const UNSAFE = /[\0-\x08\x0a-\x1f"():<>?@[\\\]{}\x7f]/;
 const isLanguage = (value) => /^[\w *,.;=-]*$/.test(value) && !value.includes("_");
 
+// bytes=5- is simple, and bytes=9-3 is not a range.
+function isRange(value) {
+  const [match, start, end] = /^bytes=(\d+)-(\d*)$/.exec(value) ?? [];
+  return match !== undefined && (end === "" || BigInt(start) <= BigInt(end));
+}
+
 const SIMPLE_HEADERS = {
   accept: (value) => !UNSAFE.test(value),
   "accept-language": isLanguage,
   "content-language": isLanguage,
   "content-type": (value) => !UNSAFE.test(value) && SIMPLE_TYPES.includes(value.split(";")[0].trim().toLowerCase()),
-  range: (value) => /^bytes=\d+-\d*$/.test(value),
+  range: isRange,
 };
 
 // Code cannot set these: browsers drop them without a word ("forbidden request-header" in the Fetch standard).
