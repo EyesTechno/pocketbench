@@ -1,4 +1,16 @@
 import { digest, countBits, fromBase64, toHex } from "./bytes.js";
+import {
+  OBJECT_ID,
+  SHORT_DATE,
+  TRUE_OR_FALSE,
+  UTF16,
+  UTF8,
+  children,
+  content,
+  inside,
+  read,
+  withoutVersion,
+} from "./der.js";
 import { fail } from "./fail.js";
 import { plainPem } from "./pem.js";
 
@@ -10,49 +22,13 @@ const REQUESTED_EXTENSIONS = "1.2.840.113549.1.9.14";
 
 const broken = () => fail("This certificate is damaged or incomplete.", "Este certificado está dañado o incompleto.");
 
-// The tags of the pieces.
-const TRUE_OR_FALSE = 1;
-const OBJECT_ID = 6;
-const UTF8 = 12;
-const SHORT_DATE = 23;
-const UTF16 = 30;
-const VERSION = 0xa0;
+// The tags of the pieces that only certificates have.
 const EXTENSIONS = 0xa3;
 const NAME_EMAIL = 0x81;
 const NAME_DOMAIN = 0x82;
 const NAME_URL = 0x86;
 const NAME_IP = 0x87;
 
-// Certificates are nested pieces: a tag, a length and the content (DER).
-function read(bytes, at = 0, limit = bytes.length) {
-  let start = at + 2;
-  let length = bytes[at + 1];
-  if (start > limit || (bytes[at] & 31) === 31) throw broken();
-  // The length of a long piece takes several bytes, and the first one says how many.
-  if (length > 127) {
-    const count = length & 127;
-    if (!count || count > 4 || start + count > limit) throw broken();
-    length = 0;
-    for (const byte of bytes.subarray(start, start + count)) length = length * 256 + byte;
-    start += count;
-  }
-  if (start + length > limit) throw broken();
-  return { tag: bytes[at], start, end: start + length, bytes };
-}
-
-function children(node) {
-  const list = [];
-  let at = node.start;
-  while (at < node.end) {
-    const child = read(node.bytes, at, node.end);
-    list.push(child);
-    at = child.end;
-  }
-  return list;
-}
-
-const content = (node) => node.bytes.subarray(node.start, node.end);
-const inside = (node) => read(node.bytes, node.start, node.end);
 const withColons = (bytes) => toHex(bytes).toUpperCase().match(/../g)?.join(":") || "";
 
 // An identifier such as 2.5.4.3. Each number takes several bytes, and only the last one is below 128.
@@ -283,7 +259,7 @@ function readRequest([, subject, key, attributes]) {
 }
 
 function readCertificate(parts) {
-  const [serial, , issuer, dates, subject, key] = parts[0].tag === VERSION ? parts.slice(1) : parts;
+  const [serial, , issuer, dates, subject, key] = withoutVersion(parts);
   const extensions = parts.find((part) => part.tag === EXTENSIONS);
   return { subject, key, serial, issuer, dates, extensions: extensions && inside(extensions) };
 }

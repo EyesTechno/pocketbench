@@ -1,5 +1,5 @@
 // What single tools need from the page, and that all of them work.
-import { createHash } from "node:crypto";
+import { createHash, generateKeyPairSync } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import * as tools from "../tools/index.js";
 import { download, example, expectAccessible, expectNoSideScroll } from "./helpers.js";
@@ -126,6 +126,21 @@ test("hashes a binary file as it is, and keeps it when the language changes", as
   await expect(page.locator("pre").first()).toHaveText(digest("sha256", buffer));
   await page.locator("#field-algorithm").selectOption("MD5"); // In a worker.
   await expect(page.locator("pre").first()).toHaveText(digest("md5", buffer));
+});
+
+test("reads the older formats of keys, which no browser knows", async ({ page }) => {
+  await page.goto("/#jwk");
+  for (const [kind, options, type] of [
+    ["rsa", { modulusLength: 2048 }, "pkcs1"],
+    ["ec", { namedCurve: "P-256" }, "sec1"],
+    ["ec", { namedCurve: "P-521" }, "sec1"],
+  ]) {
+    const { publicKey, privateKey } = generateKeyPairSync(kind, options);
+    await page.locator("#field-text").fill(privateKey.export({ type, format: "pem" }));
+    const { x, n } = publicKey.export({ format: "jwk" });
+    await expect(page.locator("pre").first()).toContainText(x ?? n);
+    await expect(page.locator("pre").nth(1)).toContainText(privateKey.export({ format: "jwk" }).d);
+  }
 });
 
 test("keeps a two-step code up to date without moving the focus", async ({ page }) => {

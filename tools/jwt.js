@@ -1,7 +1,7 @@
 import { fail } from "./fail.js";
 import { fromBase64, utf8 } from "./bytes.js";
+import { readPemKey } from "./key-read.js";
 import { isLongNumber, isRecord, parseJson } from "./parse-json.js";
-import { plainPem } from "./pem.js";
 
 // Throws if the part is not an object in Base64.
 function decode(part) {
@@ -83,28 +83,20 @@ function readSecret(text, isBase64) {
   }
 }
 
-function readPublicKey(pem, alg) {
-  if (pem?.[1] !== "PUBLIC KEY") {
-    throw fail(
-      `${alg} needs a public key: PEM that starts with -----BEGIN PUBLIC KEY-----, or a JWK.`,
-      `${alg} necesita una clave pública: PEM que empiece por -----BEGIN PUBLIC KEY-----, o un JWK.`,
-    );
-  }
-  try {
-    return ["spki", fromBase64(pem[2])];
-  } catch {
-    throw fail("The key is not valid Base64.", "La clave no es Base64 válido.");
-  }
+function readPublicKey(text, alg) {
+  const key = readPemKey(text);
+  if (key && !key.isPrivate) return ["spki", key.bytes];
+  throw fail(
+    `${alg} needs a public key: PEM that starts with -----BEGIN PUBLIC KEY-----, a certificate or a JWK.`,
+    `${alg} necesita una clave pública: PEM que empiece por -----BEGIN PUBLIC KEY-----, un certificado o un JWK.`,
+  );
 }
 
 function readKey(text, isBase64, { alg, kid }) {
   if (/^\s*\{/.test(text)) return readJwk(text, kid);
-  const isShared = alg.startsWith("HS");
-  // A shared secret is used as it is written.
-  const pem = (isShared ? text : plainPem(text)).match(/-----BEGIN ([A-Z0-9 ]+)-----([^-]*)-----END /);
-  if (!isShared) return readPublicKey(pem, alg);
+  if (!alg.startsWith("HS")) return readPublicKey(text, alg);
   // Accepting a public key as a secret is a known attack: anyone could sign with it.
-  if (pem) {
+  if (/-----BEGIN [A-Z0-9 ]+-----/.test(text)) {
     throw fail(
       `${alg} uses a shared secret, not a PEM key. If you expected a public key, do not trust this token.`,
       `${alg} usa un secreto compartido, no una clave PEM. Si esperabas una clave pública, no te fíes de este token.`,

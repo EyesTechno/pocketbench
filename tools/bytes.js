@@ -24,6 +24,16 @@ export function fromBase64(text) {
   return bytes;
 }
 
+export function joinBytes(parts) {
+  const bytes = new Uint8Array(parts.reduce((sum, { length }) => sum + length, 0));
+  let at = 0;
+  for (const part of parts) {
+    bytes.set(part, at);
+    at += part.length;
+  }
+  return bytes;
+}
+
 // The bits of a number written in bytes, without the zeros in front.
 export function countBits(number) {
   const first = number.findIndex((byte) => byte);

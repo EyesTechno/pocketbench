@@ -1,7 +1,7 @@
-import { digest, fromBase64, toBase64Url, utf8 } from "./bytes.js";
+import { digest, toBase64Url, utf8 } from "./bytes.js";
 import { fail } from "./fail.js";
 import { writePem } from "./key-formats.js";
-import { plainPem } from "./pem.js";
+import { readPemKey } from "./key-read.js";
 
 // What the browser can read. The hash is only needed to import: it is not part of the key.
 const KINDS = [
@@ -77,38 +77,13 @@ function readJwk(text) {
   return pick(jwk, [...PUBLIC, ...PRIVATE]);
 }
 
-// Returns whether the key is private, and its bytes.
 function readPem(text) {
-  const [match, type, body] = text.match(/-----BEGIN ([A-Z0-9 ]+)-----([^-]*)-----END /) || [];
-  if (!match) {
-    throw fail(
-      "Paste a key that starts with -----BEGIN, or a JWK.",
-      "Pega una clave que empiece por -----BEGIN, o un JWK.",
-    );
-  }
-  if (type === "CERTIFICATE") {
-    throw fail(
-      "This is a certificate: open it with the certificate reader.",
-      "Esto es un certificado: ábrelo con Leer certificados.",
-    );
-  }
-  if (type === "ENCRYPTED PRIVATE KEY" || /DEK-Info/.test(text)) {
-    throw fail(
-      "This key has a password. Remove it first with openssl pkey.",
-      "Esta clave tiene contraseña. Quítasela antes con openssl pkey.",
-    );
-  }
-  if (type !== "PUBLIC KEY" && type !== "PRIVATE KEY") {
-    throw fail(
-      `Convert “${type}” first with openssl pkey: the browser only reads PUBLIC KEY and PRIVATE KEY.`,
-      `Convierte antes «${type}» con openssl pkey: el navegador solo lee PUBLIC KEY y PRIVATE KEY.`,
-    );
-  }
-  try {
-    return { isPrivate: type === "PRIVATE KEY", bytes: fromBase64(body) };
-  } catch {
-    throw fail("The key is not valid Base64.", "La clave no es Base64 válido.");
-  }
+  const key = readPemKey(text);
+  if (key) return key;
+  throw fail(
+    "Paste a key that starts with -----BEGIN, or a JWK.",
+    "Pega una clave que empiece por -----BEGIN, o un JWK.",
+  );
 }
 
 async function convertJwk(jwk) {
@@ -174,7 +149,7 @@ export default {
       jwk = readJwk(input);
       parts = await convertJwk(jwk);
     } else {
-      const { isPrivate, bytes } = readPem(plainPem(input));
+      const { isPrivate, bytes } = readPem(input);
       const key = await load(isPrivate ? "pkcs8" : "spki", bytes, isPrivate);
       jwk = pick(await crypto.subtle.exportKey("jwk", key), [...PUBLIC, ...PRIVATE]);
       parts = describeJwk(jwk, isPrivate);

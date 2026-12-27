@@ -1,5 +1,5 @@
 // Writes keys as OpenSSH does. https://github.com/openssh/openssh-portable/blob/master/PROTOCOL.key
-import { digest, fromBase64, toBase64, utf8 } from "./bytes.js";
+import { digest, fromBase64, joinBytes as join, toBase64, utf8 } from "./bytes.js";
 import { writeArmor } from "./key-formats.js";
 
 const CURVES = { "P-256": "nistp256", "P-384": "nistp384" };
@@ -7,16 +7,6 @@ const START = utf8("openssh-key-v1\0");
 const BLOCK = 8; // The private part is filled up to a multiple of this.
 const LINE = 70;
 const UNCOMPRESSED = 4; // Goes before a point that has its two coordinates.
-
-function join(parts) {
-  const bytes = new Uint8Array(parts.reduce((sum, { length }) => sum + length, 0));
-  let at = 0;
-  for (const part of parts) {
-    bytes.set(part, at);
-    at += part.length;
-  }
-  return bytes;
-}
 
 function writeCount(number) {
   const bytes = new Uint8Array(4);
