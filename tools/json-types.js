@@ -27,57 +27,59 @@ function singular(name) {
 }
 
 // Writes the types of a shape, as json-shape.js gives it. Equal types are written once.
-function writeTypes(root, main) {
-  const names = new Set();
-  const nameOfBody = new Map();
-  const written = [];
+class TypeWriter {
+  #names = new Set();
+  #nameOfBody = new Map();
+  #written = [];
 
-  const freeName = (wanted) => {
-    let name = wanted;
-    for (let i = 2; names.has(name); i++) name = `${wanted}${i}`;
+  write(root, main) {
+    if (root.fields) {
+      this.#declare(root.fields, main);
+    } else {
+      this.#names.add(main);
+      this.#written.unshift(`export type ${main} = ${this.#typeOf(root, main)};`);
+    }
+    return this.#written.filter(Boolean).join("\n\n");
+  }
+
+  // Writes an interface and returns its name.
+  #declare(fields, wanted) {
+    const name = this.#freeName(wanted);
+    this.#names.add(name);
+    // Keeps each type before the ones it uses.
+    const place = this.#written.push("") - 1;
+    const body = fields.map((field) => this.#writeField(field)).join("");
+    if (this.#nameOfBody.has(body)) {
+      this.#names.delete(name);
+      return this.#nameOfBody.get(body);
+    }
+    this.#nameOfBody.set(body, name);
+    this.#written[place] = `export interface ${name} {${body && `\n${body}`}}`;
     return name;
-  };
+  }
 
-  function typeOf(shape, name) {
+  #writeField({ key, optional, shape }) {
+    const name = IDENTIFIER.test(key) ? key : JSON.stringify(key);
+    return `  ${name}${optional ? "?" : ""}: ${this.#typeOf(shape, toTypeName(key) || "Value")};\n`;
+  }
+
+  #typeOf(shape, name) {
     const kinds = [...shape.kinds].filter((kind) => kind !== "null");
     const parts = kinds.map((kind) => (kind === "integer" ? "number" : kind)).sort();
-    if (shape.fields) parts.push(declare(shape.fields, name));
+    if (shape.fields) parts.push(this.#declare(shape.fields, name));
     if (shape.items) {
-      const item = typeOf(shape.items, singular(name));
+      const item = this.#typeOf(shape.items, singular(name));
       parts.push(isUnion(shape.items) ? `(${item})[]` : `${item}[]`);
     }
     if (shape.kinds.has("null")) parts.push("null");
     return parts.join(" | ") || "unknown";
   }
 
-  function writeField({ key, optional, shape }) {
-    const name = IDENTIFIER.test(key) ? key : JSON.stringify(key);
-    return `  ${name}${optional ? "?" : ""}: ${typeOf(shape, toTypeName(key) || "Value")};\n`;
-  }
-
-  // Writes an interface and returns its name.
-  function declare(fields, wanted) {
-    const name = freeName(wanted);
-    names.add(name);
-    // Keeps each type before the ones it uses.
-    const place = written.push("") - 1;
-    const body = fields.map(writeField).join("");
-    if (nameOfBody.has(body)) {
-      names.delete(name);
-      return nameOfBody.get(body);
-    }
-    nameOfBody.set(body, name);
-    written[place] = `export interface ${name} {${body && `\n${body}`}}`;
+  #freeName(wanted) {
+    let name = wanted;
+    for (let i = 2; this.#names.has(name); i++) name = `${wanted}${i}`;
     return name;
   }
-
-  if (root.fields) {
-    declare(root.fields, main);
-  } else {
-    names.add(main);
-    written.unshift(`export type ${main} = ${typeOf(root, main)};`);
-  }
-  return written.filter(Boolean).join("\n\n");
 }
 
 export default {
@@ -111,7 +113,7 @@ export default {
   run({ text, root }, lang) {
     const main = toTypeName(root);
     if (!main) throw fail("Type a name for the main type.", "Escribe un nombre para el tipo principal.");
-    const value = writeTypes(shape([parseJson(text)]), main);
+    const value = new TypeWriter().write(shape([parseJson(text)]), main);
     return withRepeated({ label: same("TypeScript"), value, file: "types.ts" }, text, lang);
   },
 };
