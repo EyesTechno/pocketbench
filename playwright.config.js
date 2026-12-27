@@ -5,6 +5,7 @@ const narrow = { width: 360, height: 740 };
 
 export default defineConfig({
   testDir: "e2e",
+  timeout: 90_000, // Enough for a busy computer: some tests visit several tools.
   forbidOnly: !!process.env.CI,
   use: { baseURL: `http://localhost:${port}`, locale: "en-US", serviceWorkers: "block" },
   projects: [

@@ -221,23 +221,24 @@ async function pasteInAll(page) {
   for (const button of await page.locator(".put").all()) await button.click();
 }
 
-for (const language of ["en", "es"]) {
-  test(`the buttons fit on a small screen and do not move, ${language}`, async ({ page }) => {
-    await mockClipboard(page, "x");
-    await page.setViewportSize({ width: 360, height: 740 });
-    for (const id of ["json", "diff", "hmac", "imageConvert", "pkce", "people", ""]) {
-      await page.goto(`/?${id}#${id}`);
+const START = "";
+for (const id of ["json", "diff", "hmac", "imageConvert", "pkce", "people", START]) {
+  for (const language of ["en", "es"]) {
+    test(`the buttons of ${id || "the start"} fit on a small screen and do not move, ${language}`, async ({ page }) => {
+      await mockClipboard(page, "x");
+      await page.setViewportSize({ width: 360, height: 740 });
+      await page.goto(`/#${id}`);
       await page.locator("#lang").selectOption(language);
       await pasteInAll(page);
       const places = await buttonPlaces(page);
       // Now there is something to undo, and its button is there too.
       await pasteInAll(page);
-      expect(await buttonPlaces(page), id).toEqual(places);
-      await expectNoSideScroll(page, id);
+      expect(await buttonPlaces(page)).toEqual(places);
+      await expectNoSideScroll(page);
       for (const button of await page.locator(".put, .actions button").all()) {
-        if (await button.isVisible()) expect((await button.boundingBox()).height, id).toBeGreaterThanOrEqual(40);
+        if (await button.isVisible()) expect((await button.boundingBox()).height).toBeGreaterThanOrEqual(40);
       }
-      await expectAccessible(page, id);
-    }
-  });
+      await expectAccessible(page);
+    });
+  }
 }
