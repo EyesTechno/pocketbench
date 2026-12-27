@@ -89,6 +89,12 @@ test("groups what Compose has in groups", async () => {
       labels: { one: "" },
     },
     "--cap-add SYS_TIME --cap-add SYS_TIME": { cap_add: ["SYS_TIME"] },
+    "--env-file .env --env-file b.env": {
+      env_file: [
+        { path: ".env", format: "raw" },
+        { path: "b.env", format: "raw" },
+      ],
+    },
   };
   for (const [options, expected] of Object.entries(cases)) assert.deepEqual(await service(options), expected, options);
 });
