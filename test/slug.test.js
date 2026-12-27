@@ -17,6 +17,15 @@ test("does not lose the letters of other languages with this alphabet", () => {
   assert.equal(run("STRAẞE ŁÓDŹ ÆRØ ŒUVRE ÐORÐE ĦAL Ŋ ÞÓR"), "strasse-lodz-aero-oeuvre-dorde-hal-n-thor");
 });
 
+test("does not cut a word where it has a sign inside", () => {
+  assert.equal(
+    run("Donau\u00addampf\u00adschiff col·lecció COL·LEGI Hawaiʻi l’Oréal"),
+    "donaudampfschiff-colleccio-collegi-hawaii-loreal",
+  );
+  assert.equal(run("می\u200cخواهم donau\u00addampf", { ascii: false }), "میخواهم-donaudampf");
+  assert.equal(run("News · Sport A·B"), "news-sport-a-b");
+});
+
 test("keeps other alphabets when asked", () => {
   assert.equal(run("Привет, мир! Ñandú हिन्दी", { ascii: false }), "привет-мир-ñandú-हिन्दी");
   assert.throws(() => run("Привет"), /no letters a to z/);
