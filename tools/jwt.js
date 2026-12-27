@@ -57,7 +57,7 @@ const ALGORITHMS = {
 function readJwk(text, kid) {
   let data;
   try {
-    data = JSON.parse(text);
+    data = JSON.parse(text.trim()); // It also takes away the byte order mark of a file.
   } catch {
     throw fail("The key is not valid JSON.", "La clave no es un JSON válido.");
   }
