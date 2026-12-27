@@ -1,5 +1,6 @@
+import { toHex, toHsl, toOklch, toRgb } from "./css-color.js";
 import { element } from "./element.js";
-import { parseColor, toHex, toHsl, toOklch, toRgb } from "./css-color.js";
+import { parseColor } from "./parse-color.js";
 
 export default {
   name: { en: "Color converter", es: "Conversor de colores" },

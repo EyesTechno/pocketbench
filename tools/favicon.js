@@ -1,8 +1,9 @@
 import { readBytes, utf8 } from "./bytes.js";
-import { parseColor, toHex } from "./css-color.js";
+import { toHex } from "./css-color.js";
 import { element } from "./element.js";
 import { fail } from "./fail.js";
 import { openImage, toFile } from "./image.js";
+import { parseColor } from "./parse-color.js";
 import { zip } from "./zip.js";
 
 const IN_ICO = [16, 32, 48];

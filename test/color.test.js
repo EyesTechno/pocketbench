@@ -32,6 +32,25 @@ test("reads every form", () => {
   assert.equal(run("rgb(none 0 0)")[0], "#000000");
 });
 
+test("reads the other functions of CSS", () => {
+  // Most are examples of CSS Color 4 or of its tests.
+  const known = {
+    "hwb(120 30% 50%)": "#4d804d",
+    "hwb(0 60% 60%)": "#808080",
+    "lab(46.2775% -47.5621 48.5837)": "#008000",
+    "lab(100 0 0)": "#ffffff",
+    "lch(29.2345% 44.2 27)": "#7d2329",
+    "oklab(51.975% -0.1403 0.10768)": "#008000",
+    "oklab(0.62796 0.22486 0.12585)": "#ff0000",
+    "color(srgb 0 0.5 0)": "#008000",
+    "color(srgb-linear 0 0.21586 0)": "#008000",
+    "color(display-p3 0.21604 0.49418 0.13151)": "#008000",
+    "color(srgb 100% none 0% / 50%)": "#ff000080",
+  };
+  for (const [text, hex] of Object.entries(known)) assert.equal(run(text)[0], hex, text);
+  assert.match(color.run({ text: "color(display-p3 0 1 0)" })[0].label.en, /cannot show/);
+});
+
 test("keeps the transparency", () => {
   assert.deepEqual(run("#ff000080").slice(0, 3), ["#ff000080", "rgb(255 0 0 / 0.502)", "hsl(0 100% 50% / 0.502)"]);
   assert.equal(run("rgba(255, 0, 0, 50%)")[1], "rgb(255 0 0 / 0.5)");
@@ -63,6 +82,10 @@ test("rejects what is not a color", () => {
     "rgb(a b c)",
     "hsl(50% 50% 50%)",
     "rgb(1 2 3",
+    "lab(50, 20, 30)",
+    "color(1 0 0)",
+    "color(display-p3, 1, 0, 0)",
+    "constructor(1 2 3)",
   ]) {
     assert.throws(() => run(text), /is not a color/, text);
   }

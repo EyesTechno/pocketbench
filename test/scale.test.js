@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { scale } from "../tools/index.js";
-import { luminance, parseColor } from "../tools/css-color.js";
+import { luminance } from "../tools/css-color.js";
+import { parseColor } from "../tools/parse-color.js";
 
 const run = (text, format = "hex", name = "brand") => scale.run({ text, name, format })[0].value;
 const colors = (css) => [...css.matchAll(/: ([^;]+);/g)].map((m) => m[1]);
