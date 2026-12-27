@@ -12,8 +12,15 @@ function endsValue(token) {
   return !WORDS.has(token.low) || VALUE_WORDS.test(token.low);
 }
 
+// In PostgreSQL data#>x looks for x inside data, and in Oracle the name data# is greater than x.
+const isMaybeName = ({ value, space }) => /^#(?:>>?|-)$/.test(value) && !space;
+
 function spaceByRule(earlier, a, b) {
   if (/^[,;)\].]$/.test(b.value) || /^[([.]$/.test(a.value)) return false;
+  if (isMaybeName(a) || isMaybeName(b)) return b.space;
+  // In Snowflake and Databricks data:name is a value inside data.
+  const isInside = /^:./.test(b.value) && b.kind === "name" && endsValue(a);
+  if (isInside) return b.space;
   // Neither 1..10 nor 127.0.0.1, which is 127.0 and .0 and .1, need spaces.
   const isRange = a.value === ".." || b.value === "..";
   if (isRange || (a.kind === "number" && b.kind === "number")) return b.space;
