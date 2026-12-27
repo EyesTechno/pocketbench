@@ -3,14 +3,16 @@
 const START = /^\s*@start(?<tag>\w+)/;
 const END = /^\s*@end\w+/;
 const COMMENT_LINE = /^\s*'/;
-// In the middle of a line `/'` is only text.
-const INLINE_COMMENT = /^\s*\/'.*?'\/|\/'(?:(?!'\/).)*'\/\s*$/g;
+const FIRST_COMMENT = /^\s*\/'.*?'\//;
 const COMMENT_START = /^\s*\/'.*$/;
 const COMMENT_END = /^.*?'\//;
 const ENDS_IN_BACKSLASH = /(^|[^\\])\\$/;
 const OPEN_LABEL = /^\w+\s+\S+\s+as\s+"[^"]*$/;
 
-/** @returns {{ tag: string, lines: { text: string, number: number }[] }[]} */
+/**
+ * @returns {{ tag: string, isDeclared: boolean, lines: { text: string, number: number }[] }[]}
+ *   a text without any `@start…` is one diagram that is not declared
+ */
 export function findDiagrams(text) {
   const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).map((line, index) => ({ text: line, number: index + 1 }));
   const diagrams = [];
@@ -18,7 +20,7 @@ export function findDiagrams(text) {
   for (const line of lines) {
     const start = line.text.match(START);
     if (start) {
-      current = { tag: start.groups.tag, lines: [] };
+      current = { tag: start.groups.tag, isDeclared: true, lines: [] };
       diagrams.push(current);
     } else if (END.test(line.text)) {
       current = null;
@@ -26,8 +28,8 @@ export function findDiagrams(text) {
       current?.lines.push(line);
     }
   }
-  const found = diagrams.length > 0 ? diagrams : [{ tag: 'uml', lines }];
-  return found.map((diagram) => ({ tag: diagram.tag, lines: joinLongLines(removeComments(diagram.lines)) }));
+  const found = diagrams.length > 0 ? diagrams : [{ tag: 'uml', isDeclared: false, lines }];
+  return found.map((diagram) => ({ ...diagram, lines: joinLongLines(removeComments(diagram.lines)) }));
 }
 
 function removeComments(lines) {
@@ -41,7 +43,7 @@ function removeComments(lines) {
       insideComment = false;
     }
     if (COMMENT_LINE.test(text)) continue;
-    text = text.replace(INLINE_COMMENT, '');
+    text = withoutLastComment(text.replace(FIRST_COMMENT, ''));
     if (COMMENT_START.test(text)) {
       text = text.replace(COMMENT_START, '');
       insideComment = true;
@@ -51,26 +53,61 @@ function removeComments(lines) {
   return kept;
 }
 
+/** Takes away `/' why '/` at the end of a line. In the middle, `/'` is only text. */
+function withoutLastComment(text) {
+  const line = text.trimEnd();
+  if (!line.endsWith("'/")) return text;
+  const content = line.slice(0, -2);
+  const endBefore = content.lastIndexOf("'/");
+  const start = content.indexOf("/'", endBefore - 1);
+  return start === -1 ? text : text.slice(0, start);
+}
+
 // A line goes on in the next one if it ends in a single backslash, or in a label whose quote is still open.
 // A brace can be in the line after the one that it belongs to.
 function joinLongLines(lines) {
   const joined = [];
-  let separator = null;
-  for (const line of lines) {
-    if (line.text === '{' && joined.length > 0) {
-      joined.at(-1).text += ' {';
+  let last = null;
+  for (const { text, number } of lines) {
+    if (text === '{' && last) {
+      last.pieces.push(' {');
       continue;
     }
-    if (separator === null) joined.push({ ...line });
-    else joined.at(-1).text += separator + line.text;
-    const last = joined.at(-1);
-    separator = null;
-    if (ENDS_IN_BACKSLASH.test(last.text)) {
-      last.text = last.text.slice(0, -1);
-      separator = '';
-    } else if (OPEN_LABEL.test(last.text)) {
-      separator = '\\n';
+    if (!last || last.separator === null) {
+      last = { number, pieces: [], separator: '' };
+      joined.push(last);
+    }
+    addPiece(last, text);
+  }
+  return joined.map(({ number, pieces }) => ({ text: pieces.join(''), number }));
+}
+
+/** The separator is what goes before the next piece, or null if the line ends here. */
+function addPiece(line, text) {
+  const goesOn = ENDS_IN_BACKSLASH.test(text);
+  line.pieces.push(line.separator, goesOn ? text.slice(0, -1) : text);
+  // To look at the whole line after each piece would take too long, and only a quote can close the label.
+  if (line.hasOpenLabel && text.includes('"')) line.hasOpenLabel = false;
+  line.separator = goesOn ? '' : null;
+  if (goesOn) return;
+  line.hasOpenLabel ??= OPEN_LABEL.test(line.pieces.join(''));
+  if (line.hasOpenLabel) line.separator = '\\n';
+}
+
+/** If there is a whole diagram in this text, and something more out of it. */
+export function hasTextOutside(text) {
+  let hasDiagram = false;
+  let hasText = false;
+  let isInside = false;
+  for (const line of text.split('\n')) {
+    if (isInside && END.test(line)) {
+      hasDiagram = true;
+      isInside = false;
+    } else if (!isInside && START.test(line)) {
+      isInside = true;
+    } else if (!isInside && line.trim() !== '') {
+      hasText = true;
     }
   }
-  return joined;
+  return hasDiagram && (hasText || isInside);
 }

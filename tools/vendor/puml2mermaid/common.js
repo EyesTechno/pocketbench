@@ -4,7 +4,7 @@ import { STYLING } from './reader.js';
 import { asOneText, toPlainText } from './text.js';
 
 // A class or a participant can be called Title or Header too, as in: Header "1" --> Page
-const NO_ARROW = String.raw`(?!(?:"[^"]*"\s*)?\S*(?:--|->|\.\.)\S*\s)`;
+const NO_ARROW = String.raw`(?!(?:"[^"]*"\s*)?(?=\S*(?:--|->|\.\.))\S*\s)`;
 
 export const HIDE = new RegExp(String.raw`^(?:hide|show|remove|restore)\s+${NO_ARROW}`, 'i');
 

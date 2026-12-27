@@ -6,6 +6,8 @@ const IN_ENGLISH = {
     "other files are not read, so what it defines is missing. Paste its text in place of this line",
   "nothing is downloaded, so what it defines is missing":
     "nothing is downloaded, so what it defines is missing. Paste its text in place of this line",
+  "this text is not recognised as PlantUML. If it is, write @startuml before it and @enduml after it":
+    "this text is not recognized as PlantUML. If it is, write @startuml before it and @enduml after it",
   "this part of the preprocessor is not supported": "this kind of variable, function or macro is not supported",
   "this kind of diagram is not supported yet":
     "this is not a diagram that can be converted. The kinds are sequence, class, object, entity, state, component, " +
@@ -33,6 +35,8 @@ const IN_SPANISH = {
   "Mermaid has no text on the line of a note": "Mermaid no tiene texto en la línea de una nota",
   "Mermaid needs a state for each note": "Mermaid necesita un estado para cada nota",
   "Mermaid only separates regions inside a state": "Mermaid solo separa regiones dentro de un estado",
+  "it has no participant at its ends, so it is not drawn":
+    "no tiene ningún participante en sus extremos, así que no se dibuja",
   "it is drawn at the top, not where it is created": "se dibuja arriba, no donde se crea",
   "it is empty, so it is not drawn": "está vacío, así que no se dibuja",
   "it is outside a block": "está fuera de un bloque",
@@ -59,10 +63,13 @@ const IN_SPANISH = {
   "there is nothing to close": "no hay nada que cerrar",
   "there is nothing to draw": "no hay nada que dibujar",
   "this block has no end": "este bloque no tiene final",
+  "this diagram is already in Mermaid": "este diagrama ya está en Mermaid",
   "this kind of diagram is not supported yet":
     "esto no es un diagrama que se pueda convertir. Los tipos son secuencia, clases, objetos, entidades, estados, " +
     "componentes, despliegue, casos de uso, actividad y C4",
   "this part of the preprocessor is not supported": "este tipo de variable, función o macro no se admite",
+  "this text is not recognised as PlantUML. If it is, write @startuml before it and @enduml after it":
+    "este texto no se reconoce como PlantUML. Si lo es, escribe @startuml antes y @enduml después",
 };
 
 // Those that repeat a word of the diagram.

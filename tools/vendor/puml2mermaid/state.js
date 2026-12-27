@@ -5,11 +5,11 @@ import { boxStyle } from './colours.js';
 import { commonRules, heading } from './common.js';
 import { Names } from './names.js';
 import { lineNoteRule } from './notes.js';
-import { ADDRESS, COLOURS, NO_ADDRESS, STEREOTYPE_TEXT } from './patterns.js';
+import { ADDRESS, COLOURS, NO_ADDRESS, NO_MORE_DOTS, STEREOTYPE_TEXT } from './patterns.js';
 import { STYLING } from './reader.js';
 import { joinLines, NO_TEXT, stackTexts, toMermaidText, unquote } from './text.js';
 
-const PLAIN_NAME = String.raw`[\p{L}\p{N}_.]+`;
+const PLAIN_NAME = String.raw`[\p{L}\p{N}_.]+${NO_MORE_DOTS}`;
 const HISTORY = String.raw`(?:${PLAIN_NAME})?\[H\*?\]`;
 const NAME = String.raw`\[\*\]|${HISTORY}|"[^"]+"|${PLAIN_NAME}`;
 const DECLARATION = new RegExp(

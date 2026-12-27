@@ -62,6 +62,7 @@ export class Macros {
   }
 
   evaluate(text) {
+    this.count(text.length);
     return evaluate(this.expandDefines(text), this);
   }
 

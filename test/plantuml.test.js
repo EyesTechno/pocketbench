@@ -85,7 +85,8 @@ test("cuts long lines and long lists of losses", async () => {
 test("explains why there is nothing to show", async () => {
   const wrong = {
     " ": /^Paste a PlantUML diagram\.$/,
-    "Dear Ada, this is only a letter": /^This is not a diagram that can be converted\. The kinds are sequence/,
+    "@startuml\nDear Ada, this is only a letter\n@enduml":
+      /^This is not a diagram that can be converted\. The kinds are sequence/,
     "@startuml\n@enduml": /^There is nothing to draw\.$/,
     "@startmindmap\n* a\n@endmindmap": /^@startmindmap diagrams are not supported yet\.$/,
     '(*) --> "Open"': /^The old syntax of activity diagrams/,
@@ -93,6 +94,20 @@ test("explains why there is nothing to show", async () => {
     [`A -> B : ${"x".repeat(300000)}`]: /^This text is too long/,
   };
   for (const [text, message] of Object.entries(wrong)) await assert.rejects(run(text), { message });
+});
+
+test("says when a text is not PlantUML, and when it is already Mermaid", async () => {
+  const wrong = {
+    '"name": "shop",\n"private": true': {
+      en: "This text is not recognized as PlantUML. If it is, write @startuml before it and @enduml after it.",
+      es: "Este texto no se reconoce como PlantUML. Si lo es, escribe @startuml antes y @enduml después.",
+    },
+    "sequenceDiagram\n  A->>B: hi": {
+      en: "This diagram is already in Mermaid.",
+      es: "Este diagrama ya está en Mermaid.",
+    },
+  };
+  for (const [source, text] of Object.entries(wrong)) await assert.rejects(run(source), { text });
 });
 
 test("the examples of the help lose nothing important", async () => {
@@ -103,7 +118,7 @@ const FOLDER = new URL("../tools/vendor/puml2mermaid/", import.meta.url);
 // reader.lose(line, 'it was not active') or problem: `@start${tag} diagrams are not supported yet`
 const REASON = /\b(?:lose|loseAs|skipBlock|reason:|problem:)[^;\n]*?(?:'([^'\n]+ [^'\n]+)'|`([^`\n]+ [^`\n]+)`)/g;
 // const NOT_UNDERSTOOD = 'not understood';
-const NAMED_REASON = /const [A-Z_]+ = '([a-z]+ [a-z, ]+)'/g;
+const NAMED_REASON = /const (?:NO|NOT|PREPROCESSOR)[A-Z_]* =\s+'([a-z]+ [^'\n]+)'/g;
 // Of an !include: throw new Error('nothing is downloaded')
 const NOT_INCLUDED = /throw new Error\('([^']+)'\)/g;
 

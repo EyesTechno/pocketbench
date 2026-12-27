@@ -2,7 +2,7 @@
 
 import { toMermaidText } from './text.js';
 
-const SEPARATOR = /^(?:--|==|__|\.\.)(?:\s*(?<title>.*?)\s*(?:--|==|__|\.\.))?$/;
+const SEPARATOR = /^(?:--|==|__|\.\.)(?:\s*(?:(?<title>\S.*?)(?<!\s)\s*)?(?:--|==|__|\.\.))?$/;
 const METHOD = /^(?<start>[^(]+)\((?<parameters>.*)\)\s*:?\s*(?<result>[^)]*)$/;
 const MODIFIER = /\{(?<name>static|classifier|abstract|field|method)\}\s*/gi;
 

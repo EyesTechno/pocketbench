@@ -7,14 +7,16 @@ import { readMember } from './members.js';
 import { losesLetters, Names } from './names.js';
 import { NOT_UNDERSTOOD, STYLING } from './reader.js';
 import { noteRules } from './notes.js';
-import { ADDRESS, COLOURS, NO_ADDRESS, STEREOTYPE } from './patterns.js';
+import { ADDRESS, COLOURS, HYPHENS, NO_ADDRESS, NO_MORE_DOTS, STEREOTYPE } from './patterns.js';
 import { NO_TEXT, stackTexts, toMermaidText, unquote, withoutSpot } from './text.js';
 
 // A colon alone starts a label, but two are part of a name: shop::Order
-const PLAIN_NAME = String.raw`\.?[\p{L}\p{N}_$@\\?](?:[\p{L}\p{N}_.$@\\/?]|::)*(?:-[\p{L}\p{N}_]+)*`;
+const PLAIN_NAME = String.raw`\.?[\p{L}\p{N}_$@\\?](?:[\p{L}\p{N}_.$@\\/?]|::)*${NO_MORE_DOTS}${HYPHENS}`;
 const GENERIC = String.raw`<[^-<>]+(?:<[^<>]*>[^<>]*)*>`;
 const NAME = String.raw`"[^"]+"|${PLAIN_NAME}(?:${GENERIC})?`;
 const RELATION = relationPattern(NAME);
+// A dot can be a line too, as in `A.B`, but `shop.Order : total` is a member of a class.
+const FULL_NAME = String.raw`[\p{L}\p{N}_$@]+(?:\.[\p{L}\p{N}_$@]+)+`;
 const ASSOCIATION_CLASS = new RegExp(
   String.raw`^\((?<first>${NAME})\s*,\s*(?<second>${NAME})\)\s*[-.]+\s*(?<third>${NAME})$`, 'u');
 const STEREOTYPES = String.raw`(?<stereotypes>(?:\s*${STEREOTYPE})*)`;
@@ -30,23 +32,28 @@ const KEYWORD = Object.keys(KEYWORDS)
   .join('|')
   .replace(' ', '\\s+');
 
+// What comes after `extends` and `implements`, up to the colours or the brace.
+const PARENTS = String.raw`[^\s{#]+(?:\s+(?!implements\s)[^\s{#]+)*`;
 const DECLARATION = new RegExp(
   String.raw`^(?:[-+#~]\s*)?(?<keyword>${KEYWORD})\s+(?<first>${NAME})(?:\s+as\s+(?<second>${NAME}))?${STEREOTYPES}`
-  + String.raw`${ADDRESS}(?<colours>${COLOURS})(?:\s+extends\s+(?<parents>[^{]+?))?`
-  + String.raw`(?:\s+implements\s+(?<interfaces>[^{]+?))?`
+  + String.raw`${ADDRESS}(?<colours>${COLOURS})(?:\s+extends\s+(?<parents>${PARENTS}))?`
+  + String.raw`(?:\s+implements\s+(?<interfaces>${PARENTS}))?`
   + String.raw`(?<lastColours>${COLOURS})\s*(?<body>\{(?<inline>.*)\}|\{)?$`,
   'iu',
 );
 
+// A name of several words without quotes: `package Web shop {`. After it there can be an address, `[[…]]`.
+const WORD = String.raw`(?:(?!\[\[)[^\s"{<#])+`;
+const WORDS = String.raw`${WORD}(?:\s+${WORD})*?`;
 const PACKAGE = new RegExp(
   String.raw`^(?<keyword>package|namespace|rectangle|folder|frame|node|cloud|database|component)`
-  + String.raw`(?:\s+(?<first>${NAME}|[^"{<#]+?))?(?:\s+as\s+(?<second>${NAME}))?(?:\s*${STEREOTYPE})*`
+  + String.raw`(?:\s+(?<first>${NAME}|${WORDS}))?(?:\s+as\s+(?<second>${NAME}))?(?:\s*${STEREOTYPE})*`
   + String.raw`${ADDRESS}(?<colours>${COLOURS})\s*\{(?<empty>\s*\})?$`,
   'iu',
 );
 
 // In a map, `key *--> Order` is a line from the key to another object.
-const MAP_ENTRY = new RegExp(String.raw`^(?<key>.+?)\s*\*-+>\s*(?<to>${NAME})$`, 'u');
+const MAP_ENTRY = new RegExp(String.raw`^(?<key>.+?)(?<!\s)\s*\*-+>\s*(?<to>${NAME})$`, 'u');
 
 const LEFT_HEADS = { '<|': '<|', '^': '<|', '<||': '<|', '*': '*', o: 'o', '<': '<', '<<': '<' };
 const RIGHT_HEADS = { '|>': '|>', '^': '|>', '||>': '|>', '*': '*', o: 'o', '>': '>', '>>': '>' };
@@ -334,14 +341,26 @@ function splitName(written, separator) {
   return { path: parts.slice(0, -1), name: parts.at(-1) ?? plain, generic: generic ?? '' };
 }
 
-// The comma in `Map<K, V>, Closeable` that separates two names is the second one.
+/** The names between the commas. The first comma of `Map<K, V>, Closeable` is part of a name. */
 function splitOutsideGenerics(names) {
-  return names.split(/,(?![^<]*>)/).map((name) => name.trim()).filter(Boolean);
+  const found = [''];
+  let depth = 0;
+  for (const character of names) {
+    if (character === '<') depth += 1;
+    if (character === '>') depth -= 1;
+    if (character === ',' && depth === 0) found.push('');
+    else found[found.length - 1] += character;
+  }
+  return found.map((name) => name.trim()).filter(Boolean);
 }
 
 export function readClass(reader) {
   const settings = {};
   const diagram = new ClassDiagram(reader);
+  const memberRule = (name) => ({
+    pattern: new RegExp(String.raw`^(?<name>${name})\s+:\s*(?<member>.+)$`, 'u'),
+    read: (groups, line) => diagram.addMember(diagram.find(groups.name), { ...line, text: groups.member }),
+  });
   reader.apply([
     ...commonRules(settings),
     ...noteRules({
@@ -354,12 +373,10 @@ export function readClass(reader) {
     { pattern: /^together\s*\{$/i, read: () => diagram.scopes.push({ path: [], classesBefore: 0 }) },
     { pattern: PACKAGE, read: (groups, line) => diagram.openPackage(groups, line) },
     { pattern: /^\}$/, read: (_, line) => diagram.closeScope(line) },
+    memberRule(FULL_NAME),
     { pattern: RELATION, read: (groups, line) => diagram.relate(groups, line) },
     { pattern: ASSOCIATION_CLASS, read: (groups, line) => diagram.relateToLine(groups, line) },
-    {
-      pattern: new RegExp(String.raw`^(?<name>${NAME})\s+:\s*(?<member>.+)$`, 'u'),
-      read: ({ name, member }, line) => diagram.addMember(diagram.find(name), { ...line, text: member }),
-    },
+    memberRule(NAME),
   ]);
   return diagram.toMermaid(settings);
 }

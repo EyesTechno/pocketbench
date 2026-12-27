@@ -2,7 +2,7 @@
 // in the place of the library, so a C4 diagram becomes a component diagram, or a sequence diagram.
 
 const LIBRARY_FILE = /(?:^|[/<])C4(?:_(?<kind>Context|Container|Component|Deployment|Dynamic|Sequence))?(?:\.\w+)?>?$/i;
-const DEFINITION = String.raw`^\s*!(?:define(?:long)?|(?:unquoted\s+)?procedure)\s+`;
+const DEFINITION = String.raw`^[^\S\n]*!(?:define(?:long)?|(?:unquoted\s+)?procedure)\s+`;
 const DEFINES_C4 = new RegExp(String.raw`${DEFINITION}(?:Person|System|Container|Component|Rel)\w*\(`, 'm');
 
 // Colours, icons and legends. The readers say that styling is lost when they find this line.

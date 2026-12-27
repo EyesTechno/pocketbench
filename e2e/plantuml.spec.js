@@ -41,12 +41,26 @@ test("loads the converter only when it is used", async ({ page }) => {
   await expect(result(page)).toContainText("A->>B: hi");
 });
 
-test("stops with a line that it cannot read in time, and keeps working", async ({ page }) => {
+test("says that a text is not PlantUML, in both languages", async ({ page }) => {
   await page.goto("/#plantuml");
-  await editor(page).fill(`${".".repeat(20000)}!`);
+  await editor(page).fill('"name": "shop",\n"private": true');
+  await expect(page.getByRole("status")).toContainText("This text is not recognized as PlantUML");
+  await expectNoSideScroll(page);
+  await page.locator("#lang").selectOption("es");
+  await editor(page).fill("graph LR\n  A --> B");
+  await expect(page.getByRole("status")).toContainText("Este diagrama ya está en Mermaid");
+});
+
+test("stops if the converter does not end in time, and keeps working", async ({ page, context }) => {
+  const converter = "**/puml2mermaid/convert.js";
+  const endless = "export function convert() { for (;;); }";
+  await context.route(converter, (route) => route.fulfill({ contentType: "text/javascript", body: endless }));
+  await page.goto("/#plantuml");
+  await editor(page).fill("A -> B : hello");
   // The page answers while the converter runs.
   await page.getByLabel("Format").selectOption("markdown");
   await expect(page.getByRole("status")).toContainText("Stopped after 5 seconds", { timeout: 15_000 });
+  await context.unroute(converter);
   await editor(page).fill("A -> B : hi");
   await expect(result(page)).toContainText("A->>B: hi");
 });

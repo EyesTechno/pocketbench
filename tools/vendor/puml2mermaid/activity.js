@@ -9,7 +9,7 @@ import { commonRules } from './common.js';
 import { linkLine, writeActivity } from './flowchart.js';
 import { Names } from './names.js';
 import { noteRules } from './notes.js';
-import { COLOURS } from './patterns.js';
+import { splitColours } from './patterns.js';
 import { NOT_UNDERSTOOD, STYLING } from './reader.js';
 import { asOneText, toMermaidText, unquote } from './text.js';
 
@@ -25,7 +25,7 @@ export const ACTIVITY_LINE = new RegExp([
 const NO_NAME = '(?!)';
 const COLOUR = String.raw`#[\w#\\/|-]+`;
 // A step ends in a semicolon. A stereotype after it can say its shape or its colour: `:Save; <<procedure>>`
-const STEREOTYPE_END = String.raw`\s*(?:<<\s*(?<stereotype>[^<>]+?)\s*>>)?`;
+const STEREOTYPE_END = String.raw`\s*(?:<<\s*(?<stereotype>[^\s<>]+(?:\s+[^\s<>]+)*)\s*>>)?`;
 const STEP = new RegExp(String.raw`^(?<colour>${COLOUR})?\s*:(?<text>.*?)(?<shape>;)${STEREOTYPE_END}$`, 'i');
 const STEP_LAST_LINE = new RegExp(`;${STEREOTYPE_END}$`);
 // In old versions of PlantUML other characters did it too, and said the shape: `:Save|`. They can also be part of
@@ -48,11 +48,13 @@ const ARROW = new RegExp(String.raw`^(?<body>${ARROW_BODY})>\s*(?<text>.*?);?$`,
 const LONG_ARROW = new RegExp(String.raw`^${ARROW_BODY}>\s*[^;\s][^;]*$`, 'i');
 
 const LABEL = (name) => String.raw`\((?<${name}>.*)\)`;
+// A text can have parentheses too. These two end in the first one after which the rest of the line fits, so the
+// patterns that use them ask before if the line has the end that they need.
 const QUESTION = String.raw`\((?<question>.*?)\)`;
 const ANSWER = String.raw`(?:\s*(?:is|equals?)\s*\((?<answer>.*?)\))?`;
-const THEN = String.raw`(?:\s*then)?(?:\s*${LABEL('then')})?`;
+const LOOP_ARROW = String.raw`(?:\s*-\[[^\[\]]*\]->)?`;
 // The last parenthesis of the line is not closed: `if (Is it` or `if (Is it open?) then (yes,`
-const OPEN_QUESTION = /^(?:if|else|elseif|while|end ?while|repeat ?while|switch|case)\b.*\([^)]*$/i;
+const OPEN_QUESTION = /^(?:if|else|elseif|while|end ?while|repeat ?while|switch|case)\b.*\([^()]*$/i;
 
 class ActivityDiagram {
   constructor(reader) {
@@ -350,6 +352,14 @@ function stepRules(diagram) {
   ];
 }
 
+/** The two ways to end a question: with an answer, `if (Open?) then (yes)`, and without it, `if (Open?) then`. */
+function questionRules(start, read) {
+  const question = String.raw`${start}\s*${QUESTION}${ANSWER}`;
+  const withAnswer = String.raw`^(?=.*\)$)${question}(?:\s*then)?(?:\s*${LABEL('then')})?$`;
+  const withoutAnswer = String.raw`^(?=.*\)\s*then$)${question}\s*then$`;
+  return [withAnswer, withoutAnswer].map((pattern) => ({ pattern: new RegExp(pattern, 'i'), read }));
+}
+
 /** Reads a statement of several lines: joins them up to the one that fits `end`. */
 function joinThrough(end, pattern, read) {
   return (_, line, reader) => {
@@ -362,10 +372,8 @@ function joinThrough(end, pattern, read) {
 
 function choiceRules(diagram) {
   return [
-    { pattern: new RegExp(String.raw`^if\s*${QUESTION}${ANSWER}${THEN}$`, 'i'),
-      read: (groups, line) => diagram.openIf(groups, line) },
-    { pattern: new RegExp(String.raw`^(?:\((?<before>.*?)\)\s*)?else ?if\s*${QUESTION}${ANSWER}${THEN}$`, 'i'),
-      read: (groups, line) => diagram.elseIf(groups, line) },
+    ...questionRules('if', (groups, line) => diagram.openIf(groups, line)),
+    ...questionRules(String.raw`(?:\((?<before>.*?)\)\s*)?else ?if`, (groups, line) => diagram.elseIf(groups, line)),
     { pattern: new RegExp(String.raw`^else(?:\s*${LABEL('label')})?$`, 'i'),
       read: (groups, line) => diagram.otherwise(groups, line) },
     { pattern: /^end ?if$/i, read: (_, line) => diagram.closeIf(line) },
@@ -379,13 +387,14 @@ function choiceRules(diagram) {
 
 function loopRules(diagram) {
   return [
-    { pattern: new RegExp(String.raw`^while\s*${QUESTION}${ANSWER}$`, 'i'),
+    { pattern: new RegExp(String.raw`^(?=.*\)$)while\s*${QUESTION}${ANSWER}$`, 'i'),
       read: (groups, line) => diagram.openWhile(groups, line) },
     { pattern: new RegExp(String.raw`^end ?while(?:\s*${LABEL('label')})?$`, 'i'),
       read: (groups, line) => diagram.closeWhile(groups, line) },
     {
       pattern: new RegExp(
-        String.raw`^repeat ?while(?:\s*${QUESTION}${ANSWER}(?:\s*not\s*\((?<not>.*?)\))?)?(?:\s*-\[[^\]]*\]->)?$`, 'i'),
+        String.raw`^repeat ?while(?:(?=.*\)${LOOP_ARROW}$)\s*${QUESTION}${ANSWER}(?:\s*not\s*\((?<not>.*?)\))?)?`
+        + String.raw`${LOOP_ARROW}$`, 'i'),
       read: (groups, line) => diagram.closeRepeat(groups, line),
     },
     { pattern: /^repeat$/i, read: (_, line) => diagram.open('repeat', line) },
@@ -417,14 +426,12 @@ function pathRules(diagram) {
   ];
 }
 
+// Its colour is before the title or after it: `partition #LightBlue Shop {`
 const CONTAINER = new RegExp(
-  String.raw`^(?:partition|package|rectangle|card)\s+(?<colour>${COLOUR}\s+)?(?<title>"[^"]*"|.*?)`
-  + String.raw`(?<after>${COLOURS})\s*\{?$`,
-  'i',
-);
+  String.raw`^(?:partition|package|rectangle|card)\s+(?<colour>${COLOUR}\s+)?(?<rest>.*)$`, 'i');
 // `|Shop|`, `|#LightBlue|Shop|`, `|s|Shop|` or all of it: `|#LightBlue|s|Shop|`
 const LANE = /^\|(?:(?<colour>#\w+)\|)?(?:(?<id>[^|]+)\|)?(?<title>[^|]+)\|$/;
-const LANE_WITH_ALIAS = /^\|(?:(?<colour>#\w+)\|)?(?<id>[^|]+)\|\s*(?<title>[^|]+)$/;
+const LANE_WITH_ALIAS = /^\|(?:(?<colour>#\w+)\|)?(?<id>[^|]+)\|\s*(?<title>[^|\s][^|]*)$/;
 
 function placeRules(diagram) {
   const { reader } = diagram;
@@ -436,14 +443,20 @@ function placeRules(diagram) {
     { pattern: LANE_WITH_ALIAS, read: enterLane },
     {
       pattern: CONTAINER,
-      read: ({ colour, title, after }, line) => {
-        diagram.openGroup(unquote(title), line, boxStyle(colour ?? after, line, reader));
+      read: ({ colour, rest }, line) => {
+        const { name, colours } = splitColours(withoutBrace(rest));
+        diagram.openGroup(unquote(name), line, boxStyle(colour ?? colours, line, reader));
       },
     },
-    { pattern: /^group(?:\s+(?<title>.*?))?(?:\s*\{)?$/i,
-      read: ({ title = '' }, line) => diagram.openGroup(title, line) },
+    { pattern: /^group(?:\s+(?<title>.*)|\{)?$/i,
+      read: ({ title = '' }, line) => diagram.openGroup(withoutBrace(title), line) },
     { pattern: /^(?:\}|end ?group)$/i, read: (_, line) => diagram.closeGroup(line) },
   ];
+}
+
+/** The title of a group, without the brace that opens it. */
+function withoutBrace(title) {
+  return title.replace(/\{$/, '').trimEnd();
 }
 
 /** `if (Is it open` goes on in the next lines. */
@@ -473,7 +486,7 @@ function withColour(diagram, rules) {
 /** PlantUML accepts `endif;` and `stop;` too. */
 function withoutSemicolon(rules) {
   return {
-    pattern: /^(?<statement>[^:]+?)\s*;$/,
+    pattern: /^(?<statement>[^:]*[^:\s])\s*;$/,
     read: ({ statement }, line, reader) => {
       if (!reader.applyOne(rules, { ...line, text: statement })) reader.lose(line, NOT_UNDERSTOOD);
     },
