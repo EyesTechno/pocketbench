@@ -53,6 +53,28 @@ function readOperator(text) {
   return [RARE_SIGN.test(signs) ? signs : signs.replace(/[-+]+$/, "")];
 }
 
+const COMMENT_BLOCK = /^\/\*[^]*?\*\//;
+const MOST_NESTED = 20;
+
+// Where a comment ends when it can have others inside, as in PostgreSQL and SQL Server. 0 if one of them has no end.
+function endOfNested(text) {
+  let depth = 0;
+  for (const { 0: edge, index } of text.matchAll(/\/\*|\*\//g)) {
+    depth += edge === "/*" ? 1 : -1;
+    if (depth === 0) return index + edge.length;
+    if (depth > MOST_NESTED) return 0;
+  }
+  return 0;
+}
+
+// In other databases the first end closes the comment, and what is inside does not matter.
+function readBlock(text) {
+  const [block] = COMMENT_BLOCK.exec(text) ?? [];
+  if (!block) return null;
+  const end = block.includes("/*", 2) ? endOfNested(text) : 0;
+  return [end ? text.slice(0, end) : block];
+}
+
 const KINDS = [
   ["text", /^e'(?:[^'\\]|\\[^]|'')*'/i],
   ["text", /^(\$(?:[a-z_]\w*)?\$)[^]*?\1/i],
@@ -71,7 +93,7 @@ function readPiece(rest, { before, space, line, slashes }) {
   const kinds = [
     ["comment", line ? COMMENT_OF_LINE : COMMENT],
     ...(canBeName ? [["name", IN_BRACKETS]] : []),
-    ["block", /^\/\*[^]*?\*\//],
+    ["block", { exec: readBlock }],
     ["text", slashes ? TEXT_WITH_SLASHES : TEXT],
     ...KINDS,
   ];

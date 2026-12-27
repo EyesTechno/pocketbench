@@ -14,9 +14,15 @@ const read = (text) => split(text, false) || split(text, true);
 const meaning = (tokens) =>
   JSON.stringify(tokens?.filter((token) => !isComment(token)).map(({ kind, value, low }) => [kind, low || value]));
 
+// A comment up to the end of the line, for a text of one line. What it says cannot start or end another comment.
+function writeAsBlock(comment) {
+  const words = comment.replace(/^(--|#)\s*/, "");
+  return `/* ${words.replaceAll("*/", "* /").replaceAll("/*", "/ *")} */`;
+}
+
 function writer(letters, isOneLine) {
   return ({ kind, value, low }) => {
-    if (kind === "comment" && isOneLine) return `/* ${value.replace(/^(--|#)\s*/, "").replaceAll("*/", "* /")} */`;
+    if (kind === "comment" && isOneLine) return writeAsBlock(value);
     if (letters === "keep" || !WORDS.has(low)) return value;
     return letters === "upper" ? value.toUpperCase() : low;
   };
