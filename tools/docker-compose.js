@@ -89,6 +89,9 @@ const inOrder = (options) => [
   ...options.filter(([name]) => name !== "network"),
 ];
 
+// What Docker does without the option. Only --sig-proxy is on by itself.
+const isUsual = (name, value) => value === (name === "sig-proxy");
+
 function readService(rest, file, notes) {
   const options = takeOptions(rest);
   if (options.some(([name]) => name === "help")) throw fail("--help only shows help.", "--help solo muestra la ayuda.");
@@ -96,7 +99,7 @@ function readService(rest, file, notes) {
   if (!image) throw fail("The name of the image is missing.", "Falta el nombre de la imagen.");
   const service = { image };
   for (const [name, value] of inOrder(options)) {
-    if (value === false) continue;
+    if (isUsual(name, value)) continue;
     if (Object.hasOwn(NOTES, name)) notes.add(NOTES[name]);
     if (Object.hasOwn(SERVICE, name)) SERVICE[name]({ service, file }, value, name);
   }

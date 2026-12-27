@@ -179,6 +179,8 @@ test("explains what Compose does not have", async () => {
     /^# --rm: .+\n# Compose has no equivalent of --publish-all\.\n/,
   );
   assert.match(await dockerRun.run({ text: "docker run -P app" }, "es"), /^# Compose no tiene equivalente/);
+  assert.match(await convert("docker run --sig-proxy=false app"), /^# Compose has no equivalent of --sig-proxy\./);
+  assert.doesNotMatch(await convert("docker run --sig-proxy app"), /#/);
 });
 
 test("reads commands copied from Windows, or with a space after the \\", async () => {
