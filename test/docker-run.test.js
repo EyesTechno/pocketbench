@@ -124,6 +124,23 @@ test("keeps the folders and the names of the volumes", async () => {
   });
 });
 
+test("reads the options of --mount that make a folder or give labels", async () => {
+  const { services, volumes } = await read(
+    "docker run --mount type=bind,src=/a,dst=/b,bind-create-src " +
+      "--mount type=volume,src=data,dst=/d,volume-label=team=web,volume-label=old app",
+  );
+  assert.deepEqual(services.app.volumes, [
+    { type: "bind", source: "/a", target: "/b", bind: { create_host_path: true } },
+    { type: "volume", source: "data", target: "/d" },
+  ]);
+  assert.deepEqual(volumes, { data: { name: "data", labels: { team: "web", old: "" } } });
+  // Without a name, the volume is not in the file, so nothing can have its labels.
+  await assert.rejects(
+    convert("docker run --mount type=volume,dst=/d,volume-label=a app"),
+    /"volume-label" of --mount has no equivalent/,
+  );
+});
+
 test("uses the networks that are there, and makes the ones that the commands make", async () => {
   const simple = await read("docker run --network one app");
   assert.deepEqual(simple.services.app.networks, ["one"]);
