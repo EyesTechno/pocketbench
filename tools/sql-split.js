@@ -1,5 +1,6 @@
 // Cuts SQL into its pieces without changing them. It does not follow the rules of one database, so it also reads what
 // others add.
+import { Ends } from "./sql-ends.js";
 
 // Longer ones first, because the first that matches wins.
 const OPERATORS = [
@@ -113,7 +114,7 @@ const KINDS = [
 ];
 
 function commentPattern(line, code) {
-  if (!code || BEFORE_COMMAND.test(code.value)) return COMMENT_OF_COMMAND;
+  if (!code || code.kind === "end" || BEFORE_COMMAND.test(code.value)) return COMMENT_OF_COMMAND;
   return line || BEFORE_VALUE.test(code.value) ? COMMENT_OF_LINE : COMMENT;
 }
 
@@ -146,6 +147,7 @@ function hasNoEnd(kind, value, rest) {
 export function split(sql, quotes = STANDARD_QUOTES) {
   const pieces = [];
   const spaces = /\s*/y;
+  const ends = new Ends();
   let at = 0;
   let code;
   while (at < sql.length) {
@@ -160,8 +162,10 @@ export function split(sql, quotes = STANDARD_QUOTES) {
     // What follows a dot is a name, also when it is a word of SQL.
     const isAfterDot = before?.value === "." || before?.value === "..";
     const isVariable = before?.value === "<@" && !space;
-    const [kind, value] = readPiece(rest, { before, code, space, line, quotes });
-    if (hasNoEnd(kind, value, rest)) return null;
+    const end = ends.read(rest, line);
+    const [kind, whole] = end ? ["end", end] : readPiece(rest, { before, code, space, line, quotes });
+    if (!end && hasNoEnd(kind, whole, rest)) return null;
+    const value = kind === "word" || kind === "operator" || kind === "mark" ? ends.cut(whole) : whole;
     pieces.push({
       kind,
       value: kind === "comment" ? value.trimEnd() : value,

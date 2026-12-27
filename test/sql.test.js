@@ -219,6 +219,24 @@ test("reads the comments that start with #", () => {
   assert.equal(run("begin\n#it's (new\nselect 1", "none"), "begin /* it's (new */ SELECT 1");
 });
 
+test("leaves the ends of a command alone on their line", () => {
+  assert.equal(
+    run("use sales\nGO\nselect a,b from c;\ngo 5 -- five times\nselect d\nGO"),
+    "use sales\nGO\n\nSELECT\n  a,\n  b\nFROM c;\ngo 5 -- five times\n\nSELECT d\nGO",
+  );
+  assert.equal(run("select a from b\n/\nselect c from d\n/\n", "none"), "SELECT a FROM b\n/\nSELECT c FROM d\n/");
+  assert.equal(run("select a\n/\nb, (c\n/\nd)"), "SELECT a\n/\n\nb, (c / d)");
+});
+
+test("follows the DELIMITER of MySQL", () => {
+  for (const end of ["$$", "//", ";;"]) {
+    const text = `delimiter ${end}\ncreate procedure p() begin select 1; end${end}\nDELIMITER ;\ncall p();`;
+    const start = `delimiter ${end}\n\nCREATE procedure p() begin\nSELECT 1;\n\nEND\n${end}\nDELIMITER ;\n\n`;
+    assert.equal(run(text), `${start}call p();`);
+    assert.equal(run(run(text)), run(text));
+  }
+});
+
 test("keeps the texts of Oracle with other quotes", () => {
   const texts = ["q'[it's  a]'", "Q'{it's  a}'", "nq'(it's  a)'", "q'<it's  a>'", "q'!it's  a!'", "q'|a'b  'c|'"];
   for (const text of texts) {
