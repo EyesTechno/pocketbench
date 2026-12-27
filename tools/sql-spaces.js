@@ -14,6 +14,9 @@ function endsValue(token) {
 
 function spaceByRule(earlier, a, b) {
   if (/^[,;)\].]$/.test(b.value) || /^[([.]$/.test(a.value)) return false;
+  // Neither 1..10 nor 127.0.0.1, which is 127.0 and .0 and .1, need spaces.
+  const isRange = a.value === ".." || b.value === "..";
+  if (isRange || (a.kind === "number" && b.kind === "number")) return b.space;
   if (a.value === "::" || b.value === "::") return false;
   if (b.value === "(") {
     const afterWord = WORDS.has(a.low) && !FUNCTION_WORDS.test(a.low);

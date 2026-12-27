@@ -234,6 +234,15 @@ LIMIT 10;`,
   );
 });
 
+test("keeps the numbers whole", () => {
+  const same = (text) => assert.equal(run(text), text);
+  same("ALTER DATABASE sales MODIFY FILE (NAME = logs, MAXSIZE = 100MB)");
+  same("CREATE INDEX names ON people(name) STORAGE (INITIAL 256K NEXT 1M)");
+  for (const number of ["1.000_1", "1_000_000.5", "0xFF", ".5e-3", "1.5E10"]) same(`SELECT ${number}`);
+  same("FOR i IN 1..10 LOOP");
+  same("DROP TABLE sales..orders");
+});
+
 test("says what is wrong", () => {
   assert.throws(() => run(" "), /Paste a query/);
   assert.throws(() => run("select 'a"), /not closed/);
