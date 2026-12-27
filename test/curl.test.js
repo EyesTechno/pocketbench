@@ -78,6 +78,13 @@ test("reads headers and passwords", async () => {
   assert.match(curl.run({ text: "curl a.b -b a=1" }), /^\/\/ Browsers ignore/);
 });
 
+test("sends the letters of a header in the bytes that curl sends", async () => {
+  const value = "Señor 😀";
+  const { headers } = await sent(`curl a.b -H 'X-Name: ${value}'`);
+  const bytes = Uint8Array.from(new Headers(headers).get("x-name"), (letter) => letter.charCodeAt(0));
+  assert.equal(new TextDecoder().decode(bytes), value);
+});
+
 test("reads the type and the file name of a form field", async () => {
   const form = async (field) => {
     const value = (await sent(`curl a.b -F '${field}'`)).body.get("m");
