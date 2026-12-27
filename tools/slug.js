@@ -28,11 +28,16 @@ const LETTERS = {
   ʋ: "v",
 };
 
+// Does not end a word: an apostrophe, the point of col·lecció and what only says where a line can or cannot break.
+const INSIDE_WORD = /['’\u00ad\u200c\u200d\u2060\ufeff]|(?<=l)·(?=l)/gi;
+
 // The words of a title in small letters.
 function wordsOf(title, isAscii) {
-  let text = title.replace(/['’]/g, "");
+  let text = title.replace(INSIDE_WORD, "");
   if (isAscii) {
     text = text
+      // Letters that look like an apostrophe, as in Hawaiʻi.
+      .replace(/[ʻʼ]/g, "")
       .normalize("NFKD")
       .replace(/\p{M}/gu, "")
       .replace(/[^\0-\x7f]/gu, (letter) => LETTERS[letter.toLowerCase()] ?? " ");
