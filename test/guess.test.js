@@ -17,7 +17,10 @@ test("the first guess is the right tool", () => {
     json: ['{"a":1}', " [1]\n"],
     jsonLines: ['{"a":1}\n{"a":2}'],
     looseJson: ["{a: 1,}"],
-    certificate: ["-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----"],
+    certificate: [
+      "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----",
+      btoa("-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----"),
+    ],
     jwk: ["-----BEGIN PUBLIC KEY-----\nMIIB"],
     sshKey: ["ssh-ed25519 AAAAC3Nz me@host"],
     curl: ["curl -X POST https://example.com"],
