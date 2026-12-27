@@ -147,8 +147,16 @@ test("merges only a plain << key", () => {
   assert.deepEqual(read(run(data)), data);
 });
 
+test("takes a key from an alias", () => {
+  assert.deepEqual(read("a: &x name\n*x : 1"), { a: "name", name: 1 });
+  assert.deepEqual(read("a: &x 12345678901234567891\nb: {*x : 1}").b, { "12345678901234567891": 1 });
+});
+
 test("explains what is wrong, with its line", () => {
   for (const [text, error] of [
+    ["a: &x [1]\n*x : 2", /Line 2: a key cannot be a list or a map/],
+    ["{[a, b]: 1}", /a key cannot be a list or a map/],
+    ["a: 1\nb: {[a, b], c}", /Line 2: a key cannot be a list or a map/],
     ["a: 1\n  b: 2", /Line 2: .*not aligned/],
     ["a:\n    b: 1\n  c: 2", /Line 3: .*indentation/],
     ["a: b: c", /Line 1: .*second ": "/],
