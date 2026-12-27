@@ -209,6 +209,20 @@ function addPlainData(request, value) {
 
 const percent = (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`;
 
+// The type that curl gives to a file from the end of its name. The others go as bytes.
+const TYPES_OF_FILES = [
+  [/\.gif$/i, "image/gif"],
+  [/\.jpe?g$/i, "image/jpeg"],
+  [/\.png$/i, "image/png"],
+  [/\.svg$/i, "image/svg+xml"],
+  [/\.txt$/i, "text/plain"],
+  [/\.html?$/i, "text/html"],
+  [/\.pdf$/i, "application/pdf"],
+  [/\.xml$/i, "application/xml"],
+];
+
+const typeOfFile = (name = "") => TYPES_OF_FILES.find(([end]) => end.test(name))?.[1];
+
 function addFormField(request, text, readParts) {
   const equals = text.indexOf("=");
   if (equals < 1) {
@@ -222,6 +236,7 @@ function addFormField(request, text, readParts) {
       "fetch no puede añadir cabeceras ni un codificador a un campo de formulario.",
     );
   }
+  field.type ||= typeOfFile(field.filename);
   if (field.type && field.filename === undefined) request.notes.push(NOTES.blob(name));
   request.form.push([name, field]);
 }
