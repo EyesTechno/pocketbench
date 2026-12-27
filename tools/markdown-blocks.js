@@ -61,11 +61,13 @@ function writeTable({ titles, rows, sides }) {
   return cells.flat().some(Boolean) ? writeRows(cells, sides, MOST_PADDING) : "";
 }
 
-const prefixLines = (text, prefix) => text.replace(/^(?=.)/gm, prefix);
+// Only \n ends a line of Markdown. For ^ in a regular expression, a U+2028 inside a text does too.
+const mapLines = (text, write) => text.split("\n").map(write).join("\n");
+const prefixLines = (text, prefix) => mapLines(text, (line) => line && prefix + line);
 
 function writeQuote({ blocks }) {
   const text = writeBlocks(blocks);
-  return text && text.replace(/^/gm, "> ").replace(/^> $/gm, ">");
+  return text && mapLines(text, (line) => (line ? `> ${line}` : ">"));
 }
 
 // Without blank lines between them, unless an item has more than a text and a list inside.
