@@ -116,8 +116,10 @@ function connect(services) {
     return !name ? text : [name, more];
   };
   for (const service of Object.values(services)) {
-    const mode = toService(service.network_mode ?? "");
-    if (Array.isArray(mode)) service.network_mode = `service:${mode[0]}`;
+    for (const key of ["network_mode", "ipc", "pid"]) {
+      const mode = toService(service[key] ?? "");
+      if (Array.isArray(mode)) service[key] = `service:${mode[0]}`;
+    }
     if (service.volumes_from) {
       service.volumes_from = service.volumes_from.map((text) => [toService(text)].flat().join(""));
     }
