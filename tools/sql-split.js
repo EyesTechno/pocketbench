@@ -5,6 +5,7 @@
 const OPERATORS = [
   /->>|#>>|->|#>|<=>|\|\|\//, // Values inside JSON, and a few of PostgreSQL.
   /!~~\*?|!~\*?|~~\*?/, // LIKE and regular expressions, as signs.
+  /\.\./, // From 1 to 10 is 1..10, and in SQL Server db..name leaves out the owner.
   /<->|<<=|>>=|::|:=|=>|<=|>=|<>|!=|==|\|\||&&|@>|<@|\?\||\?&|@@|~\*|<<|>>/,
   /[-+*/%=<>!~^&|#@?]/,
 ];
@@ -30,12 +31,15 @@ const IN_BRACKETS = /^\[[^\][\n]+\]/;
 const TEXT = /^(?:[nbxr]|u&)?'(?:[^']|'')*'/i;
 const TEXT_WITH_SLASHES = /^(?:[nbxr]|u&)?'(?:[^'\\]|\\[^]|'')*'/i;
 
+// 1..10 are two numbers and an operator. 256K and 12c are not numbers but words.
+const NUMBER = /^(?:0x[\da-f]+|(?:\d[\d_]*(?:\.(?!\.)[\d_]*)?|\.\d[\d_]*)(?:e[-+]?\d+)?)(?![\p{L}\p{N}_$])/iu;
+
 const KINDS = [
   ["text", /^e'(?:[^'\\]|\\[^]|'')*'/i],
   ["text", /^(\$(?:[a-z_]\w*)?\$)[^]*?\1/i],
   ["name", /^(?:"(?:[^"]|"")*"|`(?:[^`]|``)*`)/],
   ["name", oneOf(PLACES, "u")],
-  ["number", /^(?:0x[\da-f]+|(?:\d[\d_]*(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?)(?![\p{L}_])/iu],
+  ["number", NUMBER],
   ["word", /^[\p{L}\p{N}_#][\p{L}\p{N}_$#]*/u],
   ["operator", oneOf(OPERATORS)],
   ["mark", /^[^]/u],
@@ -80,12 +84,14 @@ export function split(sql, slashes) {
     const line = !pieces.length || gap.includes("\n");
     const before = pieces.at(-1);
     const rest = sql.slice(at);
+    // What follows a dot is a name, also when it is a word of SQL.
+    const isAfterDot = before?.value === "." || before?.value === "..";
     const [kind, value] = readPiece(rest, { before, space, line, slashes });
     if (hasNoEnd(kind, value, rest)) return null;
     pieces.push({
       kind,
       value: kind === "comment" ? value.trimEnd() : value,
-      low: kind === "word" && before?.value !== "." ? value.toLowerCase() : "",
+      low: kind === "word" && !isAfterDot ? value.toLowerCase() : "",
       space,
       line,
     });
