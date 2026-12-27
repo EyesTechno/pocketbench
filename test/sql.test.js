@@ -275,6 +275,16 @@ test("reads the comments that have others inside", () => {
   assert.equal(run("select 1 -- a /* b\n, 2", "none"), "SELECT 1 /* a / * b */, 2");
 });
 
+test("reads the CASE of a procedure", () => {
+  const text =
+    "case a when 1 then if b then set c = 1; end if; else set c = case when d then 2 end; end case; select 1";
+  assert.equal(
+    run(text),
+    "CASE a WHEN 1 THEN if b THEN SET c = 1;\n\nEND if;\n\nELSE SET c = CASE WHEN d THEN 2 END;\n\nEND CASE;\n\nSELECT 1",
+  );
+  assert.equal(run(run(text, "none")), run(text));
+});
+
 test("keeps CREATE OR REPLACE together", () => {
   for (const start of [
     "CREATE OR replace VIEW v AS",
