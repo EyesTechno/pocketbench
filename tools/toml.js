@@ -1,4 +1,5 @@
 import { fail } from "./fail.js";
+import { newOrdered } from "./key-order.js";
 import { parseJson } from "./parse-json.js";
 
 const ESCAPES = { b: "\b", t: "\t", n: "\n", f: "\f", r: "\r", '"': '"', "\\": "\\" };
@@ -44,7 +45,7 @@ function parseToml(source) {
   let at = 0;
   // How each table was made decides what can be added to it later.
   const made = new WeakMap();
-  const root = Object.create(null);
+  const root = newOrdered();
   const wrongAt = (place, en, es) => {
     const line = text.slice(0, place).split("\n").length;
     return fail(`Line ${line}: ${en}`, `Línea ${line}: ${es}`);
@@ -89,7 +90,7 @@ function parseToml(source) {
     if (at < text.length && text[at] !== "\n") throw unexpected();
   };
   const table = (how) => {
-    const created = Object.create(null);
+    const created = newOrdered();
     made.set(created, how);
     return created;
   };

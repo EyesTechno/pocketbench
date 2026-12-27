@@ -1,4 +1,5 @@
 import { fail } from "./fail.js";
+import { ordered } from "./key-order.js";
 import { isRecord, looksLikeJson, parseJson } from "./parse-json.js";
 
 const KEY = /^[\w.-]+$/;
@@ -118,7 +119,7 @@ export default {
     return [
       {
         label: { en: "JSON", es: "JSON" },
-        value: JSON.stringify(Object.fromEntries(read(text)), null, 2),
+        value: JSON.stringify(ordered(read(text)), null, 2),
         file: "env.json",
       },
     ];

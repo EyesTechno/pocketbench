@@ -1,4 +1,5 @@
 import { jsonError } from "./json-error.js";
+import { ordered } from "./key-order.js";
 
 // The digits that matter in a number and its power of ten: 0.120, 12e-2 and 1.2E-1 are all "12e-2".
 function digits(text) {
@@ -42,9 +43,25 @@ export function isJson(text) {
 // [{ or {" or their empty forms, also when there is a mistake further on.
 export const looksLikeJson = (text) => /^\s*(?:\[\s*[[{"\]]|\{\s*["}])/.test(text);
 
+// A key such as "10", with what goes before it. Inside a text its quotes would have a backslash.
+const NUMBER_KEY = /([{,\s]")(\d+"\s*:)/g;
+
+// Reads a JSON that has keys such as "10". A mark before them stops JavaScript from moving them to the front.
+function parseInOrder(text) {
+  let mark = "#";
+  while (text.includes(mark)) mark += "#";
+  const withoutMark = (key) => (key.startsWith(mark) ? key.slice(mark.length) : key);
+  return JSON.parse(text.replace(NUMBER_KEY, `$1${mark}$2`), (key, value, context) => {
+    if (!isRecord(value)) return exact(key, value, context);
+    const keys = Object.keys(value);
+    if (!keys.some((name) => name.startsWith(mark))) return value;
+    return ordered(new Map(keys.map((name) => [withoutMark(name), value[name]])));
+  });
+}
+
 export function parseJson(text) {
   try {
-    return JSON.parse(text, exact);
+    return text.search(NUMBER_KEY) < 0 ? JSON.parse(text, exact) : parseInOrder(text);
   } catch {
     throw jsonError(text);
   }
