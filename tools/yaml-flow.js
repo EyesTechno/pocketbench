@@ -1,5 +1,5 @@
 // The parts of YAML that can go on one line: anchors, tags, and the lists and maps between [] and {}.
-import { isTree } from "./parse-json.js";
+import { isLongNumber, isTree } from "./parse-json.js";
 import { YamlMap } from "./yaml-map.js";
 import { YamlReader, isEnd, isFlowSign, isQuote } from "./yaml-reader.js";
 import { resolveTagged } from "./yaml-scalars.js";
@@ -143,13 +143,24 @@ export class YamlFlowParser extends YamlReader {
     const isWithoutKey = this.character === ":" && !this.isPlainStart(this.at, true);
     const alone = isWithoutKey ? null : this.readFlow();
     const written = this.since(start);
-    const isLiteral = isJson || /^\*|!!str\s/.test(written);
-    const key = isJson ? alone : keyAsWritten(written, alone);
     this.skip();
     const isPair = this.#isColon(isJson) && !(inList && this.since(start).includes("\n"));
-    if (!isPair) return { isPair, alone, key, value: null, isLiteral };
+    if (inList && !isPair) return { isPair, alone };
+
+    const text = this.textOfKey(start, alone);
+    const key = isJson ? text : (keyAsWritten(written) ?? text);
+    const isLiteral = isJson || /^\*|!!str\s/.test(written);
+    if (!isPair) return { isPair, key, value: null, isLiteral };
     this.at++;
-    return { isPair, key, value: this.#readPairValue(alone), isLiteral };
+    return { isPair, key, value: this.#readPairValue(), isLiteral };
+  }
+
+  // The text of a key from its value, where `place` is where it starts.
+  textOfKey(place, value) {
+    if (isTree(value)) {
+      throw this.wrongAt(place, "a key cannot be a list or a map.", "una clave no puede ser una lista ni un mapa.");
+    }
+    return isLongNumber(value) ? value.rawJSON : String(value);
   }
 
   // After a key in quotes, the value can follow the colon without a space.
@@ -158,18 +169,15 @@ export class YamlFlowParser extends YamlReader {
     return this.character === ":" && (isAfterQuote || isEnd(nextCharacter) || isFlowSign(nextCharacter));
   }
 
-  #readPairValue(key) {
+  #readPairValue() {
     this.skip();
-    if (isTree(key)) {
-      throw this.wrong("a key cannot be a list or a map.", "una clave no puede ser una lista ni un mapa.");
-    }
     const isEmpty = !this.isOver && ",]}".includes(this.character);
     return isEmpty ? null : this.readFlow();
   }
 }
 
-// In {1.0: a} the key is "1.0" and not the number.
-function keyAsWritten(written, value) {
+// In {1.0: a} the key is "1.0" and not the number. Null if what is written is not the key itself, as in {*alias : a}.
+function keyAsWritten(written) {
   const source = written.replace(/^(?:[&!]\S*\s+)+/, "");
-  return /^\*|\n/.test(source) ? String(value) : source;
+  return /^\*|\n/.test(source) ? null : source;
 }

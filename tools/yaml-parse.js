@@ -136,12 +136,12 @@ class YamlParser extends YamlFlowParser {
 
   #readKeyText() {
     if (isQuote(this.character)) return this.#readQuotedKey();
-    if (this.character === "*") {
-      const isKey = ALIAS_KEY.test(this.text.slice(this.at, this.at + 200));
-      return isKey ? String(this.readAlias()) : undefined;
-    }
-    if (!this.isPlainStart(this.at)) return undefined;
     const start = this.at;
+    if (this.character === "*") {
+      const isKey = ALIAS_KEY.test(this.text.slice(start, start + 200));
+      return isKey ? this.textOfKey(start, this.readAlias()) : undefined;
+    }
+    if (!this.isPlainStart(start)) return undefined;
     this.at = findPlainEnd(this, start);
     return this.since(start);
   }
