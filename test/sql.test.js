@@ -275,6 +275,17 @@ test("reads the comments that have others inside", () => {
   assert.equal(run("select 1 -- a /* b\n, 2", "none"), "SELECT 1 /* a / * b */, 2");
 });
 
+test("keeps CREATE OR REPLACE together", () => {
+  for (const start of [
+    "CREATE OR replace VIEW v AS",
+    "INSERT OR ignore INTO t",
+    "UPDATE OR ignore t",
+    "CREATE trigger c BEFORE INSERT OR UPDATE OR DELETE ON t",
+  ]) {
+    assert.equal(run(start), start);
+  }
+});
+
 test("writes a query as people do", () => {
   assert.equal(
     run(sql.fields[0].example),
