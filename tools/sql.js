@@ -1,6 +1,7 @@
 import { fail } from "./fail.js";
 import { WORDS } from "./sql-clauses.js";
 import { inOneRow, Lines } from "./sql-lines.js";
+import { namesIn } from "./sql-names.js";
 import { meaning, read } from "./sql-read.js";
 import { nest } from "./sql-tree.js";
 
@@ -8,16 +9,53 @@ const LIMIT = 300000;
 
 // A comment up to the end of the line, for a text of one line. What it says cannot start or end another comment.
 function writeAsBlock(comment) {
-  const words = comment.replace(/^(--|#)\s*/, "");
-  return `/* ${words.replaceAll("*/", "* /").replaceAll("/*", "/ *")} */`;
+  const words = comment
+    .replace(/^(--|#)\s*/, "")
+    .replaceAll("*/", "* /")
+    .replaceAll("/*", "/ *");
+  // For Oracle, --+ and /*+ start a hint, and a space before the + makes it a comment.
+  return comment.startsWith("--+") ? `/*${words} */` : `/* ${words} */`;
 }
 
-function writer(letters, isOneLine) {
+function writer(letters, isOneLine, names) {
   return ({ kind, value, low }) => {
     if (kind === "comment" && isOneLine) return writeAsBlock(value);
-    if (letters === "keep" || !WORDS.has(low)) return value;
+    if (letters === "keep" || !WORDS.has(low) || names.has(low)) return value;
     return letters === "upper" ? value.toUpperCase() : low;
   };
+}
+
+// The rows of a backup of PostgreSQL end with a line that only has \.
+const ROWS_OF_COPY = /^\\\.[ \t]*\r?$/m;
+
+function readTokens(text) {
+  if (!text.trim()) throw fail("Paste a query.", "Pega una consulta.");
+  if (text.length > LIMIT) {
+    throw fail(
+      "This text is too long: the limit is 300,000 characters.",
+      "Este texto es demasiado largo: el límite son 300.000 caracteres.",
+    );
+  }
+  if (ROWS_OF_COPY.test(text)) {
+    throw fail(
+      "The rows after COPY ... FROM stdin are not SQL, and putting them in order would change them. Leave them out.",
+      "Las filas que siguen a COPY ... FROM stdin no son SQL, y ordenarlas las cambiaría. Quítalas.",
+    );
+  }
+  const tokens = read(text);
+  if (!tokens) throw fail("A quote or a comment is not closed.", "Hay unas comillas o un comentario sin cerrar.");
+  return tokens;
+}
+
+function refuseUnsure(tokens) {
+  const unsure = tokens.find((token) => token.isUnsure);
+  if (!unsure) return;
+  throw fail(
+    `"${unsure.value}" can be a comment of MySQL or an operator of PostgreSQL. Write it with -- if it is a comment, ` +
+      "or in the same line as what follows.",
+    `«${unsure.value}» puede ser un comentario de MySQL o un operador de PostgreSQL. Escríbelo con -- si es un ` +
+      "comentario, o en la misma línea que lo que sigue.",
+  );
 }
 
 export default {
@@ -63,15 +101,9 @@ export default {
   ],
 
   run({ text, indent, letters }) {
-    if (!text.trim()) throw fail("Paste a query.", "Pega una consulta.");
-    if (text.length > LIMIT) {
-      throw fail(
-        "This text is too long: the limit is 300,000 characters.",
-        "Este texto es demasiado largo: el límite son 300.000 caracteres.",
-      );
-    }
-    const tokens = read(text);
-    if (!tokens) throw fail("A quote or a comment is not closed.", "Hay unas comillas o un comentario sin cerrar.");
+    const isOneLine = indent === "none";
+    const tokens = readTokens(text);
+    if (isOneLine) refuseUnsure(tokens);
     const items = nest(tokens);
     if (!items) {
       throw fail(
@@ -80,8 +112,7 @@ export default {
       );
     }
 
-    const isOneLine = indent === "none";
-    const write = writer(letters, isOneLine);
+    const write = writer(letters, isOneLine, namesIn(tokens));
     const tab = indent === "tab" ? "\t" : " ".repeat(Number(indent) || 0);
     const result = isOneLine ? inOneRow(items, write, { allowBreaks: true }) : new Lines(write, tab).format(items);
     if (meaning(result) !== meaning(text)) {

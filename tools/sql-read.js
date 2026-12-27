@@ -6,7 +6,7 @@ const isQuoted = ({ kind, value }) => (kind === "text" || kind === "name") && /[
 
 // If a quote closes in the wrong place, what comes next is stuck to it, as the s in 'it\'s', or is a \ on its own.
 function isLikely(piece, next) {
-  if (piece.kind === "mark" && piece.value === "\\") return false;
+  if ((piece.kind === "mark" || piece.kind === "end") && piece.value.startsWith("\\")) return false;
   // Nobody starts a name with a quote: it is a text of BigQuery.
   if (piece.kind === "name" && piece.value.startsWith('"""')) return false;
   if (!next || next.space) return true;
@@ -32,10 +32,14 @@ function openBrackets(piece) {
   return inside ? [{ value: "[" }, ...inside] : [piece];
 }
 
+// In a # b, the b was not a comment if there was more in the same line, and now it is alone.
+const openUnsure = (piece) => (piece.isUnsure ? [{ value: "#" }, ...split(piece.value.slice(1))] : [piece]);
+
 // What a database reads: everything but the comments, the spaces and the size of the words.
 export function meaning(sql) {
   const pieces = read(sql)
     ?.flatMap(openBrackets)
+    .flatMap(openUnsure)
     .filter((piece) => !isComment(piece));
   return JSON.stringify(pieces?.map(({ value, low }) => low || value));
 }

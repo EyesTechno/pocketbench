@@ -1,11 +1,13 @@
 // Cuts SQL into its pieces without changing them. It does not follow the rules of one database, so it also reads what
 // others add.
 import { Ends } from "./sql-ends.js";
+import { canBeOperator, startsComment } from "./sql-hash.js";
 
 // Longer ones first, because the first that matches wins.
 const OPERATORS = [
   /->>|#>>|->|#>|#-|<=>|\|\|\//, // Values inside JSON, and a few of PostgreSQL.
   /~~~|!~~\*?|!~\*?|~~\*?/, // LIKE and regular expressions, as signs.
+  /<-(?=\s*\()/, // An arrow of SQL Server, as in MATCH(a<-(b)-c).
   /\.\./, // From 1 to 10 is 1..10, and in SQL Server db..name leaves out the owner.
   /<->|<<=|>>=|::|:=|=>|<=|>=|<>|!=|==|\|\||&&|@>|<@|\?\||\?&|\?-|@@|~\*|<<|>>/,
   /\|>|\*\*|\?\?|@\?|!!|[-+*/%&|^]=|!<|!>/, // The pipe of BigQuery, powers, a += 1 and more of SQL Server.
@@ -20,8 +22,6 @@ const STARTS_VALUE = /^[-+~!]*(?:\?|(?:@@?|#)(?=[\p{L}_{])|%(?=s\b|\(\w))?(?![-+
 
 // What a program fills in later.
 const PLACES = [
-  /\{\{[^]{0,500}?\}\}/, // {{ name }}
-  /\{%[^]{0,500}?%\}/, // {% if name %}
   /[$#]\{[^}]{0,500}\}/, // ${name}
   /%\(\w+\)s|%s\b/, // %(name)s
   /@@?#?[\p{L}_][\p{L}\p{N}_$#]*/u, // @name
@@ -32,13 +32,14 @@ const PLACES = [
 
 const oneOf = (patterns, flags) => new RegExp(`^(?:${patterns.map(({ source }) => source).join("|")})`, flags);
 
-const COMMENT = /^--[^\n]*/;
-// MySQL and BigQuery also take # for a comment. In others it can be an operator or the start of a name.
-const COMMENT_OF_LINE = /^(?:--|#(?![>\w-]))[^\n]*/;
-const COMMENT_OF_COMMAND = /^(?:--|#)[^\n]*/;
-// After these, a # is not an operator. After the first ones, it does not start a name either.
-const BEFORE_COMMAND = /^(?:[;}]|begin|then|else|do|loop)$/i;
-const BEFORE_VALUE = /^[,(]$/;
+// The templates of dbt and others. One has no other inside, so a text full of { does not take long.
+const TEMPLATE_PLACES = [
+  /\{\{(?:(?!\{\{)[^]){0,20000}?\}\}/, // {{ name }}
+  /\{%(?:(?!\{%)[^]){0,20000}?%\}/, // {% if name %}
+];
+const TEMPLATE_COMMENT = /^\{#(?:(?!\{#)[^]){0,20000}?#\}/;
+
+const COMMENT = /^(?:--|#)[^\n]*/;
 const IN_BRACKETS = /^\[[^\][\n]+\]/;
 
 // A text can have letters before, as in N'ñ' or x'ff'.
@@ -92,6 +93,7 @@ function endOfNested(text) {
 
 // In other databases the first end closes the comment, and what is inside does not matter.
 function readBlock(text) {
+  if (text.startsWith("{#")) return TEMPLATE_COMMENT.exec(text);
   const [block] = COMMENT_BLOCK.exec(text) ?? [];
   if (!block) return null;
   const end = block.includes("/*", 2) ? endOfNested(text) : 0;
@@ -106,24 +108,21 @@ const KINDS = [
   ["text", /^e'(?:[^'\\]|\\[^]|'')*'/i],
   ["text", /^(\$(?:[a-z_]\w*)?\$)[^]*?\1/i],
   ["name", /^`(?:[^`]|``)*`/],
-  ["name", oneOf(PLACES, "u")],
+  ["name", oneOf([...TEMPLATE_PLACES, ...PLACES], "u")],
   ["number", NUMBER],
-  ["word", /^#{0,2}[\p{L}\p{N}_][\p{L}\p{N}_$#]*/u],
+  // A # can be part of a name, but data#>'{a}' and data#-'{a}' have an operator.
+  ["word", /^#{0,2}[\p{L}\p{N}_](?:[\p{L}\p{N}_$]|#(?!>|-(?!-)))*/u],
   ["operator", { exec: readOperator }],
   ["mark", /^[^]/u],
 ];
-
-function commentPattern(line, code) {
-  if (!code || code.kind === "end" || BEFORE_COMMAND.test(code.value)) return COMMENT_OF_COMMAND;
-  return line || BEFORE_VALUE.test(code.value) ? COMMENT_OF_LINE : COMMENT;
-}
 
 // Returns [kind, value]. `before` is the piece before it, and `code` the last one that is not a comment.
 function readPiece(rest, { before, code, space, line, quotes }) {
   // In SQL Server [a b] is a name. In others it is a place in a list, as in a[1], f(x)[1] or a[1][2].
   const isPlace = !space && /[\p{L}\p{N}_$"`\])]$/u.test(before?.value ?? "");
+  const canBeComment = !rest.startsWith("#") || startsComment(rest, { line, code });
   const kinds = [
-    ["comment", commentPattern(line, code)],
+    ...(canBeComment ? [["comment", COMMENT]] : []),
     ...(isPlace ? [] : [["name", IN_BRACKETS]]),
     ["block", { exec: readBlock }],
     ...quotes,
@@ -172,6 +171,7 @@ export function split(sql, quotes = STANDARD_QUOTES) {
       low: kind === "word" && !isAfterDot && !isVariable ? value.toLowerCase() : "",
       space,
       line,
+      ...(kind === "comment" && canBeOperator(rest, { line, code }) && { isUnsure: true }),
     });
     if (kind !== "comment" && kind !== "block") code = pieces.at(-1);
     at += value.length;

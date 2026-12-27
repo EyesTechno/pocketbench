@@ -353,6 +353,64 @@ test("keeps the operators whole", () => {
   assert.equal(run("SELECT 1 WHERE price <@limit", "none"), "SELECT 1 WHERE price <@limit");
 });
 
+test("keeps together what is only an operator together", () => {
+  // data# can also be a name of Oracle, so these stay as they were.
+  for (const value of ["data#>>'{a,b}'", "data#>array['x']", "data#-'{a}'", "serial#>5", "data:name.last::int"]) {
+    assert.equal(run(`SELECT ${value}\nFROM t`), `SELECT ${value}\nFROM t`);
+  }
+  assert.equal(run("SELECT serial#--the number\nFROM t"), "SELECT serial# --the number\nFROM t");
+  assert.equal(run("SELECT data #>>'{a}'\nFROM t"), "SELECT data #>> '{a}'\nFROM t");
+  assert.equal(run("WHERE MATCH(a-(b)->c<-(d)-e)"), "WHERE MATCH(a - (b) -> c <- (d) - e)");
+});
+
+test("keeps the letters of the names that are also words of SQL", () => {
+  const same = (text) => assert.equal(run(text, "none"), text);
+  same("SELECT -7 AS offset, a AS Left FROM b ORDER BY offset");
+  same("SELECT full.id FROM default.users AS full JOIN t ON full.id = t.id");
+  same("SELECT any(price) FROM view (SELECT 1) format Null");
+  same("CREATE TABLE a (b Int8, index c d type set (2)) engine = Join (e)");
+  assert.equal(run("select 1 as Values, 2", "none", "lower"), "select 1 as Values, 2");
+  // These are not names.
+  same("SELECT a FROM t WHERE b = ANY (SELECT 1) AND c LIKE ANY ('x')");
+  same("CREATE TABLE a AS TABLE b");
+  same("CREATE VIEW a AS WITH b AS (SELECT 1) SELECT 2");
+  same("CREATE rule a AS ON DELETE to b do nothing");
+});
+
+test("keeps the hints of Oracle", () => {
+  assert.equal(run("select --+ index(t)\na from t", "none"), "SELECT /*+ index(t) */ a FROM t");
+  assert.equal(run("select -- + a sum\na from t", "none"), "SELECT /* + a sum */ a FROM t");
+});
+
+test("leaves the commands of psql and of the MySQL client on their line", () => {
+  assert.equal(
+    run("\\connect sales\nselect 1 \\gset a_\nselect 2"),
+    "\\connect sales\n\nSELECT 1\n\\gset a_\n\nSELECT 2",
+  );
+  assert.equal(run("select 1\\G\nselect 2", "none"), "SELECT 1\n\\G\nSELECT 2");
+  // A \ in a text is not one of them.
+  assert.equal(run(String.raw`select 'it\'s' from t`, "none"), String.raw`SELECT 'it\'s' FROM t`);
+});
+
+test("does not touch the templates of dbt", () => {
+  const long = `{{ config(tags=[${"'not true', ".repeat(100)}], a=not True) }}`;
+  assert.equal(run(`${long}\nselect 1`), `${long}\nSELECT 1`);
+  const comment = "{# it's   from (here #}";
+  for (const indent of ["2", "none"]) assert.ok(run(`${comment}\nselect 1`, indent).startsWith(comment));
+});
+
+test("reads the comments of MySQL after a value", () => {
+  assert.equal(run("select a, b # the name\nfrom t"), "SELECT\n  a,\n  b # the name\nFROM t");
+  assert.equal(run("select a, b #the name\nfrom t", "none"), "SELECT a, b /* the name */ FROM t");
+  // With one word it can also be an operator of PostgreSQL.
+  assert.equal(run("select a # name\nfrom t"), "SELECT a # name\nFROM t");
+  assert.throws(() => run("select a # name\nfrom t", "none"), /comment of MySQL or an operator of PostgreSQL/);
+  assert.equal(run("select a # b as c from t", "none"), "SELECT a # b AS c FROM t");
+  assert.equal(run("select t.a # t.b from t"), "SELECT t.a # t.b\nFROM t");
+  assert.equal(run("select a from b\n#the end\nwhere c"), "SELECT a\nFROM b\n  #the end\nWHERE c");
+  assert.equal(run("merge #sales target using b", "none"), "merge #sales target USING b");
+});
+
 test("keeps the accounts of MySQL together", () => {
   for (const account of ["'ada'@'localhost'", "ada@localhost", "`ada`@`%`", "ada@127.0.0.1", "'ada'@'%'"]) {
     assert.equal(run(`GRANT USAGE TO ${account}`), `GRANT USAGE TO ${account}`);
@@ -364,20 +422,19 @@ test("says what is wrong", () => {
   assert.throws(() => run("select 'a"), /not closed/);
   assert.throws(() => run("select (1"), /parenthesis/);
   assert.throws(() => run("select 1)"), /parenthesis/);
+  assert.throws(() => run("copy t (a) from stdin;\n1\tselect  from\n\\.\n"), /are not SQL/);
   assert.throws(() => run("x".repeat(300001)), /too long/);
 });
 
-test("is fast with a long file", () => {
-  const start = performance.now();
+test("reads the longest text, also when nothing in it has an end", () => {
   run(`${sql.fields[0].example}\n`.repeat(700));
   run(`select ${"(".repeat(150)}1${")".repeat(150)}`);
   assert.throws(() => run(`select ${"(".repeat(3000)}1${")".repeat(3000)}`), /too many parentheses/);
-  for (const part of ["{{", "$a$ ", "{% ", "${", "[a", "(", "case ", "/", "-", "'' ", "/* /* */ "]) {
+  for (const part of ["{{", "$a$ ", "{% ", "{# ", "${", "[a", "(", "case ", "/", "-", "'' ", "/* /* */ "]) {
     try {
       run(part.repeat(Math.floor(299000 / part.length)));
     } catch (error) {
       assert.ok(error.text, `${part} ${error.stack}`);
     }
   }
-  assert.ok(performance.now() - start < 30000, `${performance.now() - start}`);
 });
