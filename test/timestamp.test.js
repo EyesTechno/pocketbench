@@ -12,9 +12,13 @@ test("reads seconds, milliseconds and dates", () => {
     "2023-11-14T23:13:20+01:00",
     "Tue, 14 Nov 2023 22:13:20 GMT",
     "Tue Nov 14 2023 23:13:20 GMT+0100 (CET)",
+    "Tue Nov 14 23:13:20 2023 +0100",
+    "Tue Nov 14 22:13:20 UTC 2023",
+    "20231114T221320Z",
   ]) {
     assert.deepEqual(values(text), same, text);
   }
+  assert.equal(values("Fri Nov  3 00:00:00 2023 +0000")[0], "2023-11-03T00:00:00.000Z");
   assert.deepEqual(values("1700000000.1239"), ["2023-11-14T22:13:20.123Z", "1700000000", "1700000000123"]);
   assert.equal(values("2024-02-29")[0], "2024-02-29T00:00:00.000Z");
   assert.equal(values("0")[0], "1970-01-01T00:00:00.000Z");
@@ -26,6 +30,9 @@ test("rejects anything else", () => {
     "2026-02-30",
     "2026-04-31T10:00:00Z",
     "31 Feb 2026",
+    "Tue Feb 31 10:00:00 2026 +0100",
+    "20260231T100000Z",
+    "20260131T250000Z",
     "1/2",
     "01/02/2026",
     "version 1.5",
