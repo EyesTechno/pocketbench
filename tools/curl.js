@@ -357,7 +357,9 @@ function addImpliedHeaders(request) {
     implied.set("Authorization", `Basic ${toBase64(utf8(login))}`);
   }
   for (const [name, value] of implied) {
-    if (!hasHeader(request, name) && !request.removed.has(name.toLowerCase())) request.headers.push([name, value]);
+    // An empty -A or -e sends no header.
+    const isWanted = value && !request.removed.has(name.toLowerCase());
+    if (isWanted && !hasHeader(request, name)) request.headers.push([name, value]);
   }
 }
 

@@ -133,6 +133,7 @@ test("removes the headers that -H leaves empty", async () => {
     (await sent("curl a.b -u a:b -A x -e y -b c=1 -H authorization: -H User-Agent: -H Referer: -H Cookie:")).headers,
     undefined,
   );
+  assert.equal((await sent("curl a.b -A '' -e ''")).headers, undefined);
   assert.deepEqual((await sent("curl a.b --json '{}' -H Accept: -H content-type: -H 'Content-Type: a/b'")).headers, {
     "Content-Type": "a/b",
   });
