@@ -1,9 +1,9 @@
+// Finds the values of a path that json-path-parse.js has read.
 import { fail } from "./fail.js";
 import { same } from "./json-diff.js";
 import { isLongNumber, isRecord, isTree } from "./parse-json.js";
 import { compareCodes } from "./texts.js";
 
-// Finds the values of a path that json-path-parse.js has read.
 const MAX_STEPS = 2e6;
 const NOTHING = Symbol("nothing");
 
@@ -58,70 +58,104 @@ function flatten(path) {
   return keys.reverse();
 }
 
-// Returns the matching nodes as { value, path }, where path is a list of keys.
-export function queryPath(root, segments) {
-  let steps = 0;
-  const child = ({ value, path }, key) => {
-    if (++steps > MAX_STEPS) throw fail("This path visits too many values.", "Esta ruta recorre demasiados valores.");
-    return { value: value[key], path: [path, key] };
-  };
-  const children = (node) => {
-    if (Array.isArray(node.value)) return Array.from(node.value, (_, i) => child(node, i));
-    return isTree(node.value) ? Object.keys(node.value).map((key) => child(node, key)) : [];
-  };
+// A node is a value of the document with its path, { value, path }.
+class PathSearch {
+  #steps = 0;
 
-  // "$" starts at the top and "@" at the value that the filter is looking at.
-  const runQuery = (query, here) => walk({ value: query.root ? root : here, path: null }, query.path);
+  constructor(root) {
+    this.root = { value: root, path: null };
+  }
 
-  const evaluate = (item, here) => {
-    if (item.type === "literal") return item.value;
-    if (item.type === "query") {
-      const [found] = runQuery(item, here);
-      return found ? found.value : NOTHING;
-    }
-    if (item.name === "length") return lengthOf(evaluate(item.argument, here));
-    const nodes = runQuery(item.argument, here);
-    if (item.name === "count") return nodes.length;
-    return nodes.length === 1 ? nodes[0].value : NOTHING;
-  };
-
-  const passes = (test, here) => {
-    if (test.type === "and") return test.list.every((part) => passes(part, here));
-    if (test.type === "or") return test.list.some((part) => passes(part, here));
-    if (test.type === "not") return !passes(test.test, here);
-    if (test.type === "query") return runQuery(test, here).length > 0;
-    return COMPARE[test.sign](evaluate(test.left, here), evaluate(test.right, here));
-  };
-
-  const select = (node, selector) => {
-    const { value } = node;
-    if (selector.type === "all") return children(node);
-    if (selector.type === "filter") return children(node).filter((found) => passes(selector.test, found.value));
-    if (selector.type === "name") {
-      return isRecord(value) && Object.hasOwn(value, selector.name) ? [child(node, selector.name)] : [];
-    }
-    if (!Array.isArray(value)) return [];
-    if (selector.type === "slice") return slicePlaces(selector, value.length).map((place) => child(node, place));
-    const place = selector.index < 0 ? value.length + selector.index : selector.index;
-    return place >= 0 && place < value.length ? [child(node, place)] : [];
-  };
-
-  function walk(start, path) {
+  find(start, segments) {
     let nodes = [start];
-    for (const { deep, list } of path) {
-      const next = [];
+    for (const { deep, list } of segments) {
+      const found = [];
       const visit = (node) => {
-        for (const selector of list) {
-          for (const found of select(node, selector)) next.push(found);
-        }
-        if (deep) children(node).forEach(visit);
+        for (const selector of list) for (const next of this.#select(node, selector)) found.push(next);
+        if (deep) this.#children(node).forEach(visit);
       };
       nodes.forEach(visit);
-      nodes = next;
+      nodes = found;
     }
     return nodes;
   }
 
-  const found = walk({ value: root, path: null }, segments);
-  return found.map(({ value, path }) => ({ value, path: flatten(path) }));
+  #child({ value, path }, key) {
+    this.#steps++;
+    if (this.#steps > MAX_STEPS) {
+      throw fail("This path visits too many values.", "Esta ruta recorre demasiados valores.");
+    }
+    return { value: value[key], path: [path, key] };
+  }
+
+  #children(node) {
+    if (Array.isArray(node.value)) return Array.from(node.value, (_, i) => this.#child(node, i));
+    return isTree(node.value) ? Object.keys(node.value).map((key) => this.#child(node, key)) : [];
+  }
+
+  #select(node, selector) {
+    switch (selector.type) {
+      case "all":
+        return this.#children(node);
+      case "filter":
+        return this.#children(node).filter(({ value }) => this.#passes(selector.test, value));
+      case "name":
+        return this.#selectName(node, selector.name);
+      default:
+        return this.#selectPlaces(node, selector);
+    }
+  }
+
+  #selectName(node, name) {
+    return isRecord(node.value) && Object.hasOwn(node.value, name) ? [this.#child(node, name)] : [];
+  }
+
+  #selectPlaces(node, selector) {
+    if (!Array.isArray(node.value)) return [];
+    const { length } = node.value;
+    if (selector.type === "slice") return slicePlaces(selector, length).map((place) => this.#child(node, place));
+    const place = selector.index < 0 ? length + selector.index : selector.index;
+    return place >= 0 && place < length ? [this.#child(node, place)] : [];
+  }
+
+  // `here` is the value that the filter is looking at.
+  #passes(test, here) {
+    switch (test.type) {
+      case "and":
+        return test.list.every((part) => this.#passes(part, here));
+      case "or":
+        return test.list.some((part) => this.#passes(part, here));
+      case "not":
+        return !this.#passes(test.test, here);
+      case "query":
+        return this.#runQuery(test, here).length > 0;
+      default:
+        return COMPARE[test.sign](this.#evaluate(test.left, here), this.#evaluate(test.right, here));
+    }
+  }
+
+  // "$" starts at the top and "@" at the value that the filter is looking at.
+  #runQuery({ root, path }, here) {
+    return this.find(root ? this.root : { value: here, path: null }, path);
+  }
+
+  #evaluate(item, here) {
+    if (item.type === "literal") return item.value;
+    if (item.type === "function") return this.#call(item, here);
+    const [found] = this.#runQuery(item, here);
+    return found ? found.value : NOTHING;
+  }
+
+  #call({ name, argument }, here) {
+    if (name === "length") return lengthOf(this.#evaluate(argument, here));
+    const nodes = this.#runQuery(argument, here);
+    if (name === "count") return nodes.length;
+    return nodes.length === 1 ? nodes[0].value : NOTHING;
+  }
+}
+
+// Returns the matching nodes as { value, path }, where path is a list of keys.
+export function queryPath(root, segments) {
+  const search = new PathSearch(root);
+  return search.find(search.root, segments).map(({ value, path }) => ({ value, path: flatten(path) }));
 }
