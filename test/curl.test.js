@@ -158,6 +158,8 @@ test("explains what it cannot convert", () => {
     "wget a.b": /start with curl/,
     curl: /address is missing/,
     "curl a.b c.d": /more than one/,
+    'curl ^"https://a.b/^"': /Windows cmd/,
+    'curl "https://a.b/" ^\n  -H "Accept: */*" ^\n  --compressed': /Windows cmd/,
     "curl 'a.b": /never closes/,
     "curl a.b -d @file": /cannot read a file/,
     "curl a.b --nope": /does not know/,
