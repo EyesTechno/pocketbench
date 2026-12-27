@@ -42,9 +42,10 @@ const tooLarge = () =>
 const unreadable = () =>
   fail("The file could not be read. It may have changed.", "No se pudo leer el archivo. Puede haber cambiado.");
 
+const signalFor = (blob) => (blob instanceof File ? replaceRunning() : undefined);
+
 // Passes a blob through a stream and returns the blob that comes out.
-async function pass(blob, stream) {
-  const signal = blob instanceof File ? replaceRunning() : undefined;
+async function pass(blob, stream, signal, mostBytes = MOST_BYTES) {
   const pieces = [];
   let size = 0;
   const reader = blob.stream().pipeThrough(stream, { signal }).getReader();
@@ -52,7 +53,7 @@ async function pass(blob, stream) {
     const { done, value } = await reader.read();
     if (done) return new Blob(pieces);
     size += value.length;
-    if (size > MOST_BYTES) {
+    if (size > mostBytes) {
       reader.cancel().catch(() => {});
       throw tooLarge();
     }
@@ -79,7 +80,7 @@ export async function compress({ file, text, format }, lang) {
   const source = file || new Blob([text]);
   let result;
   try {
-    result = await pass(source, new CompressionStream(format));
+    result = await pass(source, new CompressionStream(format), signalFor(source));
   } catch (error) {
     throw error.text ? error : unreadable();
   }
@@ -108,6 +109,30 @@ function findFormat([first, second]) {
   return isZlib ? "deflate" : "deflate-raw";
 }
 
+// Browsers refuse a gzip made of several parts, one after another, which other programs read as one.
+async function openGzipParts(blob, signal) {
+  const { splitGzip } = await import("./gzip-parts.js");
+  const results = [];
+  let size = 0;
+  for (const part of splitGzip(await readBytes(blob))) {
+    const stream = new DecompressionStream("gzip");
+    const result = await pass(new Blob([part]), stream, signal, MOST_BYTES - size);
+    results.push(result);
+    size += result.size;
+  }
+  return new Blob(results);
+}
+
+async function openAs(format, blob) {
+  const signal = signalFor(blob);
+  try {
+    return await pass(blob, new DecompressionStream(format), signal);
+  } catch (error) {
+    if (error.text || signal?.aborted || format !== "gzip") throw error;
+    return openGzipParts(blob, signal);
+  }
+}
+
 async function decompress(blob) {
   const start = await readBytes(blob.slice(0, 8)).catch(() => {
     throw unreadable();
@@ -116,7 +141,7 @@ async function decompress(blob) {
   if (other) throw fail(`This is ${other}, not gzip or deflate.`, `Esto es ${other}, no gzip ni deflate.`);
   const format = findFormat(start);
   try {
-    return { format, result: await pass(blob, new DecompressionStream(format)) };
+    return { format, result: await openAs(format, blob) };
   } catch (error) {
     if (error.text) throw error;
     if (format === "deflate-raw") throw fail("This is not gzip or deflate.", "Esto no es gzip ni deflate.");

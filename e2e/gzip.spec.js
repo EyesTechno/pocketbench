@@ -18,6 +18,14 @@ test("compresses a text and opens it again", async ({ page }) => {
   await expect(page.getByRole("status")).toContainText("damaged or cut");
 });
 
+test("opens a file made of several parts", async ({ page }) => {
+  await page.goto("/#gzip");
+  await page.getByRole("combobox", { name: "Action" }).selectOption("open");
+  const buffer = Buffer.concat(["one\n", "two\n", ""].map((text) => gzipSync(text)));
+  await page.locator("input[type=file]").setInputFiles({ name: "a.log.gz", mimeType: "application/gzip", buffer });
+  await expect(page.locator("pre").first()).toHaveText("one\ntwo\n", { useInnerText: true });
+});
+
 test("compresses a file and opens another", async ({ page }) => {
   await page.goto("/#gzip");
   const save = async () => {

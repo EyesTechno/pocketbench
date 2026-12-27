@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { deflateRawSync, deflateSync, gunzipSync, gzipSync, inflateRawSync, inflateSync } from "node:zlib";
+import { constants, deflateRawSync, deflateSync, gunzipSync, gzipSync, inflateRawSync, inflateSync } from "node:zlib";
+import { splitGzip } from "../tools/gzip-parts.js";
 import { gzip } from "../tools/index.js";
 import { repeatableRandom } from "./helpers.js";
 
@@ -39,6 +40,56 @@ test("opens what other programs compress, in any format and way of writing it", 
       assert.equal(format.value, name);
     }
   }
+});
+
+// As bgzip writes it: an extra field in each part, and an empty part at the end.
+function writeLikeBgzip(texts) {
+  const parts = [...texts, ""].map((text) => {
+    const packed = gzipSync(text);
+    const extra = Buffer.from([6, 0, 0x42, 0x43, 2, 0, 0, 0]);
+    extra.writeUInt16LE(packed.length + extra.length - 1, 6);
+    packed[3] = 4;
+    return Buffer.concat([packed.subarray(0, 10), extra, packed.subarray(10)]);
+  });
+  return Buffer.concat(parts);
+}
+
+// With every optional field of the header.
+function writeWithName(text) {
+  const packed = gzipSync(text);
+  packed[3] = 2 + 4 + 8 + 16;
+  const fields = Buffer.from("\x03\0abca.log\0a comment\0\x12\x34", "latin1");
+  return Buffer.concat([packed.subarray(0, 10), fields, packed.subarray(10)]);
+}
+
+test("opens a gzip made of several parts as one", async () => {
+  const random = repeatableRandom(5);
+  const noise = Array.from({ length: 70000 }, () => String.fromCharCode(32 + random(90))).join("");
+  const texts = [TEXT, "", "a", noise, TEXT.repeat(500)];
+  const whole = texts.join("");
+  const ways = {
+    "several levels": texts.map((text, i) => gzipSync(text, { level: [9, 1, 6, 0, 9][i] })),
+    "fixed codes": texts.map((text) => gzipSync(text, { strategy: constants.Z_FIXED })),
+    "only Huffman": texts.map((text) => gzipSync(text, { strategy: constants.Z_HUFFMAN_ONLY })),
+    bgzip: [writeLikeBgzip(texts)],
+  };
+  for (const [way, parts] of Object.entries(ways)) {
+    const [{ value, blob }] = await open({ text: Buffer.concat(parts).toString("base64") });
+    assert.equal(value, whole, way);
+    assert.equal(blob.size, Buffer.byteLength(whole), way);
+  }
+  const [{ file }] = await open({ file: new File(ways.bgzip, "a.log.gz") });
+  assert.equal(file, "a.log");
+});
+
+test("finds the parts of a gzip whatever their headers have", () => {
+  const parts = [gzipSync(TEXT), writeWithName(TEXT), gzipSync("")];
+  assert.deepEqual([...splitGzip(Buffer.concat(parts))].map(Buffer.from), parts);
+});
+
+test("the limit is for all the parts together", async () => {
+  const part = gzipSync(Buffer.alloc(300 * 2 ** 20));
+  await assert.rejects(open({ file: new File([part, part], "a.gz") }), /larger than 512 MB/);
 });
 
 test("says how much smaller it is", async () => {
@@ -90,6 +141,11 @@ test("explains what it cannot open", async () => {
   const wrong = [
     [packed.subarray(0, 40), /gzip is damaged or cut/],
     [damaged, /gzip is damaged/],
+    [Buffer.concat([packed, damaged]), /gzip is damaged/],
+    ...[1, 5, 15, 19, 40, packed.length - 1].map((size) => [
+      Buffer.concat([packed, packed.subarray(0, size)]),
+      /gzip is damaged or cut/,
+    ]),
     [Buffer.concat([packed, Buffer.from("more")]), /something else after its end/],
     [Buffer.from("PK\x03\x04..."), /This is ZIP/],
     [Buffer.from("hello"), /not gzip or deflate/],
