@@ -1,5 +1,6 @@
 import { fromBase64, toBase64, toBase64Url, utf8 } from "./bytes.js";
 import { fail } from "./fail.js";
+import { IN_UTF16, readUtf16 } from "./utf16.js";
 
 function readBase64(text) {
   // The address of an image or a file, which another tool opens.
@@ -21,6 +22,8 @@ const notText = () =>
   );
 
 function readText(bytes) {
+  const wide = readUtf16(bytes);
+  if (wide !== null) return [{ label: IN_UTF16, value: wide }];
   try {
     return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
   } catch {

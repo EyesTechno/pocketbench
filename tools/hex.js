@@ -1,5 +1,6 @@
 import { toHex, utf8 } from "./bytes.js";
 import { fail } from "./fail.js";
+import { IN_UTF16, readUtf16 } from "./utf16.js";
 
 const STYLES = {
   plain: (pairs) => pairs.join(""),
@@ -43,12 +44,14 @@ const MOST = 4096;
 
 const toAscii = (byte) => (byte > 31 && byte < 127 ? String.fromCharCode(byte) : ".");
 
-// Returns nothing if the bytes are not text.
-function decode(bytes) {
+function describeText(bytes, lang) {
+  const wide = readUtf16(bytes);
+  if (wide !== null) return { label: IN_UTF16, value: wide };
+  const label = { en: "Text", es: "Texto" };
   try {
-    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
+    return { label, value: new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes) };
   } catch {
-    return undefined;
+    return { label, value: { en: "These bytes are not UTF-8 text.", es: "Estos bytes no son texto en UTF-8." }[lang] };
   }
 }
 
@@ -109,11 +112,6 @@ export default {
       { label: { en: "Size", es: "Tamaño" }, value: `${bytes.length} ${bytes.length === 1 ? "byte" : "bytes"}` },
       { label: { en: "Hex dump", es: "Volcado" }, value: dump(bytes) },
     ];
-    if (mode === "decode") {
-      const decoded =
-        decode(bytes) ?? { en: "These bytes are not UTF-8 text.", es: "Estos bytes no son texto en UTF-8." }[lang];
-      results.unshift({ label: { en: "Text", es: "Texto" }, value: decoded });
-    }
-    return results;
+    return mode === "decode" ? [describeText(bytes, lang), ...results] : results;
   },
 };

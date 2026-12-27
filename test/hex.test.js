@@ -33,6 +33,14 @@ test("keeps a byte order mark and explains bytes that are not text", () => {
   assert.equal(run("ff fe", "decode").Bytes, "fffe");
 });
 
+test("reads a text in UTF-16 without an invisible character after each letter", () => {
+  assert.equal(run("48 00 6f 00 6c 00 e1 00", "decode")["Text, in UTF-16"], "Holá");
+  assert.equal(run("48 00 6f 00 6c 00 e1 00", "decode").Bytes, "48006f006c00e100");
+  assert.equal(run("fffe48006f00", "decode")["Text, in UTF-16"], "Ho");
+  // Four numbers of a program, not a text.
+  assert.equal(run("01 00 02 00", "decode")["Text, in UTF-16"], undefined);
+});
+
 test("dumps rows of 16 bytes and stops after 4096", () => {
   assert.equal(
     run("0123456789abcdef\n", "encode")["Hex dump"],
