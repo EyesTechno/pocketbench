@@ -2,7 +2,7 @@
 import { drawAside } from "./aside.js";
 import { drop, kept } from "./bench.js";
 import { button, el, showIf } from "./dom.js";
-import { createFields } from "./fields.js";
+import { Fields } from "./fields.js";
 import { t } from "./language.js";
 import { Result } from "./result.js";
 import { chosen, turns } from "./run.js";
@@ -56,7 +56,7 @@ class OpenTool {
     this.#restore = restore;
     const newTurn = turns();
     this.#result = new Result(id, { send });
-    this.#fields = createFields(tool, {
+    this.#fields = new Fields(tool, {
       before: { ...chosen(id, tool), ...kept(id) },
       result: this.#result,
       newTurn,
