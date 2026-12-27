@@ -126,65 +126,92 @@ export class Lines {
 
   // A query, or what is between parentheses: a list or a condition.
   #block(items, level, isQuery) {
-    let inQuery = isQuery;
-    let clause = "";
-    let breaksAtCommas = true;
-    let betweens = 0;
-    let inner = level;
-
-    for (let at = 0; at < items.length; at++) {
-      const item = items[at];
-      const found = this.#mayStartClause(item, at, inQuery) ? clauseAt(items, at, clause !== "") : null;
-
-      if (found) {
-        if (at) this.#newLine(level);
-        const end = at + found.size;
-        while (at < end) this.#put(items[at++]);
-        at--;
-        inQuery = true;
-        betweens = 0;
-        if (found.name !== "join" || clause !== "from") clause = found.name;
-        inner = joinsQueries(found.name) ? level : level + 1;
-        this.#level = level + 1;
-        if (joinsQueries(found.name)) continue;
-
-        if (found.name === "select" && /^(distinct|all)$/.test(items[at + 1]?.low)) this.#put(items[++at]);
-        breaksAtCommas = hasList(found.name) && hasSeveral(items, at + 1);
-        if (breaksAtCommas) at = this.#nextLine(items, at + 1, inner) - 1;
-        continue;
-      }
-
-      if (item.value === ";" || isEnd(item)) {
-        if (isEnd(item)) this.#end(item);
-        else this.#put(item);
-        at = this.#nextLine(items, at + 1, level) - 1;
-        if (at + 1 < items.length) this.#lines.push("");
-        inQuery = false;
-        clause = "";
-        breaksAtCommas = true;
-        inner = level;
-        this.#previous = undefined;
-        this.#earlier = undefined;
-        continue;
-      }
-
-      if (item.low === "between") betweens++;
-      const isCondition = /^(and|or)$/.test(item.low) && !COMMANDS.test(items[at - 1]?.low);
-      if (item.low === "and" && betweens) betweens--;
-      else if (isCondition && !this.#isEmpty) this.#newLine(inner);
-
-      this.#item(item, this.#level);
-
-      const isListed = inQuery ? breaksAtCommas : !clause && level > 0;
-      if (item.value === "," && isListed) at = this.#nextLine(items, at + 1, inner) - 1;
-    }
+    const block = newBlock(items, level, isQuery);
+    let at = 0;
+    while (at < items.length) at = this.#next(block, at);
   }
 
-  // Outside a query, only some words start one: in CREATE TABLE, for example, ON and SET do not.
-  #mayStartClause(item, at, inQuery) {
-    if (item.open || !item.low) return false;
-    return inQuery || /^(select|with|merge)$/.test(item.low) || (at === 0 && startsQuery(item));
+  // Writes what is at `at`, and returns where the next thing is.
+  #next(block, at) {
+    const item = block.items[at];
+    const found = mayStartClause(block, at) ? clauseAt(block.items, at, block.clause !== "") : null;
+    if (found) return this.#clause(block, at, found);
+    if (item.value === ";" || isEnd(item)) return this.#endOfCommand(block, at);
+    return this.#part(block, at);
   }
+
+  #clause(block, at, { name, size }) {
+    const { items, level } = block;
+    if (at) this.#newLine(level);
+    for (const word of items.slice(at, at + size)) this.#put(word);
+    let next = at + size;
+    startClause(block, name);
+    this.#level = level + 1;
+    if (joinsQueries(name)) return next;
+
+    if (name === "select" && /^(distinct|all)$/.test(items[next]?.low)) this.#put(items[next++]);
+    block.breaksAtCommas = hasList(name) && hasSeveral(items, next);
+    return block.breaksAtCommas ? this.#nextLine(items, next, block.inner) : next;
+  }
+
+  #endOfCommand(block, at) {
+    const { items, level } = block;
+    if (isEnd(items[at])) this.#end(items[at]);
+    else this.#put(items[at]);
+    const next = this.#nextLine(items, at + 1, level);
+    if (next < items.length) this.#lines.push("");
+    Object.assign(block, newBlock(items, level, false));
+    this.#previous = undefined;
+    this.#earlier = undefined;
+    return next;
+  }
+
+  // A part of a clause: a value, an operator, a comma...
+  #part(block, at) {
+    const { items, level, inner } = block;
+    const item = items[at];
+    if (startsCondition(block, at) && !this.#isEmpty) this.#newLine(inner);
+    this.#item(item, this.#level);
+    const isListed = block.inQuery ? block.breaksAtCommas : !block.clause && level > 0;
+    return item.value === "," && isListed ? this.#nextLine(items, at + 1, inner) : at + 1;
+  }
+}
+
+// What is known while a query or a parenthesis is written. `inner` is the level of what is inside its clause, and
+// `betweens` counts those that still wait for their AND.
+const newBlock = (items, level, inQuery) => ({
+  items,
+  level,
+  inner: level,
+  inQuery,
+  clause: "",
+  breaksAtCommas: true,
+  betweens: 0,
+});
+
+function startClause(block, name) {
+  block.inQuery = true;
+  block.betweens = 0;
+  if (name !== "join" || block.clause !== "from") block.clause = name;
+  block.inner = joinsQueries(name) ? block.level : block.level + 1;
+}
+
+// Outside a query, only some words start one: in CREATE TABLE, for example, ON and SET do not.
+function mayStartClause({ items, inQuery }, at) {
+  const item = items[at];
+  if (item.open || !item.low) return false;
+  return inQuery || /^(select|with|merge)$/.test(item.low) || (at === 0 && startsQuery(item));
+}
+
+// Whether an AND or an OR joins two conditions here. The AND of BETWEEN 1 AND 2 does not.
+function startsCondition(block, at) {
+  const { low } = block.items[at];
+  if (low === "between") block.betweens++;
+  if (low === "and" && block.betweens) {
+    block.betweens--;
+    return false;
+  }
+  return /^(and|or)$/.test(low) && !COMMANDS.test(block.items[at - 1]?.low);
 }
 
 // Whether the clause that starts at a place has more than one thing in its list.

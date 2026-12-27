@@ -278,10 +278,14 @@ test("reads the comments that have others inside", () => {
 test("reads the CASE of a procedure", () => {
   const text =
     "case a when 1 then if b then set c = 1; end if; else set c = case when d then 2 end; end case; select 1";
-  assert.equal(
-    run(text),
-    "CASE a WHEN 1 THEN if b THEN SET c = 1;\n\nEND if;\n\nELSE SET c = CASE WHEN d THEN 2 END;\n\nEND CASE;\n\nSELECT 1",
-  );
+  const commands = [
+    "CASE a WHEN 1 THEN if b THEN SET c = 1;",
+    "END if;",
+    "ELSE SET c = CASE WHEN d THEN 2 END;",
+    "END CASE;",
+    "SELECT 1",
+  ];
+  assert.equal(run(text), commands.join("\n\n"));
   assert.equal(run(run(text, "none")), run(text));
 });
 
