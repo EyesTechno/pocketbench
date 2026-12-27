@@ -57,7 +57,16 @@ export const spanishCheck = (bank, account) => `${spanishDigit(`00${bank}`)}${sp
 const estonianDigit = (digits) => missingToTen(weigh([...digits].reverse(), [7, 3, 1]));
 const albanianDigit = (digits) => missingToTen(weigh(digits, [9, 7, 3, 1]));
 const polishDigit = (digits) => missingToTen(weigh(digits, [3, 9, 7, 1]));
-const norwegianDigit = (digits) => missingToEleven(weigh(digits, [5, 4, 3, 2, 7, 6, 5, 4, 3, 2]));
+
+// The old accounts of the post office start with 0000, and their digit is that of Luhn. Some programs check them so,
+// and others like the rest of the accounts, so here they only exist when both give the same digit:
+// https://arthurdejong.org/python-stdnum/doc/stdnum.no.kontonr
+function norwegianDigit(digits) {
+  const digit = missingToEleven(weigh(digits, [5, 4, 3, 2, 7, 6, 5, 4, 3, 2]));
+  const isOfThePost = digits.startsWith("0000");
+  return isOfThePost && digit !== luhn(digits) ? undefined : digit;
+}
+
 const dutchDigit = (digits) => missingToEleven(weigh(digits, [10, 9, 8, 7, 6, 5, 4, 3, 2]));
 const czechPrefixDigit = (digits) => missingToEleven(weigh(digits, [10, 5, 8, 4, 2]));
 const czechDigit = (digits) => missingToEleven(weigh(digits, [6, 3, 7, 9, 10, 5, 8, 4, 2]));

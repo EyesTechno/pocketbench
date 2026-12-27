@@ -7,7 +7,7 @@ const HAS_NO_CHECK = "undefined";
 function createAccount(country) {
   const account = ACCOUNTS[country].replace(/\{(\d+)\}/g, (all, length) => digits(Number(length)));
   const complete = COMPLETE[country]?.(account) ?? account;
-  // One in eleven has no check digit in some countries.
+  // Some have no check digit: one in eleven in several countries, and ten in eleven in Norway.
   return complete.includes(HAS_NO_CHECK) ? createAccount(country) : complete;
 }
 
