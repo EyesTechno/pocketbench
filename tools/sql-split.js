@@ -3,12 +3,19 @@
 
 // Longer ones first, because the first that matches wins.
 const OPERATORS = [
-  /->>|#>>|->|#>|<=>|\|\|\//, // Values inside JSON, and a few of PostgreSQL.
-  /!~~\*?|!~\*?|~~\*?/, // LIKE and regular expressions, as signs.
+  /->>|#>>|->|#>|#-|<=>|\|\|\//, // Values inside JSON, and a few of PostgreSQL.
+  /~~~|!~~\*?|!~\*?|~~\*?/, // LIKE and regular expressions, as signs.
   /\.\./, // From 1 to 10 is 1..10, and in SQL Server db..name leaves out the owner.
-  /<->|<<=|>>=|::|:=|=>|<=|>=|<>|!=|==|\|\||&&|@>|<@|\?\||\?&|@@|~\*|<<|>>/,
+  /<->|<<=|>>=|::|:=|=>|<=|>=|<>|!=|==|\|\||&&|@>|<@|\?\||\?&|\?-|@@|~\*|<<|>>/,
+  /\|>|\*\*|\?\?|@\?|!!|[-+*/%&|^]=|!<|!>/, // The pipe of BigQuery, powers, a += 1 and more of SQL Server.
   /[-+*/%=<>!~^&|#@?]/,
 ];
+
+// Anybody can make operators in PostgreSQL, such as &<| or @#@. Only one with a rare sign can end in + or -.
+const SIGNS = /^(?:(?!--|\/\*)[-+*/%=<>!~^&|#@?])+/;
+const RARE_SIGN = /[~!@#%^&|?]/;
+// After an operator, these are of its value, as in a=-1, a=?, a=@name, a=#name and a=%s.
+const STARTS_VALUE = /^[-+~!]*(?:\?|(?:@@?|#)(?=[\p{L}_{])|%(?=s\b|\(\w))?(?![-+*/%=<>!~^&|#@?])/u;
 
 // What a program fills in later.
 const PLACES = [
@@ -16,10 +23,10 @@ const PLACES = [
   /\{%[^]{0,500}?%\}/, // {% if name %}
   /[$#]\{[^}]{0,500}\}/, // ${name}
   /%\(\w+\)s|%s\b/, // %(name)s
-  /@@?[\p{L}_][\p{L}\p{N}_$]*/u, // @name
+  /@@?#?[\p{L}_][\p{L}\p{N}_$#]*/u, // @name
   /:[\p{L}_][\p{L}\p{N}_]*/u, // :name
   /\$\d+/, // $1
-  /\?(?![|&?])/, // ?
+  /\?(?![|&?#]|-[|\s])/, // ?
 ];
 
 const oneOf = (patterns, flags) => new RegExp(`^(?:${patterns.map(({ source }) => source).join("|")})`, flags);
@@ -34,14 +41,26 @@ const TEXT_WITH_SLASHES = /^(?:[nbxr]|u&)?'(?:[^'\\]|\\[^]|'')*'/i;
 // 1..10 are two numbers and an operator. 256K and 12c are not numbers but words.
 const NUMBER = /^(?:0x[\da-f]+|(?:\d[\d_]*(?:\.(?!\.)[\d_]*)?|\.\d[\d_]*)(?:e[-+]?\d+)?)(?![\p{L}\p{N}_$])/iu;
 
+const KNOWN_OPERATOR = oneOf(OPERATORS);
+
+// The operator that starts a text, also one that is not in the list.
+function readOperator(text) {
+  const [known] = KNOWN_OPERATOR.exec(text) ?? [];
+  if (!known) return null;
+  const [signs] = SIGNS.exec(text) ?? [known];
+  const isKnown = signs.length <= known.length || STARTS_VALUE.test(text.slice(known.length));
+  if (isKnown) return [known];
+  return [RARE_SIGN.test(signs) ? signs : signs.replace(/[-+]+$/, "")];
+}
+
 const KINDS = [
   ["text", /^e'(?:[^'\\]|\\[^]|'')*'/i],
   ["text", /^(\$(?:[a-z_]\w*)?\$)[^]*?\1/i],
   ["name", /^(?:"(?:[^"]|"")*"|`(?:[^`]|``)*`)/],
   ["name", oneOf(PLACES, "u")],
   ["number", NUMBER],
-  ["word", /^[\p{L}\p{N}_#][\p{L}\p{N}_$#]*/u],
-  ["operator", oneOf(OPERATORS)],
+  ["word", /^#{0,2}[\p{L}\p{N}_][\p{L}\p{N}_$#]*/u],
+  ["operator", { exec: readOperator }],
   ["mark", /^[^]/u],
 ];
 
@@ -86,12 +105,13 @@ export function split(sql, slashes) {
     const rest = sql.slice(at);
     // What follows a dot is a name, also when it is a word of SQL.
     const isAfterDot = before?.value === "." || before?.value === "..";
+    const isVariable = before?.value === "<@" && !space;
     const [kind, value] = readPiece(rest, { before, space, line, slashes });
     if (hasNoEnd(kind, value, rest)) return null;
     pieces.push({
       kind,
       value: kind === "comment" ? value.trimEnd() : value,
-      low: kind === "word" && !isAfterDot ? value.toLowerCase() : "",
+      low: kind === "word" && !isAfterDot && !isVariable ? value.toLowerCase() : "",
       space,
       line,
     });

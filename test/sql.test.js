@@ -241,6 +241,18 @@ test("keeps the numbers whole", () => {
   for (const number of ["1.000_1", "1_000_000.5", "0xFF", ".5e-3", "1.5E10"]) same(`SELECT ${number}`);
   same("FOR i IN 1..10 LOOP");
   same("DROP TABLE sales..orders");
+  same("SET bind = 10.0.0.1");
+});
+
+test("keeps the operators whole", () => {
+  const operators =
+    "+= -= *= /= %= &= |= ^= ** |> !< !> !! @? ^@ &< &> |>> &<| <<| -|- ?- ?# ?|| <#> <+> <% %> #- === @#@";
+  for (const operator of operators.split(" ")) {
+    assert.equal(run(`SELECT a ${operator} b`), `SELECT a ${operator} b`);
+    assert.equal(run(`SELECT a ${operator} b`, "none"), `SELECT a ${operator} b`);
+  }
+  assert.equal(run("SELECT a=-1, b=@c, d>=?, e=%s", "none"), "SELECT a = -1, b = @c, d >= ?, e = %s");
+  assert.equal(run("SELECT 1 WHERE price <@limit", "none"), "SELECT 1 WHERE price <@limit");
 });
 
 test("says what is wrong", () => {

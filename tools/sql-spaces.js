@@ -18,6 +18,8 @@ function spaceByRule(earlier, a, b) {
   const isRange = a.value === ".." || b.value === "..";
   if (isRange || (a.kind === "number" && b.kind === "number")) return b.space;
   if (a.value === "::" || b.value === "::") return false;
+  // <@name is the operator <@ in PostgreSQL, but < and @name in SQL Server.
+  if (a.kind === "operator" && /.@$/.test(a.value) && !b.space) return false;
   if (b.value === "(") {
     const afterWord = WORDS.has(a.low) && !FUNCTION_WORDS.test(a.low);
     return b.space || a.kind === "operator" || a.value === "," || afterWord;
