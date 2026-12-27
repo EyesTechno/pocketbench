@@ -1,7 +1,9 @@
 import { fail } from "./fail.js";
 import { parseCsv } from "./csv-parse.js";
+import { withRepeated } from "./json-repeated.js";
 import { ordered } from "./key-order.js";
 import { isRecord, looksLikeJson, parseJson } from "./parse-json.js";
+import { same } from "./texts.js";
 
 // The value of a cell as a number or true and false, if it looks like one.
 function readType(cell) {
@@ -119,9 +121,12 @@ export default {
     },
   ],
 
-  run(values) {
+  run(values, lang) {
     const { text, separator, header, types } = values;
-    if (isToCsv(values)) return toCsv(text, separator === "auto" ? "," : separator, header);
+    if (isToCsv(values)) {
+      const value = toCsv(text, separator === "auto" ? "," : separator, header);
+      return withRepeated({ label: same("CSV"), value, file: "data.csv" }, text, lang);
+    }
     return JSON.stringify(toJson(text, separator === "auto" ? "" : separator, header, types), null, 2);
   },
 };

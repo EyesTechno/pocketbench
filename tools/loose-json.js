@@ -1,4 +1,5 @@
 import { fail } from "./fail.js";
+import { noteRepeated, toLines } from "./json-repeated.js";
 import { parseJson } from "./parse-json.js";
 
 const WORDS = {
@@ -43,9 +44,11 @@ function writeNumber(text) {
 
 const isQuote = (character) => character in PLAIN || character in OPEN;
 
-// Reads JSON5, JavaScript object literals and Python dictionaries, and writes strict JSON.
+// Reads JSON5, JavaScript object literals and Python dictionaries, and writes strict JSON. Also returns the keys that an
+// object has more than once.
 function convert(text) {
   let at = 0;
+  const repeated = [];
 
   function wrong() {
     if (at >= text.length) return fail("The text ends too soon.", "El texto termina antes de tiempo.");
@@ -135,12 +138,20 @@ function convert(text) {
     }
   }
 
-  function readMember() {
+  function readMember(keys) {
+    const start = at;
     const name = isQuote(text[at]) ? readString() : take(KEY);
     if (name === undefined) throw wrong();
+    if (keys.has(name)) repeated.push({ key: name, at: start });
+    keys.add(name);
     skipBlank();
     if (!take(/:/y)) throw wrong();
     return `${JSON.stringify(name)}:${readValue()}`;
+  }
+
+  function readObject() {
+    const keys = new Set();
+    return `{${readList(/\}/y, () => readMember(keys))}}`;
   }
 
   function readWord() {
@@ -158,7 +169,7 @@ function convert(text) {
     skipBlank();
     const start = at;
     const first = text[at];
-    if (first === "{") return `{${readList(/\}/y, readMember)}}`;
+    if (first === "{") return readObject();
     if (first === "[") return `[${readList(/\]/y, readValue)}]`;
     if (first === "(") return `[${readList(/\)/y, readValue)}]`; // A Python tuple.
     if (isQuote(first)) return JSON.stringify(readString());
@@ -175,7 +186,7 @@ function convert(text) {
   take(/;/y);
   skipBlank();
   if (at < text.length) throw wrong();
-  return json;
+  return { json, repeated: toLines(text, repeated) };
 }
 
 export default {
@@ -197,5 +208,10 @@ export default {
     },
   ],
 
-  run: ({ text }) => JSON.stringify(parseJson(convert(text)), null, 2),
+  run({ text }, lang) {
+    const { json, repeated } = convert(text);
+    const value = JSON.stringify(parseJson(json), null, 2);
+    const notes = noteRepeated(repeated, lang);
+    return notes.length ? [{ label: { en: "JSON", es: "JSON" }, value, file: "data.json" }, ...notes] : value;
+  },
 };

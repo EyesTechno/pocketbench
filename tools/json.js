@@ -1,4 +1,4 @@
-import { findRepeated } from "./json-repeated.js";
+import { withRepeated } from "./json-repeated.js";
 import { ordered } from "./key-order.js";
 import { isTree, parseJson } from "./parse-json.js";
 
@@ -7,19 +7,6 @@ function sortKeys(value) {
   if (!isTree(value)) return value;
   const keys = Object.keys(value).sort();
   return ordered(new Map(keys.map((key) => [key, sortKeys(value[key])])));
-}
-
-const MOST_NOTES = 20;
-
-// JSON lets an object have the same key twice, but almost every program keeps only the last value.
-function warnAbout(repeated, lang) {
-  const write = {
-    en: ({ key, line }) => `Line ${line}: "${key}" is repeated, and only its last value is here.`,
-    es: ({ key, line }) => `Línea ${line}: "${key}" está repetida, y aquí solo queda su último valor.`,
-  }[lang];
-  const others = repeated.length - MOST_NOTES;
-  const rest = { en: `And ${others} more.`, es: `Y ${others} más.` }[lang];
-  return [...repeated.slice(0, MOST_NOTES).map(write), ...(others > 0 ? [rest] : [])].join("\n");
 }
 
 export default {
@@ -55,14 +42,9 @@ export default {
     },
   ],
 
-  run({ text, indent, sort }, lang = "en") {
+  run({ text, indent, sort }, lang) {
     const data = parseJson(text);
     const value = JSON.stringify(sort ? sortKeys(data) : data, null, Number(indent));
-    const repeated = findRepeated(text);
-    if (!repeated.length) return value;
-    return [
-      { label: { en: "JSON", es: "JSON" }, value, file: "data.json" },
-      { label: { en: "Keep in mind", es: "Ten en cuenta" }, value: warnAbout(repeated, lang) },
-    ];
+    return withRepeated({ label: { en: "JSON", es: "JSON" }, value, file: "data.json" }, text, lang);
   },
 };

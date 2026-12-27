@@ -1,5 +1,7 @@
+import { withRepeated } from "./json-repeated.js";
 import { shape } from "./json-shape.js";
 import { parseJson } from "./parse-json.js";
+import { same } from "./texts.js";
 
 // Writes the schema of a shape, as json-shape.js gives it.
 function describe({ kinds, fields, items }) {
@@ -45,9 +47,10 @@ export default {
     },
   ],
 
-  run({ text, each }) {
+  run({ text, each }, lang) {
     const data = parseJson(text);
     const schema = describe(shape(each && Array.isArray(data) ? data : [data]));
-    return JSON.stringify({ $schema: "https://json-schema.org/draft/2020-12/schema", ...schema }, null, 2);
+    const value = JSON.stringify({ $schema: "https://json-schema.org/draft/2020-12/schema", ...schema }, null, 2);
+    return withRepeated({ label: same("JSON Schema"), value, file: "schema.json" }, text, lang);
   },
 };
