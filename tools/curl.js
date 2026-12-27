@@ -161,6 +161,10 @@ const NOTES = {
     en: "The body goes as bytes so that fetch does not add a Content-Type.",
     es: "El cuerpo va en bytes para que fetch no añada un Content-Type.",
   },
+  lines: (field) => ({
+    en: `fetch changes each line break of the field ${field} to \\r\\n, and curl does not.`,
+    es: `fetch cambia cada salto de línea del campo ${field} por \\r\\n, y curl no.`,
+  }),
   ignored: {
     en: "Browsers ignore some of these headers. They work in Node.js and similar.",
     es: "El navegador ignora algunas de estas cabeceras. Funcionan en Node.js y similares.",
@@ -237,7 +241,9 @@ function addFormField(request, text, readParts) {
     );
   }
   field.type ||= typeOfFile(field.filename);
+  const isText = field.filename === undefined && !field.type;
   if (field.type && field.filename === undefined) request.notes.push(NOTES.blob(name));
+  if (isText && /\n/.test(field.value.replaceAll("\r\n", ""))) request.notes.push(NOTES.lines(name));
   request.form.push([name, field]);
 }
 

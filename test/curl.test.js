@@ -98,6 +98,10 @@ test("reads the type and the file name of a form field", async () => {
   ]);
   assert.deepEqual(await form("m=v;filename=F.JPG"), ["v", "image/jpeg", "F.JPG"]);
   assert.deepEqual(await form("m=v;filename=txt"), ["v", "", "txt"]);
+  const noteOf = (field) => /^\/\/ .*line break.*$/m.exec(curl.run({ text: `curl a.b -F '${field}'` }))?.[0];
+  assert.equal(noteOf("m=a\nb"), "// fetch changes each line break of the field m to \\r\\n, and curl does not.");
+  assert.equal(noteOf("m=a\r\nb"), undefined);
+  assert.equal(noteOf("m=a\nb;type=text/plain"), undefined);
   assert.equal(await form('m="a;b\\"c"'), 'a;b"c');
   assert.equal(await form("m=v;x=y"), "v");
   assert.equal(await form("m="), "");
