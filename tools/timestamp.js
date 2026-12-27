@@ -1,14 +1,28 @@
 import { fail } from "./fail.js";
 import { readDate } from "./read-date.js";
 
-// The size of the number says its unit: seconds, milliseconds, microseconds or nanoseconds. Each one from its first
-// year on would be a date after the year 5000 in the one before.
-function toMilliseconds(number) {
-  const size = Math.abs(number);
-  if (size >= 1e19) return NaN;
-  if (size >= 1e17) return Math.round(number / 1e6);
-  if (size >= 1e14) return Math.round(number / 1000);
-  return Math.round(size >= 1e11 ? number : number * 1000);
+// "-1700000000.5"
+const NUMBER = /^(-?)0*(\d+)(?:\.(\d+))?$/;
+
+// How many digits the number has says its unit: seconds, milliseconds, microseconds or nanoseconds. Each one from its
+// first year on would be a date after the year 5000 in the one before. Returns the power of ten that gives
+// milliseconds.
+function powerOf(length) {
+  if (length >= 18) return -6;
+  if (length >= 15) return -3;
+  return length >= 12 ? 0 : 3;
+}
+
+// Cuts the digits instead of dividing, which would round 1700000000.9999 to the next second.
+function toMilliseconds([, sign, whole, decimals = ""]) {
+  if (whole.length >= 20) return NaN;
+  const digits = whole + decimals.padEnd(3, "0");
+  const point = whole.length + powerOf(whole.length);
+  const milliseconds = Number(digits.slice(0, point));
+  if (!sign) return milliseconds;
+  // Before 1970, the millisecond that has begun is the one below.
+  const hasMore = /[1-9]/.test(digits.slice(point));
+  return -milliseconds - (hasMore ? 1 : 0);
 }
 
 export default {
@@ -31,8 +45,8 @@ export default {
 
   run({ text }) {
     const input = text.trim();
-    const isNumber = /^-?\d+(?:\.\d+)?$/.test(input);
-    const typed = isNumber ? toMilliseconds(Number(input)) : readDate(input);
+    const number = NUMBER.exec(input);
+    const typed = number ? toMilliseconds(number) : readDate(input);
     const date = new Date(input ? typed : Date.now());
 
     if (Number.isNaN(date.getTime())) {
