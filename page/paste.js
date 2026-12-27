@@ -56,63 +56,91 @@ function nothingFound({ text, image }) {
   return t(image ? "putNothing" : "putNoText");
 }
 
-// `rich` takes HTML if there is any, `changed` runs the tool, `say` announces, and `files` takes a picture where the field
-// itself cannot.
-export function pasteButtons(input, { label, text = true, image = false, rich = false, changed, say, files }) {
-  const isFileField = input.type === "file";
-  const content = isFileField ? "files" : "value";
-  let before;
+class PasteButtons {
+  #input;
+  #wanted; // What it looks for in the clipboard.
+  #changed;
+  #say;
+  #files;
+  #isFileField;
+  #content; // The property of the input that has what is in it.
+  #before; // What the last paste replaced, as [content, source].
+  #paste;
+  #undo;
 
-  const put = (value, source) => {
-    input[content] = value;
-    input.source = source;
-  };
-  const hideUndo = () => {
-    undo.hidden = true;
-  };
-  const refuse = () => {
-    input.focus();
-    if (!isFileField) input.select();
-    say(otherWay(isFileField), true);
-  };
+  constructor(input, { label, text = true, image = false, rich = false, changed, say, files }) {
+    this.#input = input;
+    this.#wanted = { text, image, rich };
+    this.#changed = changed;
+    this.#say = say;
+    this.#files = files;
+    this.#isFileField = input.type === "file";
+    this.#content = this.#isFileField ? "files" : "value";
+    const ariaLabel = `${t("putIn")}: ${label}`;
+    this.#paste = button(t("putIn"), () => this.#putFound(), { ariaLabel, className: "put" });
+    this.#undo = iconButton("undo", `${t("undo")}: ${label}`, () => this.#goBack(), { hidden: true });
+    // Going back would lose what came after.
+    const hideUndo = () => this.#hideUndo();
+    input.addEventListener("input", hideUndo);
+    input.replaced = hideUndo;
+  }
 
-  const paste = async () => {
+  get elements() {
+    return [this.#undo, this.#paste];
+  }
+
+  async #putFound() {
     let found;
     let isRefused = false;
     try {
-      found = await read({ text, image, rich });
+      found = await read(this.#wanted);
     } catch {
       isRefused = true;
     }
     // Someone can go to another tool while the browser asks.
-    if (!input.isConnected) return;
-    if (isRefused) return refuse();
-    if (!found) return say(nothingFound({ text, image }), true);
-    if (typeof found !== "string" && files) {
-      files(found);
-      return say(t("putDone"));
-    }
-    before = [input[content], input.source];
-    undo.hidden = !input[content].length;
-    put(found);
-    await changed();
-    say(t("putDone"));
-  };
-  const goBack = async () => {
-    hideUndo();
-    pasteButton.focus();
-    put(...before);
-    await changed();
-    say(t("undone"));
-  };
+    if (!this.#input.isConnected) return;
+    if (isRefused) return this.#refuse();
+    if (!found) return this.#say(nothingFound(this.#wanted), true);
+    if (typeof found !== "string" && this.#files) this.#files(found);
+    else await this.#replace(found);
+    this.#say(t("putDone"));
+  }
 
-  const pasteButton = button(t("putIn"), paste, { ariaLabel: `${t("putIn")}: ${label}`, className: "put" });
-  const undo = iconButton("undo", `${t("undo")}: ${label}`, goBack, { hidden: true });
-  // Going back would lose what came after.
-  input.addEventListener("input", hideUndo);
-  input.replaced = hideUndo;
-  return [undo, pasteButton];
+  async #replace(found) {
+    const now = this.#input[this.#content];
+    this.#before = [now, this.#input.source];
+    this.#undo.hidden = !now.length;
+    this.#put(found);
+    await this.#changed();
+  }
+
+  async #goBack() {
+    this.#hideUndo();
+    this.#paste.focus();
+    this.#put(...this.#before);
+    await this.#changed();
+    this.#say(t("undone"));
+  }
+
+  #put(value, source) {
+    this.#input[this.#content] = value;
+    this.#input.source = source;
+  }
+
+  #hideUndo() {
+    this.#undo.hidden = true;
+  }
+
+  #refuse() {
+    this.#input.focus();
+    if (!this.#isFileField) this.#input.select();
+    this.#say(otherWay(this.#isFileField), true);
+  }
 }
+
+// `rich` takes HTML if there is any, `changed` runs the tool, `say` announces, and `files` takes a picture where the
+// field itself cannot.
+export const pasteButtons = (input, options) => new PasteButtons(input, options).elements;
 
 // Does with the keys the same as the button. The browser writes the text, so that its own undo still works.
 export function pasteRich(event) {

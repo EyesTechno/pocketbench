@@ -56,75 +56,100 @@ function createList(field, listId, { input, pick }) {
   return { element, options, search };
 }
 
-// Returns whether the key was for the list.
-function pressKey(key, { options, popup, openAll, leave }) {
-  const steps = STEPS[key];
-  if (!popup.isOpen()) {
-    if (steps) openAll();
-    return !!steps;
+class CountryInput {
+  #field;
+  #onEdit;
+  #flag = el("span", { className: "flag" });
+  #code = el("span", { className: "code" });
+  #list;
+  #popup;
+
+  constructor(field, onEdit) {
+    const listId = `list-${field.id}`;
+    this.#field = field;
+    this.#onEdit = onEdit;
+    this.input = createInput(field, listId);
+    this.#list = createList(field, listId, { input: this.input, pick: (country) => this.#pick(country) });
+    this.box = el("div", { className: "country-box" }, this.#flag, this.input, this.#code, this.#list.element);
+    this.#popup = openUnder(this.#list.element, this.box);
+    this.input.oninput = () => this.#open(this.input.value);
+    this.input.onblur = () => this.#leave();
+    this.input.onkeydown = (event) => this.#onKey(event);
+    this.box.onclick = (event) => this.#onClick(event);
   }
-  if (steps && !options.isEmpty()) options.move(steps);
-  else if (key === "Enter") options.pressMarked();
-  else if (key === "Escape") leave();
-  return !!steps || key === "Enter" || key === "Escape";
+
+  choose(country) {
+    this.input.country = country;
+    this.input.value = this.#name;
+    this.#flag.replaceChildren(createFlag(country));
+    this.#code.textContent = codeOf(this.#field, country);
+  }
+
+  get #name() {
+    return countryName(this.input.country, language());
+  }
+
+  #open(text) {
+    this.#popup.open();
+    this.input.ariaExpanded = "true";
+    this.#list.search(text);
+  }
+
+  #openAll() {
+    this.#open("");
+    this.input.select();
+  }
+
+  #close() {
+    this.#popup.close();
+    this.input.ariaExpanded = "false";
+    this.input.removeAttribute("aria-activedescendant");
+  }
+
+  // What was written without choosing a country is left aside.
+  #leave() {
+    this.#close();
+    this.input.value = this.#name;
+  }
+
+  #pick(country) {
+    this.choose(country);
+    this.#close();
+    this.#onEdit();
+  }
+
+  #onClick(event) {
+    if (this.#list.element.contains(event.target)) return;
+    this.input.focus();
+    if (!this.#popup.isOpen()) this.#openAll();
+  }
+
+  #onKey(event) {
+    if (event.isComposing) return;
+    const isWritten = this.#popup.isOpen() && this.input.value !== this.#name;
+    // Who writes a name and goes on to the next field wants that country.
+    if (event.key === "Tab" && isWritten) this.#list.options.pressMarked();
+    if (this.#press(event.key)) event.preventDefault();
+  }
+
+  // Returns whether the key was for the list.
+  #press(key) {
+    const { options } = this.#list;
+    const steps = STEPS[key];
+    if (!this.#popup.isOpen()) {
+      if (steps) this.#openAll();
+      return !!steps;
+    }
+    if (steps && !options.isEmpty()) options.move(steps);
+    else if (key === "Enter") options.pressMarked();
+    else if (key === "Escape") this.#leave();
+    return !!steps || key === "Enter" || key === "Escape";
+  }
 }
 
 // `onEdit` runs when someone chooses a country. The input has it in `country`, and `choose` changes it.
 export function createCountryInput(field, first, onEdit) {
-  const listId = `list-${field.id}`;
-  const input = createInput(field, listId);
-  const flag = el("span", { className: "flag" });
-  const code = el("span", { className: "code" });
-  const list = createList(field, listId, { input, pick });
-  const box = el("div", { className: "country-box" }, flag, input, code, list.element);
-  const popup = openUnder(list.element, box);
-  const nameNow = () => countryName(input.country, language());
-
-  function choose(country) {
-    input.country = country;
-    input.value = nameNow();
-    flag.replaceChildren(createFlag(country));
-    code.textContent = codeOf(field, country);
-  }
-  function open(text) {
-    popup.open();
-    input.ariaExpanded = "true";
-    list.search(text);
-  }
-  function close() {
-    popup.close();
-    input.ariaExpanded = "false";
-    input.removeAttribute("aria-activedescendant");
-  }
-  function pick(country) {
-    choose(country);
-    close();
-    onEdit();
-  }
-  function openAll() {
-    open("");
-    input.select();
-  }
-  // What was written without choosing a country is left aside.
-  function leave() {
-    close();
-    input.value = nameNow();
-  }
-
-  input.oninput = () => open(input.value);
-  input.onblur = leave;
-  input.onkeydown = (event) => {
-    if (event.isComposing) return;
-    // Who writes a name and goes on to the next field wants that country.
-    if (event.key === "Tab" && popup.isOpen() && input.value !== nameNow()) list.options.pressMarked();
-    if (pressKey(event.key, { options: list.options, popup, openAll, leave })) event.preventDefault();
-  };
-  box.onclick = (event) => {
-    if (list.element.contains(event.target)) return;
-    input.focus();
-    if (!popup.isOpen()) openAll();
-  };
-
-  choose(first);
-  return Object.assign(input, { box, choose });
+  const country = new CountryInput(field, onEdit);
+  country.choose(first);
+  return Object.assign(country.input, { box: country.box, choose: (code) => country.choose(code) });
 }
