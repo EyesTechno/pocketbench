@@ -2,14 +2,14 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { DatabaseSync } from "node:sqlite";
 import { sql } from "../tools/index.js";
-import { split } from "../tools/sql-split.js";
+import { read as readPieces } from "../tools/sql-read.js";
 import { repeatableRandom } from "./helpers.js";
 
 const run = (text, indent = "2", letters = "upper") => sql.run({ text, indent, letters });
 
 // What a database reads: the pieces without comments, and words without their size.
 const read = (text) =>
-  (split(text, false) || split(text, true))
+  readPieces(text)
     .filter((t) => t.kind !== "comment" && t.kind !== "block")
     .map((t) => t.low || t.value);
 
@@ -217,6 +217,29 @@ test("keeps the texts of Oracle with other quotes", () => {
   for (const text of texts) {
     assert.equal(run(`select ${text} from dual`), `SELECT ${text}\nFROM dual`);
     assert.equal(run(`select ${text}, 'b  c' from dual`, "none"), `SELECT ${text}, 'b  c' FROM dual`);
+  }
+});
+
+test("keeps the texts of MySQL and BigQuery", () => {
+  const texts = [
+    String.raw`'it\'s  a', 'it\'s  b'`,
+    String.raw`'\'', '  \''`,
+    String.raw`"say \"a  b\""`,
+    String.raw`r"\d  \"+"`,
+    String.raw`br'\'  '`,
+    '"""a  "b" -- c  """',
+    "'''it's  a -- b  '''",
+    String.raw`'''a  b''', 'it\'s'`,
+    'U&"a  b"',
+    String.raw`'C:\', 'D:\'`,
+  ];
+  for (const text of texts) {
+    assert.equal(run(`select f(${text}) from t`), `SELECT f(${text})\nFROM t`);
+    assert.equal(run(`select f(${text}) from t`, "none"), `SELECT f(${text}) FROM t`);
+  }
+  for (const quote of ['"""', "'''"]) {
+    const text = `${quote}\n  let a  = "b" + 'c';\n  -- d\n${quote}`;
+    assert.ok(run(`select f(${text})`).includes(text));
   }
 });
 
