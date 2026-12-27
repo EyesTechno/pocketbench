@@ -12,6 +12,8 @@ const OLD = /^(before|after|first-line|first-letter)$/; // Pseudo-elements that 
 // These weigh the same as the strongest selector that they have inside.
 const ONLY_INSIDE = /^(is|not|has|where|matches)$/;
 const WITH_SELECTORS = /^(is|not|has|where|matches|-webkit-any|-moz-any|host|host-context|slotted|cue)$/;
+// With * for a name, these parts of a view transition weigh nothing.
+const ANY_TRANSITION = /^::view-transition-(?:group|group-children|image-pair|old|new)\(\s*\*\s*\)$/i;
 const DEEPEST = 50;
 
 // The weight of a selector: how many ids, classes and elements it has.
@@ -59,10 +61,12 @@ function readSelectors(css) {
   }
 
   function pseudo() {
+    const start = at;
     const isElement = css[at + 1] === ":";
     at += isElement ? 2 : 1;
     const id = name();
     const inside = css[at] === "(" ? argument(id) : NOTHING;
+    if (ANY_TRANSITION.test(css.slice(start, at))) return NOTHING;
     if (isElement || OLD.test(id)) return add(ONE_ELEMENT, inside);
     return ONLY_INSIDE.test(id) ? inside : add(ONE_CLASS, inside);
   }
