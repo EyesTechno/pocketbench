@@ -1,6 +1,6 @@
 import { toBase64, utf8 } from "./bytes.js";
 import { fail } from "./fail.js";
-import { splitWords } from "./shell-words.js";
+import { splitCommands } from "./shell-words.js";
 
 // The short options and their long names.
 const LETTERS = {
@@ -103,6 +103,17 @@ const IGNORED = new Set([
 
 const WITHOUT_VALUE = new Set(["get", "head", "insecure"]);
 
+// The words of the command, and what the shell would change in them, such as $TOKEN or $(date), which stays as it is.
+function readWords(text) {
+  const variables = new Set();
+  const onVariable = (variable) => {
+    variables.add(variable);
+    return variable;
+  };
+  const [words = []] = splitCommands(text.trim().replace(/^\$\s+/, ""), { name: "curl", onVariable });
+  return { words, variables: [...variables] };
+}
+
 // The options as a list of [name, value].
 function readOptions(words) {
   const options = [];
@@ -144,7 +155,7 @@ function readOptions(words) {
 // Reads value;type=...;filename=... from -F. Quotes keep a ; inside the value.
 function readField(text) {
   let at = 0;
-  const next = () => {
+  const next = (keepsSpaces = false) => {
     const quoted = /\s*"((?:\\[^]|[^"\\])*)"[^;]*/y;
     quoted.lastIndex = at;
     const match = quoted.exec(text);
@@ -153,7 +164,9 @@ function readField(text) {
     if (match) end = quoted.lastIndex;
     const raw = text.slice(at, end);
     at = end + 1;
-    return match ? match[1].replace(/\\(["\\])/g, "$1") : raw;
+    if (match) return match[1].replace(/\\(["\\])/g, "$1");
+    // Outside quotes, curl leaves out the spaces around a value.
+    return keepsSpaces ? raw : raw.trim();
   };
   const field = { value: next() };
   while (at < text.length) {
@@ -163,7 +176,7 @@ function readField(text) {
       field[name.toLowerCase()] = next();
     } else {
       // What follows a type, such as charset=utf-8, belongs to it. curl drops anything else.
-      const more = next();
+      const more = next(true);
       if (field.type) field.type += `;${more}`;
     }
   }
@@ -195,6 +208,10 @@ const NOTES = {
     en: "In a header, fetch takes one letter for each byte, so other letters look different here.",
     es: "En una cabecera, fetch usa una letra por byte, así que las demás letras se ven distintas aquí.",
   },
+  variables: (names) => ({
+    en: `The shell puts a value in place of ${names}. Here you have to write it.`,
+    es: `La terminal pone un valor en lugar de ${names}. Aquí tienes que escribirlo.`,
+  }),
 };
 
 const noFile = () =>
@@ -203,8 +220,10 @@ const noFile = () =>
     "fetch no puede leer un archivo por su nombre. Pon su contenido en la orden.",
   );
 
-// What the command asks for. `implied` are the headers that come from other options, not from -H.
-const newRequest = () => ({
+// What the command asks for. `implied` are the headers that come from other options, not from -H. `variables` are the
+// texts that the shell would change, such as $TOKEN.
+const newRequest = (variables) => ({
+  variables,
   url: undefined,
   method: undefined,
   headers: [],
@@ -234,13 +253,24 @@ function addPlainData(request, value) {
   addData(request, value);
 }
 
+// Once encoded, nobody could find $NAME in the code to write its value.
+function refuseVariables({ variables }, text) {
+  const variable = variables.find((name) => text.includes(name));
+  if (!variable) return;
+  throw fail(
+    `Write the value of ${variable} in the command: this part goes encoded.`,
+    `Escribe el valor de ${variable} en la orden: esta parte va codificada.`,
+  );
+}
+
 const percent = (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`;
 
 // Text for --data-urlencode or --url-query. The first = separates the name, even after an @. Without any =, what follows
 // an @ is a file.
-function encodeData(value) {
+function encodeData(request, value) {
   const [match, name, content = value] = /^([^=]*)=([^]*)$/.exec(value) || [];
   if (match === undefined && value.includes("@")) throw noFile();
+  refuseVariables(request, content);
   const encoded = encodeURIComponent(content).replace(/[!'()*]/g, percent);
   return name ? `${name}=${encoded}` : encoded;
 }
@@ -316,12 +346,20 @@ const APPLY = {
     addData(request, value, "");
     request.implied.set("Content-Type", "application/json").set("Accept", "application/json");
   },
-  "data-urlencode": (request, value) => addData(request, encodeData(value)),
-  // After a + it is already encoded.
-  "url-query": (request, value) => request.query.push(value.startsWith("+") ? value.slice(1) : encodeData(value)),
+  "data-urlencode": (request, value) => addData(request, encodeData(request, value)),
+  "url-query"(request, value) {
+    // After a + it is already encoded.
+    request.query.push(value.startsWith("+") ? value.slice(1) : encodeData(request, value));
+  },
   form: (request, text) =>
     addFormField(request, text, (value) => {
       if (/^[@<]/.test(value)) throw noFile();
+      if (value.startsWith("(")) {
+        throw fail(
+          "In -F, a ( at the start opens a group of parts, and fetch has none. For a text, use --form-string.",
+          "En -F, un ( al principio abre un grupo de partes, y fetch no tiene. Para un texto, usa --form-string.",
+        );
+      }
       return readField(value);
     }),
   "form-string": (request, text) => addFormField(request, text, (value) => ({ value })),
@@ -336,7 +374,8 @@ const APPLY = {
     request.cookies.push(value);
   },
   "user-agent": (request, value) => request.implied.set("User-Agent", value),
-  referer: (request, value) => request.implied.set("Referer", value),
+  // ;auto is for the next addresses of a redirection, and it is not sent.
+  referer: (request, value) => request.implied.set("Referer", value.replace(/;auto$/, "")),
   globoff(request) {
     request.hasGlobs = false;
   },
@@ -357,8 +396,8 @@ const APPLY = {
   range: (request, value) => request.implied.set("Range", `bytes=${value}${value.includes("-") ? "" : "-"}`),
 };
 
-function readRequest(options) {
-  const request = newRequest();
+function readRequest(options, variables) {
+  const request = newRequest(variables);
   for (const [name, value] of options) {
     if (Object.hasOwn(APPLY, name)) {
       APPLY[name](request, value);
@@ -375,8 +414,10 @@ const hasHeader = ({ headers }, wanted) => headers.some(([name]) => name.toLower
 // a backslash.
 const NOT_GLOB = /\\[{}[\]]|\[\]|(?<=^[^/]*\/\/(?:[^/?#]*@)?)\[[\da-f:.]+(?:%[^\]]*)?\]/gi;
 
-function resolveGlobs(url) {
-  if (/[{}[\]]/.test(url.replace(NOT_GLOB, ""))) {
+function resolveGlobs({ url, variables }) {
+  // The shell changes ${HOST} before curl sees it.
+  const withoutVariables = variables.reduce((text, variable) => text.replaceAll(variable, ""), url);
+  if (/[{}[\]]/.test(withoutVariables.replace(NOT_GLOB, ""))) {
     throw fail(
       "curl uses { } and [ ] in an address to make several. " +
         "Write a single address, or add -g if they are part of it.",
@@ -408,6 +449,7 @@ function addImpliedHeaders(request) {
   if (token !== undefined) {
     implied.set("Authorization", `Bearer ${token}`);
   } else if (user !== undefined) {
+    refuseVariables(request, user);
     const login = user.includes(":") ? user : `${user}:`;
     implied.set("Authorization", `Basic ${toBase64(utf8(login))}`);
   }
@@ -436,9 +478,14 @@ function addQuery(request) {
 // Between the fields of a form goes a text that fetch chooses and adds to the type, so the one of -H would not have it.
 function dropFormType(request) {
   if (!request.form.length) return;
-  request.headers = request.headers.filter(
-    ([name, value]) => name.toLowerCase() !== "content-type" || !/^multipart\/form-data\b/i.test(value),
-  );
+  request.headers = request.headers.filter(([name, value]) => {
+    if (name.toLowerCase() !== "content-type" || !/^multipart\//i.test(value)) return true;
+    if (/^multipart\/form-data\b/i.test(value)) return false;
+    throw fail(
+      "fetch can only send a form as multipart/form-data.",
+      "fetch solo puede enviar un formulario como multipart/form-data.",
+    );
+  });
 }
 
 // For a text, fetch adds a Content-Type of its own; for bytes, none.
@@ -460,9 +507,51 @@ function chooseMethod(request) {
   if (hasData && /^(get|head)$/i.test(request.method)) {
     throw fail(`fetch cannot send data with ${request.method}.`, `fetch no puede enviar datos con ${request.method}.`);
   }
+  if (hasData && request.implied.has("Range")) {
+    throw fail("Use --range only without data.", "Usa --range solo sin datos.");
+  }
 }
 
-const FORBIDDEN = /^(cookie|referer|host|origin|content-length|accept-encoding|connection)$/i;
+// The headers that only the browser can write: https://fetch.spec.whatwg.org/#forbidden-request-header
+const FORBIDDEN_NAMES = [
+  "accept-charset",
+  "accept-encoding",
+  "access-control-request-headers",
+  "access-control-request-method",
+  "connection",
+  "content-length",
+  "cookie",
+  "cookie2",
+  "date",
+  "dnt",
+  "expect",
+  "host",
+  "keep-alive",
+  "origin",
+  "referer",
+  "set-cookie",
+  "te",
+  "trailer",
+  "transfer-encoding",
+  "upgrade",
+  "via",
+];
+const isForbidden = (name) => FORBIDDEN_NAMES.includes(name.toLowerCase()) || /^(proxy|sec)-/i.test(name);
+
+// What fetch reads. An address that starts with a variable can have its http:// there.
+function completeAddress(request) {
+  const { url, variables } = request;
+  if (variables.some((variable) => url.startsWith(variable))) return;
+  const [, scheme] = /^([a-z][a-z\d+.-]*):\/\//i.exec(url) ?? [];
+  if (!scheme) {
+    request.url = `http://${url}`;
+  } else if (!/^https?$/i.test(scheme)) {
+    throw fail(
+      `fetch only reads addresses with http or https, not ${scheme}.`,
+      `fetch solo lee direcciones con http o https, no ${scheme}.`,
+    );
+  }
+}
 
 // curl sends the bytes of UTF-8. fetch makes one byte of each letter, and refuses the ones that do not fit.
 function writeHeadersInBytes(request) {
@@ -477,8 +566,8 @@ function completeRequest(request) {
   if (request.body !== null && request.form.length) {
     throw fail("Use either data or a form, not both.", "Usa datos o un formulario, no los dos.");
   }
-  if (!/^[a-z][a-z\d+.-]*:\/\//i.test(request.url)) request.url = `http://${request.url}`;
-  if (request.hasGlobs) request.url = resolveGlobs(request.url);
+  completeAddress(request);
+  if (request.hasGlobs) request.url = resolveGlobs(request);
   takeLogin(request);
   addImpliedHeaders(request);
   addQuery(request);
@@ -486,7 +575,7 @@ function completeRequest(request) {
   chooseType(request);
   chooseMethod(request);
   writeHeadersInBytes(request);
-  if (request.headers.some(([name]) => FORBIDDEN.test(name))) request.notes.push(NOTES.ignored);
+  if (request.headers.some(([name]) => isForbidden(name))) request.notes.push(NOTES.ignored);
 }
 
 const quote = (text) => JSON.stringify(text);
@@ -514,11 +603,14 @@ function writeJson(body) {
   }
 }
 
+// In application/x-ndjson and similar, each line is a JSON, and the last line break is needed.
+const isJson = (type) => /json/i.test(type) && !/ndjson|json-?(?:l|seq)/i.test(type);
+
 function writeBody({ headers, body, isUntyped }) {
   if (body === null) return [];
   if (isUntyped) return [`  body: new TextEncoder().encode(${quote(body)}),`];
   const [, type] = headers.find(([name]) => name.toLowerCase() === "content-type");
-  const json = /json/i.test(type) && writeJson(body);
+  const json = isJson(type) && writeJson(body);
   return [json ? `  body: JSON.stringify(${json}),` : `  body: ${quote(body)},`];
 }
 
@@ -530,18 +622,33 @@ function writeField([name, { value, type, filename }]) {
   return `form.append(${quote(name)}, ${content}${file});`;
 }
 
-function writeCode(request, lang) {
-  const { url, method, headers, form, seconds, notes } = request;
-  const options = [
+function writeOptions(request) {
+  const { method, headers, form, seconds } = request;
+  return [
     ...(method === "GET" ? [] : [`  method: ${quote(method)},`]),
     ...writeHeaders(headers),
     ...writeBody(request),
     ...(form.length ? ["  body: form,"] : []),
     ...(seconds ? [`  signal: AbortSignal.timeout(${Math.round(seconds * 1000)}),`] : []),
   ];
+}
+
+const withoutSlashes = (text) => text.replaceAll("\\", "");
+
+function writeNotes({ notes, variables }, code, lang) {
+  // The ones in -o and similar are not in the code. Inside a JSON, the others can have more or fewer backslashes.
+  const plainCode = withoutSlashes(code);
+  const written = variables.filter((variable) => plainCode.includes(withoutSlashes(quote(variable)).slice(1, -1)));
+  const all = written.length ? [NOTES.variables(written.join(", ")), ...notes] : notes;
+  // A line break would end the comment, and what follows would be code.
+  return all.map((note) => `// ${note[lang].replace(/\s+/g, " ")}\n`).join("");
+}
+
+function writeCode(request, lang) {
+  const { url, method, form } = request;
+  const options = writeOptions(request);
   const isHead = method.toUpperCase() === "HEAD";
-  return [
-    ...notes.map((note) => `// ${note[lang]}`),
+  const code = [
     ...(form.length ? ["const form = new FormData();", ...form.map(writeField), ""] : []),
     options.length
       ? `const response = await fetch(${quote(url)}, {\n${options.join("\n")}\n});`
@@ -550,6 +657,7 @@ function writeCode(request, lang) {
       ? "console.log(response.status, [...response.headers]);"
       : "console.log(response.status, await response.text());",
   ].join("\n");
+  return writeNotes(request, code, lang) + code;
 }
 
 export default {
@@ -571,11 +679,11 @@ export default {
   ],
 
   run({ text }, lang = "en") {
-    const words = splitWords(text.trim().replace(/^\$\s+/, ""), "curl");
+    const { words, variables } = readWords(text);
     if (words.shift() !== "curl") {
       throw fail("The command has to start with curl.", "La orden tiene que empezar por curl.");
     }
-    const request = readRequest(readOptions(words));
+    const request = readRequest(readOptions(words), variables);
     completeRequest(request);
     return writeCode(request, lang);
   },

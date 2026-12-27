@@ -103,6 +103,8 @@ test("reads the type and the file name of a form field", async () => {
   assert.equal(noteOf("m=a\r\nb"), undefined);
   assert.equal(noteOf("m=a\nb;type=text/plain"), undefined);
   assert.equal(await form('m="a;b\\"c"'), 'a;b"c');
+  assert.equal(await form("m= a b "), "a b");
+  assert.equal(await form('m=" a "'), " a ");
   assert.equal(await form("m=v;x=y"), "v");
   assert.equal(await form("m="), "");
   assert.equal((await sent("curl a.b --form-string 'm=v;type=a/b'")).body.get("m"), "v;type=a/b");
@@ -116,9 +118,43 @@ test("sends a form that the server can read when -H gives its type", async () =>
     assert.equal((await request.formData()).get("name"), "Ada");
     assert.equal(request.headers.get("x-a"), "1");
   }
-  assert.deepEqual((await sent("curl a.b -H 'Content-Type: multipart/mixed' -F name=Ada")).headers, {
-    "Content-Type": "multipart/mixed",
-  });
+  // The server needs the text that separates the fields, and fetch only adds it to its own type.
+  const mixed = "curl a.b -H 'Content-Type: multipart/mixed' -F name=Ada";
+  assert.throws(() => curl.run({ text: mixed }), /only send a form as multipart\/form-data/);
+});
+
+test("says which values the shell would put", async () => {
+  const noteOf = (text) => /^\/\/ The shell puts .*$/m.exec(curl.run({ text }))?.[0];
+  assert.equal(
+    noteOf('curl "https://$HOST/x" -H "Authorization: Bearer ${TOKEN}" -d "{\\"at\\": \\"$(date +%s)\\"}" -o $FILE'),
+    "// The shell puts a value in place of $HOST, ${TOKEN}, $(date +%s). Here you have to write it.",
+  );
+  assert.match(noteOf(`curl a.b --json '{"key": "'"$(tr '\\\\n' _ < key)"'"}'`), /in place of \$\(tr/);
+  assert.equal(noteOf("curl a.b -d '$HOST ${TOKEN} `date`' -H \"X: \\$HOST\""), undefined);
+  assert.equal((await sent("curl $API/x")).url, "$API/x");
+  assert.equal((await sent('curl "https://${HOST}/x"')).url, "https://${HOST}/x");
+  assert.throws(() => curl.run({ text: 'curl "https://${HOST}/{a,b}"' }), /add -g/);
+  // In these, the name of the variable would not be in the code.
+  for (const text of ['-u "ada:$PASSWORD"', '"https://$PASSWORD@a.b"', '-G --data-urlencode "q=$PASSWORD"']) {
+    assert.throws(() => curl.run({ text: `curl a.b ${text}`.replace('a.b "https', '"https') }), /value of \$PASSWORD/);
+  }
+});
+
+test("keeps the notes in their comment", async () => {
+  assert.equal((await sent("curl a.b -F $'x\\nthrow 1;//=v;type=a/b'")).method, "POST");
+  assert.equal((await sent('curl a.b -d "$(date\nthrow 1)"')).method, "POST");
+});
+
+test("sends each line of a JSON for lines as it is", async () => {
+  for (const type of ["application/x-ndjson", "application/jsonl", "application/json-seq"]) {
+    assert.equal((await sent(`curl a.b -H 'Content-Type: ${type}' -d '{"a": 1}\n'`)).body, '{"a": 1}\n');
+  }
+});
+
+test("says that browsers ignore the headers that they write", () => {
+  const isIgnored = (name) => /^\/\/ Browsers ignore/.test(curl.run({ text: `curl a.b -H '${name}: 1'` }));
+  for (const name of ["Sec-Fetch-Mode", "sec-ch-ua", "DNT", "Origin", "Proxy-X"]) assert.ok(isIgnored(name), name);
+  for (const name of ["Accept", "X-Date", "Secret"]) assert.ok(!isIgnored(name), name);
 });
 
 test("moves a password in the address to a header", async () => {
@@ -135,6 +171,7 @@ test("repeats options as curl does", async () => {
     "User-Agent": "two",
     Referer: "http://y",
   });
+  assert.equal((await sent("curl a.b -e 'http://x;auto'")).headers.Referer, "http://x");
   assert.equal((await sent("curl a.b -u a:b -u c:d")).headers.Authorization, `Basic ${btoa("c:d")}`);
   assert.equal((await sent("curl a.b --oauth2-bearer t -u a:b")).headers.Authorization, "Bearer t");
 });
@@ -222,6 +259,10 @@ test("explains what it cannot convert", () => {
     "curl a.b -x p": /no equivalent/,
     "curl a.b -X GET -d a": /cannot send data/,
     "curl a.b -H nope": /not a header/,
+    "curl a.b -r 0-9 -d a": /only without data/,
+    "curl a.b -F 'a=(b)'": /opens a group/,
+    "curl ftp://a.b/c": /not ftp/,
+    "curl -O sftp://a.b/c": /not sftp/,
   };
   for (const [text, error] of Object.entries(bad)) assert.throws(() => curl.run({ text }), error, text);
 });
