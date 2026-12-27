@@ -25,12 +25,14 @@ test("writes them from other forms", () => {
   for (const text of ["5400", "90m", "1h 30m", "1 hour, 30 minutes", "1 hora 30 minutos", "1.5h", "1:30:00", "01:30"]) {
     assert.equal(run(text)[1], "PT1H30M", text);
   }
+  for (const text of ["1500ms", "1500 milliseconds", "1s 500ms"]) assert.equal(run(text)[1], "PT1.5S", text);
+  for (const text of ["1 year, 2 months", "1 año 2 meses", "14 months"]) assert.equal(run(text)[1], "P1Y2M", text);
 });
 
 test("rejects bad durations", () => {
   for (const text of ["P", "PT", "P1DT", "P1S", "PT1.5H30M", "1x", "hello", "1:75:00", "P1H"]) {
     assert.throws(() => run(text), /Type a duration/, text);
   }
-  assert.throws(() => run("P1.5Y"), /cannot have a fraction/);
+  for (const text of ["P1.5Y", "1.5 months"]) assert.throws(() => run(text), /cannot have a fraction/, text);
   assert.throws(() => run("9".repeat(400)), /too long/);
 });
