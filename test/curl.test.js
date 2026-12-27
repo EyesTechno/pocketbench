@@ -140,6 +140,23 @@ test("says which values the shell would put", async () => {
   }
 });
 
+test("reads a command with quotes inside other quotes", async () => {
+  // Bash ends each of these commands at its own parenthesis.
+  for (const command of [
+    '$(cat "a b")',
+    "$(echo ')\"')",
+    '$(cat "$(ls "a b")")',
+    "$(echo $((1 + (2 * 3))))",
+    "$(a \\))",
+  ]) {
+    const { url, body } = await sent(`curl -d "x=${command}&y" a.b/${command}`);
+    assert.equal(body, `x=${command}&y`);
+    assert.ok(decodeURI(url).endsWith(command), url);
+  }
+  assert.throws(() => curl.run({ text: 'curl a.b -d "$(date"' }), /never closes/);
+  assert.throws(() => curl.run({ text: `curl a.b -d "${"$(".repeat(100_000)}"` }), /never closes/);
+});
+
 test("keeps the notes in their comment", async () => {
   assert.equal((await sent("curl a.b -F $'x\\nthrow 1;//=v;type=a/b'")).method, "POST");
   assert.equal((await sent('curl a.b -d "$(date\nthrow 1)"')).method, "POST");
