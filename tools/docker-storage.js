@@ -51,6 +51,7 @@ const MOUNT = {
   consistency: (mount, value) => (mount.consistency = value),
   "bind-propagation": (mount, value) => set(mount, "bind", "propagation", value),
   "bind-recursive": (mount, value) => set(mount, "bind", "recursive", value),
+  "bind-create-src": (mount, value) => set(mount, "bind", "create_host_path", isOn(value)),
   "volume-nocopy": (mount, value) => set(mount, "volume", "nocopy", isOn(value)),
   "volume-subpath": (mount, value) => set(mount, "volume", "subpath", value),
   "image-subpath": (mount, value) => set(mount, "image", "subpath", value),
@@ -71,18 +72,21 @@ export function addMount({ service, file }, text) {
       volume.driver = value;
     } else if (name === "volume-opt") {
       set(volume, "driver_opts", ...readPair(value));
+    } else if (name === "volume-label") {
+      const [label, content = ""] = readPair(value);
+      set(volume, "labels", label, content);
     } else {
       throw unknownPart("mount", shown);
     }
   }
   if (!mount.target) throw fail("--mount needs a target.", "A --mount le falta el destino (target).");
-  // Docker refuses a folder that does not exist, and Compose would make it.
-  if (mount.type === "bind") mount.bind = { ...mount.bind, create_host_path: false };
+  // Without bind-create-src, Docker refuses a folder that does not exist, and Compose would make it.
+  if (mount.type === "bind") mount.bind = { create_host_path: false, ...mount.bind };
   service.volumes ??= [];
   service.volumes.push(mount);
   if (mount.type !== "volume") return;
   if (mount.source) file.volumes[mount.source] = { name: mount.source, ...file.volumes[mount.source], ...volume };
-  else if (Object.keys(volume).length) throw unknownPart("mount", "volume-driver");
+  else if (Object.keys(volume).length) throw unknownPart("mount", volume.labels ? "volume-label" : "volume-driver");
 }
 
 const NETWORK = {
