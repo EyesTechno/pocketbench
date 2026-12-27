@@ -1,10 +1,11 @@
+import { ordered } from "./key-order.js";
 import { isTree, parseJson } from "./parse-json.js";
 
 function sortKeys(value) {
   if (Array.isArray(value)) return value.map(sortKeys);
   if (!isTree(value)) return value;
   const keys = Object.keys(value).sort();
-  return Object.fromEntries(keys.map((key) => [key, sortKeys(value[key])]));
+  return ordered(new Map(keys.map((key) => [key, sortKeys(value[key])])));
 }
 
 export default {

@@ -1,4 +1,5 @@
 import { fail } from "./fail.js";
+import { ordered } from "./key-order.js";
 
 const PORTS = { "http:": "80", "https:": "443", "ws:": "80", "wss:": "443", "ftp:": "21" };
 
@@ -54,12 +55,10 @@ export default {
     const url = isQuery ? new URL(input, "https://example.com") : readAddress(input);
     const pairs = [...url.searchParams];
     const names = [...new Set(pairs.map(([name]) => name))];
-    const query = Object.fromEntries(
-      names.map((name) => {
-        const all = url.searchParams.getAll(name);
-        return [name, all.length > 1 ? all : all[0]];
-      }),
-    );
+    const query = names.map((name) => {
+      const all = url.searchParams.getAll(name);
+      return [name, all.length > 1 ? all : all[0]];
+    });
     const place = [
       { label: { en: "Address", es: "Dirección" }, value: url.href },
       { label: { en: "Protocol", es: "Protocolo" }, value: url.protocol.slice(0, -1) },
@@ -77,7 +76,7 @@ export default {
       },
       {
         label: { en: "Query parameters as JSON", es: "Parámetros en JSON" },
-        value: pairs.length ? JSON.stringify(query, null, 2) : "",
+        value: pairs.length ? JSON.stringify(ordered(new Map(query)), null, 2) : "",
       },
       { label: { en: "Fragment", es: "Fragmento" }, value: decoded(url.hash.slice(1)) },
     ].filter((part) => part.value);

@@ -1,4 +1,5 @@
 import { fail } from "./fail.js";
+import { ordered } from "./key-order.js";
 import { isRecord, isTree, parseJson } from "./parse-json.js";
 
 // Reads YAML 1.2 with the core schema: no and yes are text, not booleans.
@@ -51,9 +52,9 @@ function blockBreaks(blank, isFirst, keepsBreaks) {
 const newMap = () => ({ own: new Map(), merged: [] });
 
 function finishMap({ own, merged }) {
-  if (!merged.length) return Object.fromEntries(own);
+  if (!merged.length) return ordered(own);
   const before = [...merged].reverse().flatMap(Object.entries);
-  return Object.fromEntries(new Map([...before, ...own]));
+  return ordered(new Map([...before, ...own]));
 }
 
 // JSON does not take "+1", "007", ".5" nor "1."

@@ -1,5 +1,6 @@
 import { fail } from "./fail.js";
 import { parseCsv } from "./csv-parse.js";
+import { ordered } from "./key-order.js";
 import { isRecord, looksLikeJson, parseJson } from "./parse-json.js";
 
 // The value of a cell as a number or true and false, if it looks like one.
@@ -26,7 +27,7 @@ function toJson(text, separator, header, types) {
         `La línea ${line} tiene ${cells.length} valores para ${names.length} columnas.`,
       );
     }
-    return Object.fromEntries(names.map((name, i) => [name, value(cells[i] ?? "")]));
+    return ordered(new Map(names.map((name, i) => [name, value(cells[i] ?? "")])));
   });
 }
 
