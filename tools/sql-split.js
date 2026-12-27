@@ -32,8 +32,12 @@ const PLACES = [
 const oneOf = (patterns, flags) => new RegExp(`^(?:${patterns.map(({ source }) => source).join("|")})`, flags);
 
 const COMMENT = /^--[^\n]*/;
-// At the start of a line, MySQL also takes # for a comment.
+// MySQL and BigQuery also take # for a comment. In others it can be an operator or the start of a name.
 const COMMENT_OF_LINE = /^(?:--|#(?![>\w-]))[^\n]*/;
+const COMMENT_OF_COMMAND = /^(?:--|#)[^\n]*/;
+// After these, a # is not an operator. After the first ones, it does not start a name either.
+const BEFORE_COMMAND = /^(?:[;}]|begin|then|else|do|loop)$/i;
+const BEFORE_VALUE = /^[,(]$/;
 const IN_BRACKETS = /^\[[^\][\n]+\]/;
 
 // A text can have letters before, as in N'ñ' or x'ff'.
@@ -108,12 +112,17 @@ const KINDS = [
   ["mark", /^[^]/u],
 ];
 
-// Returns [kind, value]. `before` is the piece before it.
-function readPiece(rest, { before, space, line, quotes }) {
+function commentPattern(line, code) {
+  if (!code || BEFORE_COMMAND.test(code.value)) return COMMENT_OF_COMMAND;
+  return line || BEFORE_VALUE.test(code.value) ? COMMENT_OF_LINE : COMMENT;
+}
+
+// Returns [kind, value]. `before` is the piece before it, and `code` the last one that is not a comment.
+function readPiece(rest, { before, code, space, line, quotes }) {
   // In SQL Server [a b] is a name. In others it is a place in a list, as in a[1], f(x)[1] or a[1][2].
   const isPlace = !space && /[\p{L}\p{N}_$"`\])]$/u.test(before?.value ?? "");
   const kinds = [
-    ["comment", line ? COMMENT_OF_LINE : COMMENT],
+    ["comment", commentPattern(line, code)],
     ...(isPlace ? [] : [["name", IN_BRACKETS]]),
     ["block", { exec: readBlock }],
     ...quotes,
@@ -138,6 +147,7 @@ export function split(sql, quotes = STANDARD_QUOTES) {
   const pieces = [];
   const spaces = /\s*/y;
   let at = 0;
+  let code;
   while (at < sql.length) {
     spaces.lastIndex = at;
     const [gap] = spaces.exec(sql);
@@ -150,7 +160,7 @@ export function split(sql, quotes = STANDARD_QUOTES) {
     // What follows a dot is a name, also when it is a word of SQL.
     const isAfterDot = before?.value === "." || before?.value === "..";
     const isVariable = before?.value === "<@" && !space;
-    const [kind, value] = readPiece(rest, { before, space, line, quotes });
+    const [kind, value] = readPiece(rest, { before, code, space, line, quotes });
     if (hasNoEnd(kind, value, rest)) return null;
     pieces.push({
       kind,
@@ -159,6 +169,7 @@ export function split(sql, quotes = STANDARD_QUOTES) {
       space,
       line,
     });
+    if (kind !== "comment" && kind !== "block") code = pieces.at(-1);
     at += value.length;
   }
   return pieces;

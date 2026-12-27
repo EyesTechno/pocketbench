@@ -206,6 +206,19 @@ test("keeps every comment", () => {
   assert.equal(run("select 1 -- a */ b\n, 2", "none"), "SELECT 1 /* a * / b */, 2");
 });
 
+test("reads the comments that start with #", () => {
+  const text = "#standardSQL\n-- Sales\n#legacy\nselect a from b; # the end\nselect c\n# more\nfrom #sales";
+  assert.equal(
+    run(text),
+    "#standardSQL\n-- Sales\n#legacy\nSELECT a\nFROM b; # the end\n\nSELECT c\n  # more\nFROM #sales",
+  );
+  const start = "/* standardSQL */ /* Sales */ /* legacy */ SELECT a FROM b; /* the end */ SELECT c /* more */";
+  assert.equal(run(text, "none"), `${start} FROM #sales`);
+  assert.equal(run("config { a: 1 }\n#standardSQL\nselect 1"), "config { a: 1 }\n#standardSQL\nSELECT 1");
+  assert.equal(run("select a, # the name\nb"), "SELECT\n  a, # the name\n  b");
+  assert.equal(run("begin\n#it's (new\nselect 1", "none"), "begin /* it's (new */ SELECT 1");
+});
+
 test("keeps the texts of Oracle with other quotes", () => {
   const texts = ["q'[it's  a]'", "Q'{it's  a}'", "nq'(it's  a)'", "q'<it's  a>'", "q'!it's  a!'", "q'|a'b  'c|'"];
   for (const text of texts) {
