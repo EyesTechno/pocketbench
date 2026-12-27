@@ -81,6 +81,7 @@ const TEXT = {
     nonce: "code with this nonce",
     hash: "code with this hash",
     empty: "nothing",
+    ignored: "Browsers ignore",
     all: "everything",
     unknown: (name) => `${name}: browsers do not know this directive.`,
     repeated: (name) => `${name} is repeated: only the first one counts.`,
@@ -105,6 +106,7 @@ const TEXT = {
     nonce: "código con este nonce",
     hash: "código con este hash",
     empty: "nada",
+    ignored: "Los navegadores ignoran",
     all: "todo",
     unknown: (name) => `${name}: los navegadores no conocen esta directiva.`,
     repeated: (name) => `${name} está repetida: solo cuenta la primera.`,
@@ -148,6 +150,26 @@ function describeSource(source, lang) {
   return isHash(source) ? TEXT[lang].hash : source;
 }
 
+// Whether another source of the same directive makes browsers ignore this one. Sites add these for old browsers.
+function isIgnored(source, name, sources) {
+  const isDynamic = name.startsWith("script-src") && sources.includes("'strict-dynamic'");
+  if (source === "'unsafe-inline'") {
+    const isAboutCode = /^(?:default|script|style)-src/.test(name);
+    return isAboutCode && (isDynamic || sources.some((other) => isHash(other) || isNonce(other)));
+  }
+  return isDynamic && (source === "'self'" || !source.startsWith("'"));
+}
+
+function describeSources(name, sources, lang) {
+  const words = TEXT[lang];
+  const ignored = sources.filter((source) => isIgnored(source, name, sources));
+  const applied = sources.filter((source) => !ignored.includes(source));
+  const allowed = new Set(applied.map((source) => describeSource(source, lang)));
+  const lines = [[...allowed].join(", ") || words.empty];
+  if (ignored.length) lines.push(`${words.ignored}: ${ignored.join(", ")}`);
+  return lines.map((line) => `\n  ${line}`).join("");
+}
+
 function checkSources(name, sources, words) {
   const warnings = [];
   for (const source of sources) {
@@ -179,8 +201,7 @@ function readPolicy(policy, lang) {
       const sources = values.map(normalize);
       found[name] = sources;
       warnings.push(...checkSources(name, sources, words));
-      const allowed = new Set(sources.map((source) => describeSource(source, lang)));
-      meaning.push(`${name}: ${DIRECTIVES[name][lang]}\n  ${[...allowed].join(", ") || words.empty}`);
+      meaning.push(`${name}: ${DIRECTIVES[name][lang]}${describeSources(name, sources, lang)}`);
     } else {
       meaning.push(words.unknown(written));
     }

@@ -74,3 +74,23 @@ test("reads a <meta> tag and several policies", async () => {
   ]);
   for (const text of [" ", "Content-Security-Policy:", ";,;"]) assert.throws(() => run(text), /Type a policy/);
 });
+
+test("tells which sources browsers ignore because of the others", () => {
+  const allows = (text) => run(text)["What it allows"].split("\n  ").slice(1);
+  assert.deepEqual(
+    allows("script-src 'strict-dynamic' 'nonce-abc' 'self' https: a.com 'unsafe-inline' 'unsafe-eval'"),
+    [
+      "scripts loaded by an allowed script, code with this nonce, eval and similar",
+      "Browsers ignore: 'self', https:, a.com, 'unsafe-inline'",
+    ],
+  );
+  assert.deepEqual(allows("style-src 'self' 'unsafe-inline' 'nonce-abc'"), [
+    "this site, code with this nonce",
+    "Browsers ignore: 'unsafe-inline'",
+  ]);
+  // Images and the rest of default-src do not follow 'strict-dynamic'.
+  assert.deepEqual(allows("default-src 'strict-dynamic' a.com 'unsafe-inline'"), [
+    "scripts loaded by an allowed script, a.com, code written in the page itself",
+  ]);
+  assert.deepEqual(allows("script-src 'self' 'unsafe-inline'"), ["this site, code written in the page itself"]);
+});
