@@ -30,7 +30,7 @@ To skip the commits that only change the format in `git blame`, run `git config 
 
 The rest is by hand. `tools/sql.js` and the `tools/sql-*.js` files are good examples:
 
-- A function does one thing and its name says which. With more than 40 lines, it needs splitting.
+- A function does one thing and its name says which. With more than 40 lines, it usually needs splitting.
 - Functions that share variables are the methods of a class, not functions inside another one.
 - No line has several statements, and no condition has another one inside its answer.
 - A comment says why, not what.
