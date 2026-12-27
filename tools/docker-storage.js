@@ -144,7 +144,9 @@ export function readGpus(text) {
   const gpu = {};
   let last;
   for (const part of readList(text)) {
-    const [key, value] = readPair(part);
+    // At the start, a value without a name is how many, as in all,capabilities=utility.
+    const isCount = last === undefined && /^(all|\d+)$/.test(part);
+    const [key, value] = isCount ? ["count", part] : readPair(part);
     if (value === undefined || !Object.hasOwn(GPU, key)) throw unknownPart("gpus", last ? `${last},${part}` : part);
     GPU[key](gpu, value);
     last = part;
