@@ -83,6 +83,7 @@ export default {
     const start = Math.min(...times);
     const end = Math.max(...times) + (last ? DAY : 0);
     const days = Math.round((end - start) / DAY);
+    const weekdays = countWeekdays(start, days);
     const months = monthsBetween(start, end);
     const inMonths = {
       year: Math.floor(months / 12),
@@ -96,7 +97,7 @@ export default {
       { label: { en: "Weeks and days", es: "Semanas y días" }, value: sign + describe(inWeeks, lang) },
       {
         label: { en: "Weekdays, Monday to Friday", es: "Días de lunes a viernes" },
-        value: sign + countWeekdays(start, days),
+        value: weekdays ? sign + weekdays : "0",
       },
     ];
   },
