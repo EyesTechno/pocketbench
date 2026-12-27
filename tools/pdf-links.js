@@ -56,6 +56,17 @@ export function targetOf(file, dict) {
   return dict.get("Dest") ?? (isName(file.get(action?.get("S")), "GoTo") ? action.get("D") : undefined);
 }
 
+// A document can say once where all its short addresses start. The new one does not, so its links get them whole.
+function completeAddress(file, ref) {
+  const base = file.get(file.dict(findRoot(file).get("URI"))?.get("Base"));
+  const action = file.dict(file.dict(ref).get("A"));
+  const address = file.get(action?.get("URI"));
+  if (!(base instanceof Text && address instanceof Text) || URL.canParse(address.bytes)) return ref;
+  if (!URL.canParse(address.bytes, base.bytes)) return ref;
+  const whole = new Text(new URL(address.bytes, base.bytes).href);
+  return file.change(ref, { A: new Map([...action, ["URI", whole]]) });
+}
+
 // The notes, links and fields of a page, without the links to pages that are not there any more.
 export function keepLinks(file, page, findPlace, onLoss) {
   const annotations = file.list(page.get("Annots"));
@@ -64,7 +75,7 @@ export function keepLinks(file, page, findPlace, onLoss) {
     const dict = file.dict(ref);
     if (!dict) return [];
     const target = isName(file.get(dict.get("Subtype")), "Link") ? targetOf(file, dict) : undefined;
-    if (target === undefined) return [ref];
+    if (target === undefined) return [completeAddress(file, ref)];
     const place = findPlace(target);
     if (!place) onLoss("links");
     return place ? [file.change(ref, { A: undefined, Dest: place })] : [];

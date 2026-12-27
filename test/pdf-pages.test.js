@@ -6,7 +6,7 @@ import { openPdf } from "../tools/pdf-open.js";
 import { readRanges } from "../tools/pdf-ranges.js";
 import { Name, Reader, Ref, Text } from "../tools/pdf-values.js";
 import { startingValues } from "./helpers.js";
-import { sampleFile, threePages } from "./pdf-samples.js";
+import { sampleFile, threePages, writeSample } from "./pdf-samples.js";
 
 const run = (files, values) => tool.run({ ...startingValues(tool.fields), ...values, files }, "en");
 const labels = (results) => results.map(({ label }) => label.en);
@@ -64,6 +64,26 @@ test("a link goes to the same page in its new place", async () => {
   const links = file.list(file.pages[1].dict.get("Annots")).map((ref) => file.dict(ref));
   const { id } = links.find((link) => link.has("Dest")).get("Dest")[0];
   assert.equal(id, file.pages[0].id);
+});
+
+test("a short address of the web gets the start that its document gives", async () => {
+  const link = (address) => `<</Type/Annot/Subtype/Link/Rect[0 0 9 9]/A<</S/URI/URI(${address})>>>>`;
+  const bytes = writeSample([
+    "<</Type/Catalog/Pages 2 0 R/URI<</Base(https://example.com/docs/)>>>>",
+    "<</Type/Pages/Kids[3 0 R]/Count 1/MediaBox[0 0 300 200]>>",
+    `<</Type/Page/Parent 2 0 R/Annots[4 0 R 5 0 R]>>`,
+    link("./a.html"),
+    link("https://example.org/b"),
+  ]);
+  for (const files of [[sampleFile("links.pdf", bytes)], [sampleFile("links.pdf", bytes), one()]]) {
+    const [result] = await run(files);
+    const file = await open(result);
+    const links = file.list(file.pages[0].dict.get("Annots")).map((ref) => file.dict(file.dict(ref).get("A")));
+    assert.deepEqual(
+      links.map((action) => action.get("URI").bytes),
+      ["https://example.com/docs/a.html", "https://example.org/b"],
+    );
+  }
 });
 
 test("nothing of the pages that are left out stays in the file", async () => {
