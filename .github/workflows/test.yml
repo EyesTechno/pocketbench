@@ -40,8 +40,14 @@ jobs:
     steps: *steps
   page:
     runs-on: ubuntu-latest
-    # Installing a browser sometimes hangs, and without this the job would wait for up to 6 hours. It normally takes 1 to 3 minutes.
     timeout-minutes: 10
+    # The browsers and their system packages are already in the image, because downloading the packages can take
+    # more than the ten minutes of this job. Its version has to be the one of package-lock.json: if not,
+    # Playwright stops and says which image it needs.
+    container:
+      image: mcr.microsoft.com/playwright:v1.66.1-noble@sha256:6e51ecafc37cbc4a35e851b5610767561f89e7f0de7d2e91032b74a24f854199
+      # The user of the runner. Firefox does not start as root in a home folder of another user.
+      options: --user 1001
     strategy:
       fail-fast: false
       matrix:
@@ -56,5 +62,4 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps ${{ matrix.browser }}
       - run: npm run test:page -- ${{ matrix.projects }}
