@@ -31,6 +31,19 @@ test("reads values", () => {
   assert.match(toml.run({ text: "a = [+1_0e1_000, 0.1234567890123456789]" }), /10e1000,\s+0.1234567890123456789/);
 });
 
+test("reads what TOML 1.1 adds", () => {
+  const lines = ["server = {", '  host = "a", # c', "  ports = {", "    http = 80,", "  },", "}"];
+  assert.deepEqual(read(lines.join("\r\n")), { server: { host: "a", ports: { http: 80 } } });
+  assert.deepEqual(read("a = [07:32, 1979-05-27T07:32Z, 1979-05-27 07:32-07:00]").a, [
+    "07:32",
+    "1979-05-27T07:32Z",
+    "1979-05-27 07:32-07:00",
+  ]);
+  assert.equal(read('a = "\\x41\\xf1\\e[0m"').a, "Añ\x1b[0m");
+  assert.throws(() => read("a = {,}"), /unexpected text: ,/);
+  assert.throws(() => read("a = 07:60"), /not a valid date/);
+});
+
 test("explains what is wrong, with its line", () => {
   for (const [text, error] of [
     ["a = 1\na = 2", /Line 2: a is defined twice/],

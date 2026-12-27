@@ -1,4 +1,4 @@
-// Reads TOML 1.0. Dates have no equivalent in JSON and stay as text.
+// Reads TOML 1.1. Dates have no equivalent in JSON and stay as text.
 import { fail } from "./fail.js";
 import { TomlReader } from "./toml-reader.js";
 import { MOMENT, isRealMoment, readNumber } from "./toml-scalars.js";
@@ -66,29 +66,28 @@ class TomlParser extends TomlReader {
   #readList() {
     const list = [];
     this.need("[");
-    this.skipLines();
-    while (!this.take("]")) {
-      list.push(this.#readValue());
-      this.skipLines();
-      if (this.take("]")) return list;
-      this.need(",");
-      this.skipLines();
-    }
+    this.#readItems("]", () => list.push(this.#readValue()));
     return list;
   }
 
   #readInlineTable() {
     const table = this.#tables.createInline();
     this.need("{");
-    this.skipSpaces();
-    if (this.take("}")) return table;
-    do {
-      this.#readPair(table);
-      this.skipSpaces();
-    } while (this.take(","));
-    this.need("}");
+    this.#readItems("}", () => this.#readPair(table));
     this.#tables.close(table);
     return table;
+  }
+
+  // What goes between commas, which can take several lines, until the bracket that closes.
+  #readItems(close, readItem) {
+    this.skipLines();
+    while (!this.take(close)) {
+      readItem();
+      this.skipLines();
+      if (this.take(close)) return;
+      this.need(",");
+      this.skipLines();
+    }
   }
 
   // Undefined if there is no date or time here.

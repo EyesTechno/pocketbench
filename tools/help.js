@@ -9,6 +9,16 @@ export default {
       es: "Los números con muchas cifras se quedan como están, aunque JavaScript los redondearía.",
     },
   },
+  toml: {
+    text: {
+      en:
+        "It reads TOML 1.1. A program that only knows 1.0 refuses times without seconds, and tables in { } with " +
+        "several lines or a comma at the end.",
+      es:
+        "Lee TOML 1.1. Un programa que solo conoce la 1.0 no admite horas sin segundos, ni tablas entre { } con " +
+        "varias líneas o una coma al final.",
+    },
+  },
   jsonPath: {
     examples: [
       {

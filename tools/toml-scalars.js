@@ -2,9 +2,9 @@
 import { parseJson } from "./parse-json.js";
 
 const DAY = /(?<year>\d{4})-(?<month>\d\d)-(?<day>\d\d)/.source;
-const TIME = /(\d\d):(\d\d):(\d\d)(?:\.\d+)?/.source;
+const TIME = /(\d\d):(\d\d)(?::(\d\d)(?:\.\d+)?)?/.source;
 const ZONE = /(?<zone>[Zz]|[-+]\d\d:\d\d)/.source;
-// "2026-01-31", "07:32:00" or "2026-01-31T07:32:00Z"
+// "2026-01-31", "07:32" or "2026-01-31T07:32:00Z"
 export const MOMENT = new RegExp(`${DAY}(?:[Tt ]${TIME}${ZONE}?)?|${TIME}`, "y");
 const CLOCK = new RegExp(TIME);
 
@@ -27,7 +27,7 @@ function isRealDay({ year, month, day }) {
 }
 
 function isRealTime(written) {
-  const [hours, minutes, seconds] = CLOCK.exec(written).slice(1);
+  const [hours, minutes, seconds = 0] = CLOCK.exec(written).slice(1);
   return hours <= 23 && minutes <= 59 && seconds <= 60;
 }
 
