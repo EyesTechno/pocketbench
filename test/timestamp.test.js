@@ -15,7 +15,7 @@ test("reads seconds, milliseconds and dates", () => {
   ]) {
     assert.deepEqual(values(text), same, text);
   }
-  assert.deepEqual(values("1700000000.1239"), ["2023-11-14T22:13:20.124Z", "1700000000", "1700000000124"]);
+  assert.deepEqual(values("1700000000.1239"), ["2023-11-14T22:13:20.123Z", "1700000000", "1700000000123"]);
   assert.equal(values("2024-02-29")[0], "2024-02-29T00:00:00.000Z");
   assert.equal(values("0")[0], "1970-01-01T00:00:00.000Z");
 });
@@ -42,4 +42,14 @@ test("without a date it answers for now, and keeps up with the clock", (t) => {
   assert.deepEqual(values(""), ["2025-12-25T22:00:00.123Z", "1766700000", "1766700000123"]);
   assert.ok(timestamp.live({ text: "" }));
   assert.ok(!timestamp.live({ text: "0" }));
+});
+
+test("never goes on to the next second", () => {
+  const last = ["2023-11-14T22:13:20.999Z", "1700000000", "1700000000999"];
+  for (const text of ["1700000000.9999", "1700000000999.9", "1700000000999999", "1700000000999999999"]) {
+    assert.deepEqual(values(text), last, text);
+  }
+  assert.deepEqual(values("-1.0005"), ["1969-12-31T23:59:58.999Z", "-2", "-1001"]);
+  assert.deepEqual(values("-0"), ["1970-01-01T00:00:00.000Z", "0", "0"]);
+  assert.equal(values("0000000000000000001.5")[2], "1500");
 });
