@@ -10,6 +10,13 @@ test("writes plain names", () => {
   assert.equal(run("One two\n\nThree", { separator: "_" }), "one_two\n\nthree");
 });
 
+test("does not lose the letters of other languages with this alphabet", () => {
+  assert.equal(run("Əliyev Ŧođđi Ƙasa Ɓera Ƴanci Ɗaki"), "eliyev-toddi-kasa-bera-yanci-daki");
+  assert.equal(run("Ƒe Ɣe Ɖe Ɛ Ɔ Ʋu ĸ"), "fe-ge-de-e-o-vu-q");
+  // The same as before, in capital letters.
+  assert.equal(run("STRAẞE ŁÓDŹ ÆRØ ŒUVRE ÐORÐE ĦAL Ŋ ÞÓR"), "strasse-lodz-aero-oeuvre-dorde-hal-n-thor");
+});
+
 test("keeps other alphabets when asked", () => {
   assert.equal(run("Привет, мир! Ñandú हिन्दी", { ascii: false }), "привет-мир-ñandú-हिन्दी");
   assert.throws(() => run("Привет"), /no letters a to z/);

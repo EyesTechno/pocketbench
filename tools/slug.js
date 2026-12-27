@@ -1,28 +1,31 @@
 import { fail } from "./fail.js";
 
-// Letters that have no accent to remove.
+// Letters that have no accent to remove, of European and African languages and of Azerbaijani.
 const LETTERS = {
   ß: "ss",
-  ẞ: "ss",
   æ: "ae",
-  Æ: "ae",
   œ: "oe",
-  Œ: "oe",
   ø: "o",
-  Ø: "o",
   đ: "d",
-  Đ: "d",
   ð: "d",
-  Ð: "d",
   þ: "th",
-  Þ: "th",
   ł: "l",
-  Ł: "l",
   ħ: "h",
-  Ħ: "h",
   ı: "i",
   ŋ: "n",
-  Ŋ: "n",
+  ŧ: "t",
+  ĸ: "q",
+  ə: "e",
+  ɓ: "b",
+  ɗ: "d",
+  ɖ: "d",
+  ƙ: "k",
+  ƴ: "y",
+  ƒ: "f",
+  ɣ: "g",
+  ɛ: "e",
+  ɔ: "o",
+  ʋ: "v",
 };
 
 // The words of a title in small letters.
@@ -32,7 +35,7 @@ function wordsOf(title, isAscii) {
     text = text
       .normalize("NFKD")
       .replace(/\p{M}/gu, "")
-      .replace(/[^\0-\x7f]/gu, (letter) => LETTERS[letter] ?? " ");
+      .replace(/[^\0-\x7f]/gu, (letter) => LETTERS[letter.toLowerCase()] ?? " ");
   }
   const small = text.normalize("NFC").toLowerCase();
   return small.match(isAscii ? /[a-z0-9]+/g : /[\p{L}\p{M}\p{N}]+/gu) || [];
