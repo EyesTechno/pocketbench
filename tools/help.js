@@ -323,6 +323,20 @@ stop
         },
       },
       {
+        name: { en: "Mind map", es: "Mapa mental" },
+        values: {
+          text: `@startmindmap
+* Flower shop
+** Sell
+*** On the web
+*** At the market
+left side
+** Deliver
+*** By bicycle
+@endmindmap`,
+        },
+      },
+      {
         name: { en: "C4 containers", es: "Contenedores de C4" },
         values: {
           text: `@startuml

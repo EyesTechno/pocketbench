@@ -121,7 +121,7 @@ export default {
     "where",
   plantuml:
     "puml plant uml mmd diagram diagrams sequence class activity state component flowchart c4 converter convertir " +
-    "conversor diagrama diagramas secuencia clases actividad estados componentes flujo",
+    "conversor diagrama diagramas secuencia clases actividad estados componentes flujo mindmap mind map wbs mapa mental",
   pkce: "oauth code verifier challenge",
   qr: "generator maker create generate generador generar hacer crear wifi vcard link url",
   qrRead: "scanner scan reader decode decoder escanear lector descifrar qr image imagen screenshot escáner",

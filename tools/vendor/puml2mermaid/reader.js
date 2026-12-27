@@ -6,6 +6,10 @@
 export const NOT_UNDERSTOOD = 'not understood';
 // The reason of what only changes how the diagram looks.
 export const STYLING = 'styling';
+// Nobody can read a drawing with more, and thousands would fill the memory or the stack.
+export const MOST_BLOCKS_INSIDE = 500;
+
+export class TooDeep extends Error {}
 
 export class Reader {
   constructor(lines, losses = []) {
@@ -53,6 +57,11 @@ export class Reader {
 
   lose(line, reason) {
     this.losses.push({ line: line.number, text: line.text, reason });
+  }
+
+  /** @param open the blocks that are open, each one inside the one before */
+  checkDepth(open) {
+    if (open.length > MOST_BLOCKS_INSIDE) throw new TooDeep();
   }
 
   apply(rules) {

@@ -10,8 +10,9 @@ const ENDS_IN_BACKSLASH = /(^|[^\\])\\$/;
 const OPEN_LABEL = /^\w+\s+\S+\s+as\s+"[^"]*$/;
 
 /**
- * @returns {{ tag: string, isDeclared: boolean, lines: { text: string, number: number }[] }[]}
- *   a text without any `@start…` is one diagram that is not declared
+ * @returns {{ tag: string, isDeclared: boolean, lines: { text: string, number: number, indent: number }[] }[]}
+ *   `indent` is the number of spaces and tabs before the text. A text without any `@start…` is one diagram that is not
+ *   declared
  */
 export function findDiagrams(text) {
   const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).map((line, index) => ({ text: line, number: index + 1 }));
@@ -48,7 +49,8 @@ function removeComments(lines) {
       text = text.replace(COMMENT_START, '');
       insideComment = true;
     }
-    if (text.trim() !== '') kept.push({ text: text.trim(), number: line.number });
+    const indent = text.length - text.trimStart().length;
+    if (text.trim() !== '') kept.push({ text: text.trim(), number: line.number, indent });
   }
   return kept;
 }
@@ -68,18 +70,18 @@ function withoutLastComment(text) {
 function joinLongLines(lines) {
   const joined = [];
   let last = null;
-  for (const { text, number } of lines) {
+  for (const { text, number, indent } of lines) {
     if (text === '{' && last) {
       last.pieces.push(' {');
       continue;
     }
     if (!last || last.separator === null) {
-      last = { number, pieces: [], separator: '' };
+      last = { number, indent, pieces: [], separator: '' };
       joined.push(last);
     }
     addPiece(last, text);
   }
-  return joined.map(({ number, pieces }) => ({ text: pieces.join(''), number }));
+  return joined.map(({ number, indent, pieces }) => ({ text: pieces.join(''), number, indent }));
 }
 
 /** The separator is what goes before the next piece, or null if the line ends here. */

@@ -37,8 +37,16 @@ test("names each kind of diagram", async () => {
     "Mermaid: component diagram": "[Shop] --> [Bank]",
     "Mermaid: state diagram": "[*] --> New\nNew --> [*]",
     "Mermaid: activity diagram": "start\n:Pay;\nstop",
+    "Mermaid: mind map": "@startmindmap\n* Shop\n** Sell\n@endmindmap",
+    "Mermaid: work breakdown": "@startwbs\n* Shop\n** Sell\n@endwbs",
   };
   for (const [label, text] of Object.entries(kinds)) assert.equal((await run(text))[0].label.en, label);
+});
+
+test("converts the old syntax of activity diagrams", async () => {
+  const [{ label, value }] = await run('(*) --> "Open the door"');
+  assert.equal(label.en, "Mermaid: activity diagram");
+  assert.match(value, /^flowchart TB\n[^]*Open the door/);
 });
 
 test("says what is lost, with its line, and joins what only changes how it looks", async () => {
@@ -88,8 +96,9 @@ test("explains why there is nothing to show", async () => {
     "@startuml\nDear Ada, this is only a letter\n@enduml":
       /^This is not a diagram that can be converted\. The kinds are sequence/,
     "@startuml\n@enduml": /^There is nothing to draw\.$/,
-    "@startmindmap\n* a\n@endmindmap": /^@startmindmap diagrams are not supported yet\.$/,
-    '(*) --> "Open"': /^The old syntax of activity diagrams/,
+    "@startgantt\n[Paint] lasts 2 days\n@endgantt": /^@startgantt diagrams are not supported yet\.$/,
+    [`@startuml\n${"package a {\n".repeat(501)}[b]\n${"}\n".repeat(501)}@enduml`]:
+      /^It has more than 500 blocks inside each other\.$/,
     "!while 1\nA -> B\n!endwhile": /^Its macros make a text without end/,
     [`A -> B : ${"x".repeat(300000)}`]: /^This text is too long/,
   };
@@ -118,7 +127,7 @@ const FOLDER = new URL("../tools/vendor/puml2mermaid/", import.meta.url);
 // reader.lose(line, 'it was not active') or problem: `@start${tag} diagrams are not supported yet`
 const REASON = /\b(?:lose|loseAs|skipBlock|reason:|problem:)[^;\n]*?(?:'([^'\n]+ [^'\n]+)'|`([^`\n]+ [^`\n]+)`)/g;
 // const NOT_UNDERSTOOD = 'not understood';
-const NAMED_REASON = /const (?:NO|NOT|PREPROCESSOR)[A-Z_]* =\s+'([a-z]+ [^'\n]+)'/g;
+const NAMED_REASON = /const (?:NO|NOT|PREPROCESSOR|TOO)[A-Z_]* =\s+(?:'([a-z]+ [^'\n]+)'|`([a-z]+ [^`\n]+)`)/g;
 // Of an !include: throw new Error('nothing is downloaded')
 const NOT_INCLUDED = /throw new Error\('([^']+)'\)/g;
 

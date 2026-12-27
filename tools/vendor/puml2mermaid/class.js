@@ -35,7 +35,9 @@ const KEYWORD = Object.keys(KEYWORDS)
 // What comes after `extends` and `implements`, up to the colours or the brace.
 const PARENTS = String.raw`[^\s{#]+(?:\s+(?!implements\s)[^\s{#]+)*`;
 const DECLARATION = new RegExp(
-  String.raw`^(?:[-+#~]\s*)?(?<keyword>${KEYWORD})\s+(?<first>${NAME})(?:\s+as\s+(?<second>${NAME}))?${STEREOTYPES}`
+  String.raw`^(?:[-+#~]\s*)?(?<keyword>${KEYWORD})\s+(?<first>${NAME})(?:\s+as\s+(?<second>${NAME}))?`
+  // `Box<T>` is a name, but not `Box <T>` nor `"Box"<T>`.
+  + String.raw`(?:\s*(?<=[\s"])(?<generic>${GENERIC}))?${STEREOTYPES}`
   + String.raw`${ADDRESS}(?<colours>${COLOURS})(?:\s+extends\s+(?<parents>${PARENTS}))?`
   + String.raw`(?:\s+implements\s+(?<interfaces>${PARENTS}))?`
   + String.raw`(?<lastColours>${COLOURS})\s*(?<body>\{(?<inline>.*)\}|\{)?$`,
@@ -95,6 +97,7 @@ class ClassDiagram {
     const created = {
       id: this.names.idFor(fullName),
       label: toMermaidText(name + generic),
+      parameters: toMermaidText(generic),
       path: fullPath,
       stereotypes: [],
       members: [],
@@ -115,11 +118,12 @@ class ClassDiagram {
   }
 
   declare(groups, line) {
-    const { keyword, first, second, stereotypes, parents, interfaces, body, inline } = groups;
+    const { keyword, first, second, generic, stereotypes, parents, interfaces, body, inline } = groups;
     // Both `"Long name" as X` and `X as "Long name"` are valid.
     const isLabelFirst = second !== undefined && !second.startsWith('"');
     const declared = this.find(isLabelFirst ? second : first);
     if (second !== undefined) declared.label = toMermaidText(unquote(isLabelFirst ? first : second));
+    if (generic) this.setParameters(declared, toMermaidText(generic));
     this.lastClass = declared;
     this.decorate(declared, groups, line);
     this.addStereotypes(declared, KEYWORDS[keyword.toLowerCase().replace(/\s+/, ' ')], stereotypes);
@@ -127,6 +131,13 @@ class ClassDiagram {
     this.addParents(declared, interfaces, '..|>');
     if (inline) this.addMember(declared, { ...line, text: inline.trim() });
     else if (body === '{') this.readBody(declared);
+  }
+
+  /** If the class is declared again with other parameters, as in PlantUML the last ones are the good ones. */
+  setParameters(declared, parameters) {
+    const { label, parameters: before } = declared;
+    const name = label.endsWith(before) ? label.slice(0, label.length - before.length) : label;
+    Object.assign(declared, { label: name + parameters, parameters });
   }
 
   decorate(declared, { colours, lastColours, address }, line) {
@@ -182,6 +193,7 @@ class ClassDiagram {
     for (const used of [name, second, path.at(-1)]) this.packages.add(unquote(used ?? name));
     if (path.some(losesLetters)) this.reader.lose(line, 'Mermaid does not take all the letters of this name');
     this.scopes.push({ path, isComplete, classesBefore: this.classes.size });
+    this.reader.checkDepth(this.scopes);
     if (empty) this.closeScope(line);
   }
 

@@ -38,6 +38,17 @@ export function writeActivity(things, links, settings) {
   return writeFlowchart(things, links, settings, ACTIVITY_SHAPES);
 }
 
+/** The things without the groups that have nothing inside, which Mermaid would draw as one more step. */
+export function withoutEmpty(things, reader) {
+  const kept = [];
+  for (const thing of things) {
+    const children = withoutEmpty(thing.children, reader);
+    if (thing.isContainer && children.length === 0) reader.lose(thing.line, 'it is empty, so it is not drawn');
+    else kept.push({ ...thing, children });
+  }
+  return kept;
+}
+
 function thingLines(thing, shapes, depth) {
   const indent = '  '.repeat(depth);
   if (thing.isContainer && thing.children.length > 0) {

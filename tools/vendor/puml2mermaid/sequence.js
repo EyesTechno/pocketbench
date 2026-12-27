@@ -197,6 +197,7 @@ class SequenceDiagram {
     const opening = { text: isGroup ? `rect ${GREY}` : `${type} ${text}`.trimEnd(), depth: this.blocks.length };
     this.body.push(opening);
     this.blocks.push({ type, opening, text });
+    this.reader.checkDepth(this.blocks);
     if (isGroup) this.writeAcross(toMermaidText(written) || 'group');
   }
 
