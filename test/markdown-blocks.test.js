@@ -54,6 +54,7 @@ test("writes links and images", () => {
   assert.equal(write(text(piece("https://e.com", link("https://e.com")))), "<https://e.com>");
   assert.equal(write(text(piece("!"), piece("a", link("/b")))), "\\![a](/b)");
   assert.equal(write(text(piece({ image: { src: "/a.png", alt: "b", title: null } }))), "![b](/a.png)");
+  assert.equal(write(text(piece({ image: { src: "/a.png", alt: "b\n\n- c", title: null } }))), "![b - c](/a.png)");
 });
 
 test("code gets more backticks than it has", () => {

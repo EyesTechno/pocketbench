@@ -101,7 +101,8 @@ function writePiece(piece, options) {
   if (piece.code !== undefined) return writeCode(piece.code);
   if (piece.text !== undefined) return escapeText(piece.text, options);
   const { src, alt, title } = piece.image;
-  return `![${escapeText(alt, { isInLink: true })}](${writeAddress(src)}${writeTitle(title)})`;
+  const words = escapeText(alt.replace(SPACES, " ").trim(), { isInLink: true });
+  return `![${words}](${writeAddress(src)}${writeTitle(title)})`;
 }
 
 // The nearest text that is not empty, looking from `at` to one side, or a space at the end of the paragraph.
