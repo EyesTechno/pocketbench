@@ -1,5 +1,5 @@
 // Runs the generators and copies what they make.
-import { inBoth, language, nearestCountry } from "./language.js";
+import { inBoth, language, nearestCountry, t } from "./language.js";
 import { loadObject, save } from "./remembered.js";
 
 // The options chosen in each generator, so that a favourite one is ready to use. Never a text that someone typed.
@@ -57,8 +57,15 @@ export function copyFirstOf(made) {
 
 export const select = (element) => getSelection().selectAllChildren(element);
 
+// What browsers throw when there is no room for a list inside thousands of lists, or for a text that is too long.
+// Firefox has its own error for the first.
+const isOutOfRoom = (error) => error instanceof RangeError || error.name === "InternalError";
+
 // The message of an error that a tool explains, or of one that nobody expected.
-export const messageOf = (error) => error.text?.[language()] || error.message;
+export function messageOf(error) {
+  if (error.text) return error.text[language()];
+  return isOutOfRoom(error) ? t("tooBig") : error.message;
+}
 
 // A run can finish after a newer one. Each call starts a turn and returns a function that says if it is still the last.
 export function turns() {
