@@ -110,11 +110,11 @@ const KINDS = [
 
 // Returns [kind, value]. `before` is the piece before it.
 function readPiece(rest, { before, space, line, quotes }) {
-  // In SQL Server [a b] is a name. In others it is a place in a list, as in a[1].
-  const canBeName = space || !before || /^[.,(]$/.test(before.value);
+  // In SQL Server [a b] is a name. In others it is a place in a list, as in a[1], f(x)[1] or a[1][2].
+  const isPlace = !space && /[\p{L}\p{N}_$"`\])]$/u.test(before?.value ?? "");
   const kinds = [
     ["comment", line ? COMMENT_OF_LINE : COMMENT],
-    ...(canBeName ? [["name", IN_BRACKETS]] : []),
+    ...(isPlace ? [] : [["name", IN_BRACKETS]]),
     ["block", { exec: readBlock }],
     ...quotes,
     ...KINDS,

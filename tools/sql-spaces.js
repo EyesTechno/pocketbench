@@ -27,7 +27,9 @@ function spaceByRule(earlier, a, b) {
     const afterWord = WORDS.has(a.low) && !FUNCTION_WORDS.test(a.low);
     return b.space || a.kind === "operator" || a.value === "," || afterWord;
   }
-  if (b.value === "[") return b.space;
+  // In SQL Server [a[]]b] is the name a[]b.
+  const isRestOfName = a.value === "]" && (b.kind === "word" || b.kind === "number");
+  if (b.value === "[" || isRestOfName) return b.space;
   if (a.value === ",") return true;
 
   // The minus of -1 goes with its number, but not with another minus: two of them start a comment.
