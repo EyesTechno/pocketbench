@@ -15,12 +15,12 @@ const TAG = new RegExp(
 );
 const ATTRIBUTE = /([^\s"'=<>/]+)\s*(?:=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g;
 
-const clean = (text) => decode(text).replace(/\s+/g, " ").trim();
+const clean = (text, isAttribute) => decode(text, isAttribute).replace(/\s+/g, " ").trim();
 
 function readAttributes(source) {
   const pairs = Array.from(source.matchAll(ATTRIBUTE), ([, name, double, single, bare]) => [
     name.toLowerCase(),
-    clean(double ?? single ?? bare ?? ""),
+    clean(double ?? single ?? bare ?? "", true),
   ]);
   // The first one counts when a name is twice.
   return Object.fromEntries(pairs.reverse());

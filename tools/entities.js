@@ -1,3 +1,4 @@
+import { LATER_NAMES } from "./entity-names.js";
 import { fail } from "./fail.js";
 
 // The entities of HTML 4 with their current values: the code of the first character, in hexadecimal, and the names of
@@ -40,6 +41,20 @@ for (const run of RUNS.trim().replace(/,\s+/g, ",").split(/\s+/)) {
 
 const CODES = new Map([...NAMES].map(([name, code]) => [code, name]));
 
+// Every name that HTML reads, with its characters.
+const CHARACTERS = new Map([...NAMES].map(([name, code]) => [name, String.fromCodePoint(code)]));
+
+for (const run of LATER_NAMES.trim().split(/\s+/)) {
+  const [codes, names] = run.split(":");
+  const characters = String.fromCodePoint(...codes.split("+").map((code) => parseInt(code, 16)));
+  for (const name of names.split(",")) CHARACTERS.set(name, characters);
+}
+
+// The oldest names also work without their semicolon: the ones of Latin-1 and these.
+const OLDEST = new Set(["quot", "amp", "lt", "gt", "QUOT", "AMP", "LT", "GT", "COPY", "REG"]);
+for (const [name, code] of NAMES) if (code >= 0xa0 && code <= 0xff) OLDEST.add(name);
+const LONGEST_OLDEST = 6;
+
 // HTML reads the codes 128 to 159 as Windows-1252, and replaces codes that are not characters.
 const WINDOWS = "€\x81‚ƒ„…†‡ˆ‰Š‹Œ\x8dŽ\x8f\x90‘’“”•–—˜™š›œ\x9džŸ";
 
@@ -58,12 +73,29 @@ function encode(text, all) {
   });
 }
 
-export const decode = (text) =>
-  text.replace(/&(?:#x([0-9a-f]+)|#(\d+)|([a-z][a-z0-9]*));/gi, (whole, hex, decimal, name) => {
+// The oldest name with which this one starts: "copy" in "copy2026".
+function findOldest(name) {
+  for (let length = LONGEST_OLDEST; length > 1; length--) {
+    const start = name.slice(0, length);
+    if (OLDEST.has(start)) return start;
+  }
+}
+
+// "&copy;", "&copy", "&#169;" or "&#xA9;"
+const REFERENCE = /&(?:#x([0-9a-f]+);?|#(\d+);?|([a-z][a-z0-9]*)(;?)(=?))/gi;
+
+// Reads a text as browsers do. In an attribute, a name without its semicolon can be part of an address: ?a=1&copy=2
+export function decode(text, isAttribute = false) {
+  return text.replace(REFERENCE, (whole, hex, decimal, name, semicolon, equals) => {
     if (hex) return characterOf(parseInt(hex, 16));
     if (decimal) return characterOf(Number(decimal));
-    return NAMES.has(name) ? String.fromCodePoint(NAMES.get(name)) : whole;
+    if (semicolon && CHARACTERS.has(name)) return CHARACTERS.get(name) + equals;
+    const oldest = findOldest(name);
+    if (!oldest) return whole;
+    const rest = whole.slice(1 + oldest.length);
+    return isAttribute && /^[a-z0-9=]/i.test(rest) ? whole : CHARACTERS.get(oldest) + rest;
   });
+}
 
 export default {
   name: { en: "HTML entities", es: "Entidades HTML" },
